@@ -213,10 +213,10 @@ membership checks must see every row.
 |---|---|---|
 | Members of a group | `t.group_anchor_id = '<anchor_task_id>'` | — |
 | Does a task have members? | `t.group_anchor_id = '<task_id>'` | `jq '.results \| length'` |
-| Shape of a chosen anchor | `t.id = '<anchor_task_id>'` | `jq '.results[0] \| {group_anchor_id, parent_task_id, status}'` |
+| Shape of a chosen anchor | `t.id = '<anchor_task_id>'` | `jq '.results[0] \| if . == null then {lookup: "missing"} else {lookup: "found", group_anchor_id, parent_task_id, status} end'` |
 
-For the last row: an empty result means the anchor does not exist (`lookup: "missing"`
-in the validation input); a failed query means `lookup: "unavailable"`. A failed
+For the last row: no matching row gives `{lookup: "missing"}` (the anchor does not exist);
+a failed query means `lookup: "unavailable"`. A failed
 member query means `hasMembers: "unknown"`, never `false`.
 
 #### Writing Group Anchor and Parent Task

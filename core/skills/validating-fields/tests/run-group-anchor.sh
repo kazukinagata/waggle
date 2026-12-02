@@ -73,6 +73,18 @@ run "anchor is a subtask -> invalid" '{"anchor":{"parentTaskId":"P"}}' false anc
 run "newly chosen Cancelled anchor -> invalid" '{"anchor":{"status":"Cancelled"}}' false no_cancelled_anchor
 run "switch to a Cancelled anchor -> invalid" '{"currentGroupAnchorId":"B","anchor":{"status":"Cancelled"}}' false no_cancelled_anchor
 
+# Incomplete "found" records: the key is removed from the baseline anchor.
+for key in groupAnchorIds parentTaskId status; do
+  f="$(mktemp)"; jq -nc --argjson base "$BASE" --arg k "$key" '$base | del(.anchor[$k])' >"$f"
+  out="$(bash "$SCRIPT" "$f")"; rm -f "$f"
+  if [ "$(jq -r .valid <<<"$out")" = "false" ] && jq -e '.errors[]|select(.rule=="anchor_unverified")' <<<"$out" >/dev/null; then
+    ok "found anchor without $key -> invalid (fail closed)"
+  else
+    no "found anchor without $key -> invalid (fail closed)" "$out"
+  fi
+done
+run "unrecognized anchor lookup -> invalid" '{"anchor":{"lookup":"ok"}}' false anchor_unverified
+
 # --- reverse path: giving a Parent Task to an anchor ----------------------------
 run "anchor becomes a subtask -> invalid" '{"groupAnchorIds":[],"anchor":null,"parentTaskId":"P","hasMembers":true}' false anchor_not_subtask
 run "parent set, members unknown -> invalid (fail closed)" '{"groupAnchorIds":[],"anchor":null,"parentTaskId":"P","hasMembers":"unknown"}' false members_unverified

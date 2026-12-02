@@ -175,7 +175,8 @@
       html += '<div class="detail-section">';
       html += '<div class="detail-section-header">Group Anchor</div>';
       html += '<div class="detail-section-content">';
-      html += '<span class="detail-relation-link" onclick="Waggle.openDetail(\'' + W.esc(t.groupAnchorId) + '\')">' + W.esc(anchorLabel) + '</span>';
+      // The ID travels as an HTML-escaped data attribute, never inside the JavaScript text.
+      html += '<span class="detail-relation-link" data-task-id="' + W.esc(t.groupAnchorId) + '" onclick="Waggle.openDetail(this.dataset.taskId)">' + W.esc(anchorLabel) + '</span>';
       html += '</div></div>';
     }
 
@@ -186,7 +187,7 @@
       html += '<div class="detail-section-header">Grouped Tasks (' + members.length + ')</div>';
       html += '<div class="detail-section-content">';
       members.forEach(function (m) {
-        html += '<span class="detail-relation-link" onclick="Waggle.openDetail(\'' + W.esc(m.id) + '\')">' + W.esc(m.title) + '</span>';
+        html += '<span class="detail-relation-link" data-task-id="' + W.esc(m.id) + '" onclick="Waggle.openDetail(this.dataset.taskId)">' + W.esc(m.title) + '</span>';
       });
       html += '</div></div>';
     }

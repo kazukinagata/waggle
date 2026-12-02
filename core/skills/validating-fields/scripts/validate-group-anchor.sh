@@ -17,10 +17,13 @@
 #                                        its anchor ("unknown" if the lookup failed or
 #                                        was incomplete)
 #   anchor                 object|null   the chosen anchor, fetched by the caller:
-#     lookup               "found"|"missing"|"unavailable"
+#     lookup               "found"|"missing"|"unavailable" (anything else is unverified)
 #     groupAnchorIds       [string]      the anchor's own Group Anchor (raw)
 #     parentTaskId         string|null
 #     status               string
+#                          When lookup is "found", all three fields above must be
+#                          present (groupAnchorIds an array, status a string), or the
+#                          link is rejected as unverified.
 #
 # Output:
 #   JSON: { valid: bool, errors: [...], warnings: [] }
@@ -69,6 +72,10 @@ jq '
        else empty end),
       (if $anchor == null or ($anchor.lookup // "unavailable") == "unavailable"
         then err("anchor_unverified"; "The chosen anchor could not be fetched; the write is not safe to perform.")
+       elif ($anchor.lookup | IN("found", "missing")) | not
+        then err("anchor_unverified"; "The anchor lookup result is not recognized; the write is not safe to perform.")
+       elif $anchor.lookup == "found" and ((($anchor.groupAnchorIds | type) != "array") or ($anchor | has("parentTaskId") | not) or (($anchor.status | type) != "string"))
+        then err("anchor_unverified"; "The anchor record is incomplete (Group Anchor, Parent Task or Status missing); the write is not safe to perform.")
        elif $anchor.lookup == "missing"
         then err("anchor_not_found"; "The chosen anchor does not exist (deleted or archived).")
        else

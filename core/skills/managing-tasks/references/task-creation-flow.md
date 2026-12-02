@@ -137,9 +137,10 @@ grouping on every creation.
 4. Create the task and keep the returned ID.
 5. Write the Group Anchor on that ID. On Notion this is a second step after creation,
    like Parent Task. If the write fails, do **not** create the task again. Before one
-   retry on the same ID, fetch the anchor and query its members again and re-run the
-   Group Anchor check with the fresh state (now with the created task's ID): the anchor
-   may have changed in between. Retry only if the check passes; never retry a write
+   retry on the same ID, refresh the created task's own state (its Parent Task, its
+   current Group Anchor, and whether any task now points to it), fetch the anchor again
+   separately, and re-run the Group Anchor check with that fresh state and the created
+   task's ID: either may have changed in between. Retry only if the check passes; never retry a write
    that a provider guard rejected with the old inputs. If the retry is not possible or
    fails, report partial success: the task was created (with its link) and the grouping
    was not applied, with the reason.

@@ -274,7 +274,7 @@ relation shape, so a relation-only write is never blocked by unrelated fields. T
    | `groupAnchorIds` | Every ID the task's Group Anchor will hold after the write, as an array. Do not cut a provider's relation array down to its first element; the script checks the count |
    | `currentGroupAnchorId` | The task's Group Anchor before the write (`null` for a new task) |
    | `hasMembers` | Query the tasks whose Group Anchor contains `taskId` (provider "Group members" recipe). `true` if any, `false` if none, `"unknown"` if the query failed, was incomplete, or could not filter on the relation. A new task is `false` |
-   | `anchor` | When `groupAnchorIds` has exactly one ID: fetch that task. `lookup` is `"found"` with its raw `groupAnchorIds`, `parentTaskId` and `status`; `"missing"` if it does not exist or is archived; `"unavailable"` if the fetch failed. Otherwise `null` |
+   | `anchor` | When `groupAnchorIds` has exactly one ID: fetch that task. `lookup` is `"found"` with its raw `groupAnchorIds`, `parentTaskId` and `status`; `"missing"` if it does not exist or is archived; `"unavailable"` if the fetch failed. A `"found"` record must carry all three fields (`groupAnchorIds: []` and `parentTaskId: null` when empty), or the script rejects it as unverified. Otherwise `null` |
 
    These are two lookups at most (one fetch, one query). Neither may be skipped: an absent `hasMembers` or
    `anchor` is treated as unverified and fails.
