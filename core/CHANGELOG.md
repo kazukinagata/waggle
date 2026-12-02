@@ -4,6 +4,20 @@ All notable changes to the Waggle project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 4.1.1 — quality reviewer inherits the session model and gets room to finish — 2026-12-02
+
+- **`waggle` 4.1.0 → 4.1.1** (PATCH — fixes the reviewer stopping without a verdict):
+  - **`task-quality-reviewer-agent`** no longer pins `model: claude-sonnet-4-6`; it inherits the model of
+    the session that spawns it.
+  - **`maxTurns` 4 → 30.** In real use the reviewer hit the 4-turn cap and stopped without a verdict
+    (9 times over two weeks, 7 of them right after a tool result), even though it was told to
+    return `INSUFFICIENT_CONTEXT` near the cap. The cap now only stops a runaway.
+  - The limits that existed to fit 4 turns are gone: at most one knowledge skill, at most 3 files /
+    ~10K tokens of reading. The reviewer still checks only what the spec references and does not survey
+    a repo, and still returns `INSUFFICIENT_CONTEXT` when it cannot verify.
+  - Not evaluated before release: a more capable model and fewer limits are expected to help. Review time
+    and the number of reviews that stop without a verdict are to be re-measured after release.
+
 ## 4.1.0 — core skills pick the Notion query tool by intent — 2026-11-23
 
 - **`waggle` 4.0.1 → 4.1.0** (MINOR — needs `waggle-notion` 3.9.0 for the same rule on the provider side):
