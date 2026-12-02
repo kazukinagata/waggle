@@ -47,7 +47,7 @@ Skip if `active_provider` and `current_user` are already set in this conversatio
 
 ## Schema and State Transitions
 
-For the full task schema (15 Core fields plus the Extended fields) and state transition rules including validation, see `references/schema-and-transitions.md` in this directory. Always run validation before status changes — never skip it.
+For the full task schema (15 Core fields plus the Extended fields) and state transition rules including validation, see `references/schema-and-transitions.md` in this directory. Always run validation before status changes — never skip it. Before creating or updating a task, and before choosing the next task, also honor the active provider SKILL.md's relation direction check for `Parent Task` and `Blocked By` when it defines one (run it if it has not run in this session; a failure already reported in this session still applies): when it says writes and next-task selection stop, do not write or recommend a task.
 
 ## "Next Task" Logic
 

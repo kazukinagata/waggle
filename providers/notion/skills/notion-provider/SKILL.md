@@ -133,11 +133,98 @@ Then run the appropriate DDL (one `ADD COLUMN` per call):
 | Dispatched At / Due Date | `ADD COLUMN "<field>" DATE` |
 | Issuer | `ADD COLUMN "Issuer" CREATED_BY` (v2.8.1+; was `PERSON` in earlier versions. See "Migration Guide: v2.7.x → v2.8.1" below if upgrading an existing DB.) |
 | Quality Verdict | `ADD COLUMN "Quality Verdict" RICH_TEXT` |
+| Blocked By | `ADD COLUMN "Blocked By" RELATION('<TASKS_DS_ID>', DUAL 'Blocking' 'blocking')` (its own call — never batch it with another relation; `<TASKS_DS_ID>` is the Tasks data source ID) |
 | (other text fields) | `ADD COLUMN "<field>" RICH_TEXT` |
 
-After repair, re-verify and continue. **Never ask the user to manually fix the schema.**
+After repair, re-verify and continue. **Never ask the user to manually add a missing field.** (A relation synced to itself is the one schema problem waggle does not repair on its own; see "Relation Direction Check" below.)
 
 The `Quality Verdict` column stores the Reviewer verdict cache. It is populated automatically by the `reviewing-quality` skill — users do not edit it directly. Format: `<verdict> hash=<8hex> @<iso8601> v2` (legacy `v1` lines still exist on tasks promoted before core 4.0.0 and remain dispatchable; some carry a retired `suppressed-until` trailing key, ignored by parsers). See the `reviewing-quality` skill for the authoritative cache format.
+
+### Relation Direction Check (Parent Task, Blocked By)
+
+waggle reads `Parent Task` and `Blocked By` as one-way pointers: a child points at its parent, a blocked
+task points at its blockers. Notion can show the reverse direction in one of two ways:
+
+- **Two-way with a separate reverse property** (`Sub-tasks`, `Blocking`): correct. Since waggle-notion
+  3.11.0, setup creates the relations this way. waggle never reads or writes the reverse property.
+- **Two-way synced to itself** (the same property on both pages): broken. Linking A to B also writes B to
+  A, so every pair points both ways. Both tasks of a blocking pair look blocked and are never dispatched,
+  and a parent looks like its own child's child.
+- **Two-way synced to another field waggle reads** (for example `Parent Task` ⇄ `Blocked By`): broken.
+  Setting a parent also writes the child into the parent's blockers.
+
+`notion-fetch` cannot tell these apart on its own: it shows the synced property only as
+`propertyUrl: collectionProperty://<data source>/<base64 of the synced property's ID>` and never shows a
+property's own ID. A row from a Notion API query does (`properties.<name>.id`).
+
+Run the check when `Parent Task` or `Blocked By` in the fetched schema has a `propertyUrl`. If neither has
+one, they are one-way and there is nothing to check.
+
+1. Query one row of the Tasks DB through the query paths in "Querying Tasks": the bash script with the
+   limit argument (`query-tasks.sh <tasksDatabaseId> "" "" 1`, which sends `page_size: 1` and does not
+   paginate), or the uncapped `notion-query` with `page_size: 1`. The official connector's data-source
+   query does not return property IDs: with only that path, the result is `unknown` for every two-way
+   field, so skip the script and continue as for `ok: true` (a failure already confirmed earlier in the
+   session still applies).
+2. Run the block below, replacing the `JSON` heredoc body with `{"state": <the JSON inside
+   <data-source-state> of the fetch result, verbatim — the whole object, not its schema>, "row": <the
+   first page object of the query result, verbatim, or null>}`:
+
+```bash
+IN="$(mktemp)" || { echo "waggle: no temporary file; relation direction not checked." >&2; exit 1; }
+cat >"$IN" <<'JSON'
+{"state": {...}, "row": {...}}
+JSON
+SCRIPT=scripts/check-relation-sync.sh; SKILL_DIR="${CLAUDE_SKILL_DIR}"
+if [ ! -d "$SKILL_DIR" ]; then _S="${PWD%%/mnt/*}"; _R="$_S/mnt/.remote-plugins"
+  case "$SKILL_DIR" in */plugin_*) _P="plugin_${SKILL_DIR#*/plugin_}"; SKILL_DIR="$_R/$_P"
+    if [ ! -f "$SKILL_DIR/$SCRIPT" ]; then _M=$(find "$_R/${_P%%/*}" -path "*/$SCRIPT" 2>/dev/null)
+      [ "$(printf %s "$_M" | grep -c .)" = 1 ] && SKILL_DIR="${_M%/$SCRIPT}"; fi ;;
+  esac
+fi
+[ -f "$SKILL_DIR/$SCRIPT" ] || { echo "waggle: skill directory unresolved; $SCRIPT not found. Operation not performed." >&2; exit 1; }
+bash "$SKILL_DIR/$SCRIPT" "$IN"
+```
+
+The output is `{ok, fields: [{name, state, reverse, message}]}`, with `state` one of `one_way`, `two_way`,
+`self_synced`, `cross_synced` (synced to another field waggle reads; `reverse` names it), `unknown`.
+
+- `ok: true`: continue. For an `unknown` field, continue without a message; the `monitoring-tasks` skill
+  reports pairs that point both ways.
+- `ok: false`: report an error. Name each `self_synced` or `cross_synced` field, say that waggle's
+  dependency and hierarchy checks are wrong while it stays that way, and give the fix (one call per named
+  field). Then:
+  - For an operation that only reads and reports (`monitoring-tasks`, viewing or listing tasks, a health
+    check), put the error first and continue: the report is how a person finds the affected pairs.
+  - For anything else (creating or updating a task, status transitions, choosing or dispatching the next
+    task), **stop**: do not carry on with the operation, and do not show the row fetched for the check as a
+    result.
+  - Keep the result for the rest of the session. Later operations in the same session may skip schema
+    validation, so every later write, status transition or dispatch on this database stops the same way
+    until the user says the fix was applied and the check, run again, reports each field that failed as
+    `two_way` or `one_way`. A rerun that reports such a field as `unknown` does not clear the block.
+  - This holds at the provider's write boundary: before any create or update of a task page through this
+    provider, whichever skill asks for it, apply the session's result (and run the check first if it has
+    not run in this session).
+
+  The fix:
+
+  ```
+  ALTER COLUMN "Parent Task" SET RELATION('<TASKS_DS_ID>', DUAL 'Sub-tasks' 'subtasks')
+  ALTER COLUMN "Blocked By" SET RELATION('<TASKS_DS_ID>', DUAL 'Blocking' 'blocking')
+  ```
+
+  The change keeps the property and its links. It does not remove the reverse links already written: every
+  existing pair still points both ways and needs a person to decide which direction is the real one and
+  remove the other. Do **not** run the fix automatically — it changes how the workspace sees the
+  database, and the cleanup needs a person. An `ALTER` to a one-way relation has no effect on a
+  self-synced relation; use the `DUAL` form above.
+- If the script exits non-zero with an input error, rebuild the input from the tool results (the whole
+  `<data-source-state>` object as `state`) and run it once more.
+- If the block reports the skill directory unresolved, or the script still fails, the relation direction
+  was not checked. Do not compare the IDs in the model. Treat it like `ok: false` without a fix to give:
+  a read-only report continues with a warning that the direction was not checked; a write, status
+  transition or dispatch stops and says why.
 
 ## Migration Guide: v2.7.x → v2.8.1 (Issuer column type change)
 
@@ -515,7 +602,7 @@ This removes the page from views but retains it in Notion's trash (recoverable f
 | Description | rich_text | `task_description` | Orchestrator-written detail |
 | Acceptance Criteria | rich_text | `task_acceptance_criteria` | Verifiable completion conditions |
 | Status | select | `task_status` | Backlog / Ready / In Progress / In Review / Done / Blocked / Cancelled |
-| Blocked By | relation | `task_blocked_by` | Self-relation (dependency). Empty or all blockers Done = actionable |
+| Blocked By | relation | `task_blocked_by` | Self-relation (dependency). Empty or all blockers Done = actionable. One-way, or two-way with the separate reverse `Blocking`; never synced to itself |
 | Priority | select | `task_priority` | Urgent / High / Medium / Low |
 | Executor | select | `task_executor` | cli / claude-desktop / cowork / human |
 | Requires Review | checkbox | `task_requires_review` | On -> must pass In Review. Off -> can go directly to Done |
@@ -537,7 +624,7 @@ This removes the page from views but retains it in Notion's trash (recoverable f
 | Start Date | date | `task_start_date` | ISO format |
 | Due Date | date | `task_due_date` | ISO format |
 | Tags | multi_select | `task_tags` | Free tags |
-| Parent Task | relation | `task_parent` | Self-relation (hierarchy) |
+| Parent Task | relation | `task_parent` | Self-relation (hierarchy). One-way, or two-way with the separate reverse `Sub-tasks` (display only; waggle never reads or writes it); never synced to itself. Created by setup (`notion-setup`) |
 | Group Anchor | relation | `task_group_anchor` | One-way self-relation to the anchor of the task's group (at most one). v3.10.0+. Constraints: the `provider-contract` skill (Grouping Field) |
 | Assignee | people | `task_assignee` | Human executor assignment |
 | Attachments | files | `task_attachments` | Files attached as task data. Notion hosts uploads via the File Upload API (`supportsFileHosting=true`). Set and read per "Setting the Attachments Property" / "Reading the Attachments Property" (bash script, Desktop Extension, or the official connector). v2.13.0+ |
@@ -573,7 +660,7 @@ If `Group Anchor` is missing and needed, repair with (its own call — never bat
 ADD COLUMN "Group Anchor" RELATION('<TASKS_DS_ID>')
 ```
 `<TASKS_DS_ID>` is the Tasks data source ID (the `collection://` ID from `notion-fetch` on the Tasks database).
-This creates a one-way relation, like `Blocked By` and `Parent Task`. "Needed" means a skill is about to write
+This creates a one-way relation (unlike `Blocked By` and `Parent Task`, which setup creates two-way with a separate reverse property; see "Relation Direction Check"). "Needed" means a skill is about to write
 Group Anchor: the caller checks the property exists before that write and calls this repair if not. If the DDL is
 rejected, tell the user to add a one-way relation property named `Group Anchor` to the Tasks database itself,
 then skip the Group Anchor write (graceful degradation). After the column exists, the workspace owner can limit
@@ -660,7 +747,9 @@ Resolution and invocation must stay in the same Bash call. If the block reports 
 directory unresolved, halt per "Error Handling for Query Path" below — do not fall back
 to `notion-search` and do not improvise an API call.
 
-The script returns `{"results": [...]}` with full page objects including all properties.
+The script returns `{"results": [...]}` with full page objects including all properties. It follows every
+cursor; an optional fourth argument `<limit>` (1–100) sends that `page_size` and returns only the first page
+(pass `""` for filter and sort to skip them).
 
 #### Filter Recipes
 

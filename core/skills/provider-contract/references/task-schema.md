@@ -34,6 +34,11 @@ Every waggle-compatible task board MUST support these fields. Providers MUST aut
 
 - **2-level limit**: A task with a non-null `parentTask` (i.e., a subtask) MUST NOT have children of its own. Enforced at write time by validation.
 - **No circular references**: A task cannot be its own parent.
+- **One direction per field.** `parentTask` and `blockedBy` point one way only: from the child to its parent, and
+  from the blocked task to its blockers. A provider MAY show the reverse direction (children, dependents) in a
+  separate field that waggle never reads or writes, but the reverse MUST NOT be stored in the same field. A
+  storage that mirrors a link back into the same field (Notion: a relation synced to itself) makes every pair
+  point both ways, so both tasks of a dependency look blocked and a parent looks like its child's child.
 - **Status cascading**: When all subtasks reach Done, the parent auto-transitions to Done. Adding or re-opening a subtask on a Done parent reverts it to In Progress. See managing-tasks for details.
 
 ## Grouping Field (1 field — optional, Extended)
