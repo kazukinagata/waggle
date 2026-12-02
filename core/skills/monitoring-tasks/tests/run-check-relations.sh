@@ -45,6 +45,13 @@ check "mutual in both fields -> one issue per field" \
 check "duplicate IDs in a relation -> reported once" \
   "{\"tasks\":[$(t A Ready '[]' '["B","B"]'),$(t B Ready '[]' '["A"]')]}" "blockedBy:mutual:A:B"
 
+# the message follows the endpoint statuses: a Done blocker is resolved, a Cancelled one is not
+msg(){ local f; f="$(mktemp)"; printf %s "$1" >"$f"; bash "$SCRIPT" "$f" | jq -r '.issues[0] | "\(.status)/\(.otherStatus)|\(.message)"'; rm -f "$f"; }
+m="$(msg "{\"tasks\":[$(t A Ready '[]' '["B"]'),$(t B Done '[]' '["A"]')]}")"
+case "$m" in "Ready/Done|"*"resolved"*) ok "Ready/Done pair -> statuses kept, message says resolved";; *) no "Ready/Done pair -> statuses kept, message says resolved" "$m";; esac
+m="$(msg "{\"tasks\":[$(t A Ready '[]' '["B"]'),$(t B Cancelled '[]' '["A"]')]}")"
+case "$m" in "Ready/Cancelled|"*"neither becomes actionable"*) ok "Ready/Cancelled pair -> still stuck";; *) no "Ready/Cancelled pair -> still stuck" "$m";; esac
+
 # truncated relations are listed so the report can say the check is incomplete for them
 f="$(mktemp)"; printf %s '{"tasks":[{"id":"A","title":"A","status":"Ready","parentTaskIds":[],"blockedByIds":[],"relationsTruncated":true},{"id":"B","title":"B","status":"Ready","parentTaskIds":[],"blockedByIds":[]},{"id":"C","title":"C","status":"Ready","parentTaskIds":[],"blockedByIds":[],"relationsTruncated":false}]}' >"$f"
 out="$(bash "$SCRIPT" "$f")"; rm -f "$f"

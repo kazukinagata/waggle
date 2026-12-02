@@ -14,7 +14,7 @@
 #   { checked: <tasks in scope>,
 #     truncated: [ {taskId, title} ]  tasks whose relations were cut off: a pair involving a
 #                                     missing item cannot be seen, so the check is incomplete for them,
-#     issues: [ {field, issue, taskId, title, otherId, otherTitle, bothClosed, message} ] }
+#     issues: [ {field, issue, taskId, title, otherId, otherTitle, status, otherStatus, bothClosed, message} ] }
 #   field is "parentTask" or "blockedBy"; issue is one of:
 #     mutual          two tasks list each other in the same field (reported once per pair).
 #                     Parent Task: each looks like the other's subtask. Blocked By: each waits
@@ -55,9 +55,12 @@ jq '
         $by_id[$oid] as $o |
         {field: $f.key, issue: "mutual", taskId: $t.id, title: ($t.title // ""), otherId: $oid,
          otherTitle: ($o.title // ""),
+         status: ($t.status // ""), otherStatus: ($o.status // ""),
          bothClosed: ((($t.status // "") | closed) and (($o.status // "") | closed)),
          message: (if $f.key == "parentTask"
            then "The two tasks list each other as Parent Task; each looks like the other'"'"'s subtask."
+           elif ($t.status // "") == "Done" or ($o.status // "") == "Done"
+           then "The two tasks list each other in Blocked By. A Done blocker counts as resolved, so the link is wrong data rather than a stuck task."
            else "The two tasks list each other in Blocked By; each waits for the other, so neither becomes actionable." end)}
       else empty end
     ]

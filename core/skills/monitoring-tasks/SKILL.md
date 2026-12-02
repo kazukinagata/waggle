@@ -219,11 +219,12 @@ fi
 bash "$SKILL_DIR/$SCRIPT" "$IN"
 ```
 
-If the block reports the directory unresolved, say in the report that relation health was
-not checked. Do not compare relations by hand.
+If the block exits non-zero for any reason (directory unresolved, `jq` missing, input that
+does not parse), say in the report that relation health was not checked. Do not compare
+relations by hand.
 
 The output is `{checked, truncated: [{taskId, title}], issues: [{field, issue, taskId,
-title, otherId, otherTitle, bothClosed, message}]}`, with `field` `parentTask` or `blockedBy` and `issue` `mutual` or
+title, otherId, otherTitle, status, otherStatus, bothClosed, message}]}`, with `field` `parentTask` or `blockedBy` and `issue` `mutual` or
 `self_reference`. A mutual pair is listed once. Render them in "Relation Health" below.
 Nothing is removed automatically: which direction is real is a person's decision.
 

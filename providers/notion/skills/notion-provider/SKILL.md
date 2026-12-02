@@ -203,6 +203,9 @@ The output is `{ok, fields: [{name, state, reverse, message}]}`, with `state` on
     validation, so every later write, status transition or dispatch on this database stops the same way
     until the user says the fix was applied and the check, run again, reports each field that failed as
     `two_way` or `one_way`. A rerun that reports such a field as `unknown` does not clear the block.
+  - This holds at the provider's write boundary: before any create or update of a task page through this
+    provider, whichever skill asks for it, apply the session's result (and run the check first if it has
+    not run in this session).
 
   The fix:
 
