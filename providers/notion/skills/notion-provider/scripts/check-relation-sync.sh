@@ -60,7 +60,7 @@ jq '
     if $url == "" then
       {name: $name, state: "one_way", reverse: null, message: "\($name) is a one-way relation."}
     else
-      ($url | split("/") | last | b64norm) as $synced |
+      ($url | sub("^collectionProperty://[^/]*/"; "") | b64norm) as $synced |
       ($props[$name].id // null) as $id |
       ([$props | to_entries[] | select((.value.id // null) != null and (.value.id | enc) == $synced) | .key] | first // null) as $rev |
       if $id == null then

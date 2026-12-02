@@ -213,11 +213,12 @@ The output is `{ok, fields: [{name, state, reverse, message}]}`, with `state` on
   remove the other. Do **not** run the fix automatically — it changes how the workspace sees the
   database, and the cleanup needs a person. An `ALTER` to a one-way relation has no effect on a
   self-synced relation; use the `DUAL` form above.
-- If the block reports the skill directory unresolved, say that the relation direction was not checked
-  and continue. Do not compare the IDs in the model.
-- If the script exits non-zero with an input error, rebuild the input file from the tool results (the
-  whole `<data-source-state>` object as `state`) and run it once more; if it still fails, say that the
-  relation direction was not checked and continue.
+- If the script exits non-zero with an input error, rebuild the input from the tool results (the whole
+  `<data-source-state>` object as `state`) and run it once more.
+- If the block reports the skill directory unresolved, or the script still fails, the relation direction
+  was not checked. Do not compare the IDs in the model. Treat it like `ok: false` without a fix to give:
+  a read-only report continues with a warning that the direction was not checked; a write, status
+  transition or dispatch stops and says why.
 
 ## Migration Guide: v2.7.x → v2.8.1 (Issuer column type change)
 

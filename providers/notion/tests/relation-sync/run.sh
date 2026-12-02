@@ -62,6 +62,11 @@ check "Blocked By synced to Group Anchor -> cross_synced; Parent Task to Sub-tas
   "{\"state\":{\"schema\":{\"Parent Task\":{\"type\":\"relation\",\"propertyUrl\":\"$DS/ej5nXQ\"},\"Blocked By\":{\"type\":\"relation\",\"propertyUrl\":\"$DS/Z0E_\"}}},\"row\":$ROWGA}" \
   "Parent Task=two_way,Blocked By=cross_synced" false
 
+# A synced ID whose standard base64 contains "/" ("gA?" -> "Z0E/"): only the URL prefix is stripped.
+check "standard-base64 synced ID with a slash -> still compared whole" \
+  "{\"state\":{\"schema\":{\"Blocked By\":{\"type\":\"relation\",\"propertyUrl\":\"$DS/Z0E/\"}}},\"row\":{\"properties\":{\"Blocked By\":{\"id\":\"gA%3F\"}}}}" \
+  "Blocked By=self_synced" false
+
 out="$(f="$(mktemp)"; printf %s "{\"state\":{\"schema\":{\"Parent Task\":{\"type\":\"relation\",\"propertyUrl\":\"$DS/ej5nXQ\"},\"Blocked By\":{\"type\":\"relation\"}}},\"row\":$ROWGA}" >"$f"; bash "$SCRIPT" "$f"; rm -f "$f")"
 [ "$(jq -r '.fields[0].reverse' <<<"$out")" = "Sub-tasks" ] && ok "two_way names its reverse property" || no "two_way names its reverse property" "$out"
 
