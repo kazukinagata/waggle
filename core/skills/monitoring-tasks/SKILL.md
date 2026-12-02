@@ -347,8 +347,11 @@ pair with both tasks open (neither Done nor Cancelled) is never actionable: say 
 task will be dispatched. Only a Done blocker counts as resolved: when the other task is Done,
 the open one is not held up by this pair (report it as wrong data, not as a stuck task); when
 the other task is Cancelled, the open one stays blocked by it, so say so. Suggested
-fixes: decide which task comes first (or which is the parent) and remove the reverse link
-(`mutual`); remove the task from its own field (`self_reference`). Pairs with both tasks
+fixes: first make sure the relation itself does not write links in both directions (the
+provider's relation direction check) — while it does, removing the wrong link on one task also
+removes the right one on the other; then decide which task comes first (or which is the
+parent) and remove the reverse link (`mutual`); remove the task from its own field
+(`self_reference`). Pairs with both tasks
 Done or Cancelled affect nothing; give their count in one line instead of listing them.
 Only pairs with both tasks in scope are seen; with mode=user, say so. When many pairs are
 mutual, add that the relation itself may be written in both directions (for Notion, synced

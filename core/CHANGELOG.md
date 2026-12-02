@@ -19,7 +19,9 @@ children. The schema now says so explicitly, and monitoring reports such pairs.
     list each other in `Parent Task` or `Blocked By` (once per pair, open pairs first) and tasks that list
     themselves. Tasks whose relations the provider returned only in part (Notion: more than 25 items) are
     listed as an incomplete check. Nothing is removed automatically. Tests: `tests/run-check-relations.sh`
-    (in CI).
+    (in CI). Its suggested fix says to correct the relation itself before removing single links.
+  - **`executing-tasks`, `managing-tasks`**: honor the provider's relation direction check before
+    dispatching or writing, even when session bootstrap was skipped.
 
 ## waggle-notion 3.11.0 — two-way relations with a separate reverse property — 2026-12-02
 

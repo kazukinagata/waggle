@@ -45,6 +45,8 @@ After loading the provider SKILL.md and config, verify Core fields exist in the 
 
 If any Core field is missing, follow the active provider SKILL.md's instructions for handling missing fields (auto-repair or stop, as defined per provider).
 
+Before dispatching, also run the active provider SKILL.md's relation direction check for `Parent Task` and `Blocked By` when it defines one, even if session bootstrap was skipped, and honor its result: when it says writes and dispatch stop (a relation that writes links in both directions, or a check that could not run), do not dispatch. A result already failed earlier in the session holds until the provider's rule clears it.
+
 ## Execution Flow
 
 ### Subtask Independence

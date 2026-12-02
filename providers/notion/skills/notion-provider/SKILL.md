@@ -163,7 +163,9 @@ one, they are one-way and there is nothing to check.
 1. Query one row of the Tasks DB through the query paths in "Querying Tasks": the bash script with the
    limit argument (`query-tasks.sh <tasksDatabaseId> "" "" 1`, which sends `page_size: 1` and does not
    paginate), or the uncapped `notion-query` with `page_size: 1`. The official connector's data-source
-   query does not return property IDs; with only that path, pass `row: null`.
+   query does not return property IDs: with only that path, the result is `unknown` for every two-way
+   field, so skip the script and continue as for `ok: true` (a failure already confirmed earlier in the
+   session still applies).
 2. Run the block below, replacing the `JSON` heredoc body with `{"state": <the JSON inside
    <data-source-state> of the fetch result, verbatim — the whole object, not its schema>, "row": <the
    first page object of the query result, verbatim, or null>}`:
