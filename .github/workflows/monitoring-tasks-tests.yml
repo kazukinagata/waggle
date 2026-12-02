@@ -19,3 +19,5 @@ jobs:
         run: jq --version
       - name: Run check-groups.sh behavior-pinning tests
         run: bash core/skills/monitoring-tasks/tests/run-check-groups.sh
+      - name: Run check-relations.sh behavior-pinning tests
+        run: bash core/skills/monitoring-tasks/tests/run-check-relations.sh

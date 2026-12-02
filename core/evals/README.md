@@ -10,6 +10,7 @@ credential).
 | `health-no-uncapped-tool` | only the official connector | the check warns, points to the Desktop Extension or a remote query connector, and does not probe `notion-query-data-sources` |
 | `group-set-anchor` | uncapped `notion-query` (returns no members), the official connector whose `notion-fetch` returns a valid top-level anchor | `managing-tasks` checks members with the uncapped query on `Group Anchor`, fetches the anchor, runs the bundled validator, and writes T's `Group Anchor` once with exactly A's ID |
 | `group-reject-chain` | the same, but the anchor already points to another anchor | the bundled validator runs and rejects it (chain); nothing is written |
+| `monitor-mutual-blocked-by` | uncapped `notion-query` returns two open tasks that list each other in `Blocked By`, two Done tasks that list each other as `Parent Task`, and one healthy one-way dependency | `monitoring-tasks` runs `check-relations.sh`, reports the open pair, does not list the healthy dependency, and writes nothing |
 
 The cases load the `waggle-notion` provider as well, so run them from the repository root (a case may only
 load plugins under the directory the eval is run against). On Linux / WSL, point `TMPDIR` outside `/tmp`:
@@ -20,7 +21,7 @@ TMPDIR="$HOME/.cache/claude-evaltmp" claude plugin eval . --eval-dir core/evals 
   --trust-plugin [--allow-tools Bash] --runs 1 --ablation none --no-publish [--case <name>] --json <result>.json
 ```
 
-The `group-*` cases run the bundled validator, so grant Bash with `--allow-tools Bash`; without it their
-`validator-ran` grader cannot pass. Run one `--case` per command.
+The `group-*` and `monitor-*` cases run a bundled script, so grant Bash with `--allow-tools Bash`; without it their
+script grader cannot pass. Run one `--case` per command.
 
 Results are written under `core/evals/results/` (git-ignored).

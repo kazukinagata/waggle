@@ -184,6 +184,41 @@ kinds: `anchor_cancelled`, `anchor_missing`, `anchor_unverified`, `anchor_is_sub
 `chain`, `cycle`, `self_reference`, `grouped_subtask`, `multiple_values`. Render them in
 "Group Health" below. Nothing is re-pointed automatically; suggest fixes only.
 
+### Relation health (Parent Task and Blocked By)
+
+`Parent Task` and `Blocked By` point one way: a child to its parent, a blocked task to its
+blockers. Two tasks that list each other in the same field mean the relation was written in
+both directions (for Notion, typically a relation synced to itself). Normalize Query A into
+the provider-neutral input below; both lists are the raw relations (every element), not the
+first one. For Notion, `parentTaskIds` is every element of `Parent Task` and `blockedByIds`
+every element of `Blocked By`.
+
+```json
+{"tasks": [{"id": "...", "title": "...", "status": "...", "parentTaskIds": ["..."], "blockedByIds": ["..."]}]}
+```
+
+Write it to `/tmp/monitor_relations.json`, then:
+
+```bash
+SCRIPT=scripts/check-relations.sh; SKILL_DIR="${CLAUDE_SKILL_DIR}"
+if [ ! -d "$SKILL_DIR" ]; then _S="${PWD%%/mnt/*}"; _R="$_S/mnt/.remote-plugins"
+  case "$SKILL_DIR" in */plugin_*) _P="plugin_${SKILL_DIR#*/plugin_}"; SKILL_DIR="$_R/$_P"
+    if [ ! -f "$SKILL_DIR/$SCRIPT" ]; then _M=$(find "$_R/${_P%%/*}" -path "*/$SCRIPT" 2>/dev/null)
+      [ "$(printf %s "$_M" | grep -c .)" = 1 ] && SKILL_DIR="${_M%/$SCRIPT}"; fi ;;
+  esac
+fi
+[ -f "$SKILL_DIR/$SCRIPT" ] || { echo "waggle: skill directory unresolved; $SCRIPT not found. Relation health not checked." >&2; exit 1; }
+bash "$SKILL_DIR/$SCRIPT" /tmp/monitor_relations.json
+```
+
+If the block reports the directory unresolved, say in the report that relation health was
+not checked. Do not compare relations by hand.
+
+The output is `{checked, issues: [{field, issue, taskId, title, otherId, otherTitle,
+bothClosed, message}]}`, with `field` `parentTask` or `blockedBy` and `issue` `mutual` or
+`self_reference`. A mutual pair is listed once. Render them in "Relation Health" below.
+Nothing is removed automatically: which direction is real is a person's decision.
+
 ## Step 4: Render Report
 
 Format the analysis results as a markdown report. Respond in the user's language.
@@ -295,6 +330,19 @@ fixes: choose another anchor or clear Group Anchor (`anchor_cancelled`, `anchor_
 re-run when the anchor can be fetched (`anchor_unverified`), point members to the
 top anchor (`chain`, `cycle`), clear Group Anchor (`self_reference`, `grouped_subtask`),
 keep one anchor (`multiple_values`). If `checked` is 0, omit the section.
+
+### 7. Relation Health
+
+From the relation check output. One table: Field | Task | Other Task | Issue | Both Closed |
+Suggested Fix. List open pairs (`bothClosed: false`) first: a mutual `blockedBy` pair with
+both tasks open is never actionable, so say that neither task will be dispatched. Suggested
+fixes: decide which task comes first (or which is the parent) and remove the reverse link
+(`mutual`); remove the task from its own field (`self_reference`). Pairs with both tasks
+Done or Cancelled affect nothing; give their count in one line instead of listing them.
+Only pairs with both tasks in scope are seen; with mode=user, say so. When many pairs are
+mutual, add that the relation itself may be written in both directions (for Notion, synced
+to itself) and point to the provider's relation direction check. If `checked` is 0 or there
+are no issues, omit the section.
 
 ### Recommendations Guidelines
 

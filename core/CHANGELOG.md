@@ -4,6 +4,34 @@ All notable changes to the Waggle project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 4.3.0 — Parent Task and Blocked By point one way only — 2026-12-02
+
+A Notion workspace had `Parent Task` and `Blocked By` changed to two-way relations synced to themselves: linking
+A to B also wrote A into B's same field, so every pair pointed both ways. Both tasks of each dependency looked
+blocked (Ready tasks never reached the next-task list or dispatch), and parents looked like their own children's
+children. The schema now says so explicitly, and monitoring reports such pairs.
+
+- **`waggle` 4.2.0 → 4.3.0** (MINOR):
+  - **Spec**: `provider-contract` task schema adds one constraint: `parentTask` and `blockedBy` point one way;
+    a provider may show the reverse direction in a separate field waggle never reads or writes, never in the
+    same field. No new canonical field.
+  - **`monitoring-tasks`**: new "Relation Health" section. `scripts/check-relations.sh` reports tasks that
+    list each other in `Parent Task` or `Blocked By` (once per pair, open pairs first) and tasks that list
+    themselves. Nothing is removed automatically. Tests: `tests/run-check-relations.sh` (in CI).
+
+## waggle-notion 3.11.0 — two-way relations with a separate reverse property — 2026-12-02
+
+- Setup creates `Blocked By` with the reverse property `Blocking` and `Parent Task` with `Sub-tasks`
+  (`RELATION('<ds>', DUAL '<reverse>' '<id>')`), so people can see dependents and children in Notion. waggle
+  still reads only `Blocked By` and `Parent Task`. Existing one-way relations keep working; nothing is migrated.
+- Schema validation adds a relation direction check. `notion-fetch` shows a relation's synced property only as
+  a base64 ID and never a property's own ID, so `scripts/check-relation-sync.sh` compares it with the property
+  ID from one query row. A relation synced to itself is an error that stops the operation and gives the
+  `ALTER COLUMN ... SET RELATION(..., DUAL ...)` fix; it is not repaired automatically, because the reverse
+  links already written need a person to decide their direction. With only the official connector (no
+  property IDs) the state is `unknown` and the operation continues. Tests: `tests/relation-sync/run.sh` (in CI).
+- `Blocked By` auto-repair (a missing Core field) adds the relation with the `Blocking` reverse property.
+
 ## 4.2.0 — Group Anchor: group top-level tasks under one representative — 2026-12-02
 
 A new Extended field, `Group Anchor`, marks tasks that are handled together (for example, the design task and

@@ -149,9 +149,15 @@ Note the returned data source ID as `INTAKE_LOG_DS_ID`.
 
 Add the following relations in separate calls:
 
-1. Tasks <- `Blocked By` -> Tasks (self): `ADD COLUMN "Blocked By" RELATION('<TASKS_DS_ID>')`
-2. Tasks <- `Parent Task` -> Tasks (self): `ADD COLUMN "Parent Task" RELATION('<TASKS_DS_ID>')`
+1. Tasks <- `Blocked By` -> Tasks (self): `ADD COLUMN "Blocked By" RELATION('<TASKS_DS_ID>', DUAL 'Blocking' 'blocking')`
+2. Tasks <- `Parent Task` -> Tasks (self): `ADD COLUMN "Parent Task" RELATION('<TASKS_DS_ID>', DUAL 'Sub-tasks' 'subtasks')`
 3. Tasks <- `Group Anchor` -> Tasks (self): `ADD COLUMN "Group Anchor" RELATION('<TASKS_DS_ID>')`
+
+`Blocked By` and `Parent Task` (two-way since v3.11.0) show their reverse direction in separate properties,
+`Blocking` and `Sub-tasks`, so people can see a task's dependents and children in Notion. Linking from either
+side writes the other side correctly. waggle reads only `Blocked By` and `Parent Task`. Never name the reverse
+property the same as the relation itself (e.g. `DUAL 'Blocked By' ...`): that syncs the property to itself, every
+link then points both ways, and waggle's dependency and hierarchy checks break.
 
 `Group Anchor` (v3.10.0+) is one-way and holds at most one task. If the workspace lets you, set the relation's
 limit to 1 page in the Notion UI (property settings → Limit); waggle checks the limit before writing either way.
