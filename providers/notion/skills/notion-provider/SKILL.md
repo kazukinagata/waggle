@@ -199,7 +199,8 @@ The output is `{ok, fields: [{name, state, reverse, message}]}`, with `state` on
     result.
   - Keep the result for the rest of the session. Later operations in the same session may skip schema
     validation, so every later write, status transition or dispatch on this database stops the same way
-    until the user says the fix was applied and the check, run again, returns `ok: true`.
+    until the user says the fix was applied and the check, run again, reports each field that failed as
+    `two_way` or `one_way`. A rerun that reports such a field as `unknown` does not clear the block.
 
   The fix:
 

@@ -199,9 +199,15 @@ task.
 {"tasks": [{"id": "...", "title": "...", "status": "...", "parentTaskIds": ["..."], "blockedByIds": ["..."], "relationsTruncated": false}]}
 ```
 
-Write it to `/tmp/monitor_relations.json`, then:
+Run the block below, replacing the `JSON` heredoc body with that input (a per-run temporary
+file, so concurrent runs do not read each other's data):
 
 ```bash
+IN="$(mktemp)" || { echo "waggle: no temporary file; relation health not checked." >&2; exit 1; }
+trap 'rm -f "$IN"' EXIT
+cat >"$IN" <<'JSON'
+{"tasks": [...]}
+JSON
 SCRIPT=scripts/check-relations.sh; SKILL_DIR="${CLAUDE_SKILL_DIR}"
 if [ ! -d "$SKILL_DIR" ]; then _S="${PWD%%/mnt/*}"; _R="$_S/mnt/.remote-plugins"
   case "$SKILL_DIR" in */plugin_*) _P="plugin_${SKILL_DIR#*/plugin_}"; SKILL_DIR="$_R/$_P"
@@ -210,7 +216,7 @@ if [ ! -d "$SKILL_DIR" ]; then _S="${PWD%%/mnt/*}"; _R="$_S/mnt/.remote-plugins"
   esac
 fi
 [ -f "$SKILL_DIR/$SCRIPT" ] || { echo "waggle: skill directory unresolved; $SCRIPT not found. Relation health not checked." >&2; exit 1; }
-bash "$SKILL_DIR/$SCRIPT" /tmp/monitor_relations.json
+bash "$SKILL_DIR/$SCRIPT" "$IN"
 ```
 
 If the block reports the directory unresolved, say in the report that relation health was
