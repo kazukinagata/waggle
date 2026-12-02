@@ -164,11 +164,15 @@ one, they are one-way and there is nothing to check.
    limit argument (`query-tasks.sh <tasksDatabaseId> "" "" 1`, which sends `page_size: 1` and does not
    paginate), or the uncapped `notion-query` with `page_size: 1`. The official connector's data-source
    query does not return property IDs; with only that path, pass `row: null`.
-2. Write `{"state": <the JSON inside <data-source-state> of the fetch result, verbatim — the whole object,
-   not its schema>, "row": <the first page object of the query result, verbatim, or null>}` to a
-   temporary file and run:
+2. Run the block below, replacing the `JSON` heredoc body with `{"state": <the JSON inside
+   <data-source-state> of the fetch result, verbatim — the whole object, not its schema>, "row": <the
+   first page object of the query result, verbatim, or null>}`:
 
 ```bash
+IN="$(mktemp)" || { echo "waggle: no temporary file; relation direction not checked." >&2; exit 1; }
+cat >"$IN" <<'JSON'
+{"state": {...}, "row": {...}}
+JSON
 SCRIPT=scripts/check-relation-sync.sh; SKILL_DIR="${CLAUDE_SKILL_DIR}"
 if [ ! -d "$SKILL_DIR" ]; then _S="${PWD%%/mnt/*}"; _R="$_S/mnt/.remote-plugins"
   case "$SKILL_DIR" in */plugin_*) _P="plugin_${SKILL_DIR#*/plugin_}"; SKILL_DIR="$_R/$_P"
@@ -177,7 +181,7 @@ if [ ! -d "$SKILL_DIR" ]; then _S="${PWD%%/mnt/*}"; _R="$_S/mnt/.remote-plugins"
   esac
 fi
 [ -f "$SKILL_DIR/$SCRIPT" ] || { echo "waggle: skill directory unresolved; $SCRIPT not found. Operation not performed." >&2; exit 1; }
-bash "$SKILL_DIR/$SCRIPT" <input_json_file>
+bash "$SKILL_DIR/$SCRIPT" "$IN"
 ```
 
 The output is `{ok, fields: [{name, state, reverse, message}]}`, with `state` one of `one_way`, `two_way`,
@@ -193,6 +197,9 @@ The output is `{ok, fields: [{name, state, reverse, message}]}`, with `state` on
   - For anything else (creating or updating a task, status transitions, choosing or dispatching the next
     task), **stop**: do not carry on with the operation, and do not show the row fetched for the check as a
     result.
+  - Keep the result for the rest of the session. Later operations in the same session may skip schema
+    validation, so every later write, status transition or dispatch on this database stops the same way
+    until the user says the fix was applied and the check, run again, returns `ok: true`.
 
   The fix:
 

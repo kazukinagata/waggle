@@ -336,8 +336,11 @@ keep one anchor (`multiple_values`). If `checked` is 0, omit the section.
 ### 7. Relation Health
 
 From the relation check output. One table: Field | Task | Other Task | Issue | Both Closed |
-Suggested Fix. List open pairs (`bothClosed: false`) first: a mutual `blockedBy` pair with
-both tasks open is never actionable, so say that neither task will be dispatched. Suggested
+Suggested Fix. List pairs with an open task (`bothClosed: false`) first. A mutual `blockedBy`
+pair with both tasks open (neither Done nor Cancelled) is never actionable: say that neither
+task will be dispatched. When one task of the pair is Done or Cancelled, the open one is not
+held up by this pair (a Done blocker counts as resolved); report it as wrong data, not as a
+stuck task. Suggested
 fixes: decide which task comes first (or which is the parent) and remove the reverse link
 (`mutual`); remove the task from its own field (`self_reference`). Pairs with both tasks
 Done or Cancelled affect nothing; give their count in one line instead of listing them.
