@@ -201,8 +201,7 @@ The `task-quality-reviewer-agent` evaluates a task spec along 6 axes from the pe
 > feature, or person without a citable source; and whether they assert a material
 > means the issuer never specified without the alternatives having been surfaced.
 > The reviewer detects unsupported commitment — it does not enumerate the
-> alternatives, because its turn and file budget is small and route discovery belongs
-> to planning.
+> alternatives, because route discovery belongs to planning.
 
 Fidelity compares against the verbatim original request when the task carries one
 (the `## Original request (verbatim)` section of `Description`, or the original
