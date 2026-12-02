@@ -45,7 +45,7 @@ Executor: <cli | claude-code | claude-desktop | cowork | human>
 
 Read the entire spec. Then ask yourself: "I am a new colleague who joined the team today. I have access to the team's tools and repositories, but I have never met the issuer. With only this spec in hand, can I reproduce what the issuer wants?"
 
-### Step 2 — Light verification (max 3 file reads, ≤10K tokens total)
+### Step 2 — Light verification
 
 If `Working Directory` is set and the EP references concrete paths, commands, or branches:
 - Use Glob / Read to spot-check that at least one referenced path exists.
