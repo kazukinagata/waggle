@@ -80,6 +80,7 @@ echo "$RAW" | jq '{
     due_date: .due_date,
     tags: (.tags | if . == null or . == "" then [] else (try fromjson catch []) end),
     parent_task_id: .parent_task_id,
+    group_anchor_id: .group_anchor_id,
     project: .project,
     team: .team,
     assignee: (.assignee | if . == null or . == "" then [] else (try fromjson catch []) end),

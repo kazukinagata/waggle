@@ -387,6 +387,7 @@ interface Task {
   dueDate: string | null;
   tags: string[];
   parentTaskId: string | null;
+  groupAnchorId?: string | null; // v4.2.0+; omitted or null when not grouped
   project: string | null;
   team: string | null;
   assignee: { id: string; name: string }[];

@@ -54,6 +54,7 @@ Providers MAY support these additional fields. Skills degrade gracefully if abse
 | Due Date | date | ISO 8601 format |
 | Tags | multi_select | Free-form tags |
 | Parent Task | relation | Parent task ID (subtask relationship) |
+| Group Anchor | relation | ID of the task that represents this task's group (tasks handled together). See Task Grouping below. v4.2.0+ |
 | Project | text | Project grouping |
 | Team | text | Team assignment |
 | Assignee | person[] | Assigned users |
@@ -107,6 +108,23 @@ When all subtasks of a parent reach `Done`, the parent auto-transitions to `Done
 ### Execution Independence
 
 Subtasks are eligible for execution regardless of their parent task's status. The hierarchy is for progress tracking, not execution gating.
+
+## Task Grouping (v4.2.0+)
+
+The Extended `Group Anchor` field groups top-level tasks that are handled together, such as the design task
+and the implementation task of the same round. It says nothing about why they belong together; that is left to
+the people and skills that create the link.
+
+### Constraints
+
+- A task points to zero or one anchor. The anchor's own `Group Anchor` is empty (star shape, one level).
+- A task cannot be its own anchor. A subtask (non-null `parentTask`) is never grouped and never an anchor.
+- A Cancelled task is never newly chosen as an anchor. An anchor that becomes Cancelled later is reported by
+  `monitoring-tasks`, not re-pointed.
+- Grouping triggers no status transition and does not gate execution. It is distinct from `Parent Task`
+  (decomposition, with cascading) and `Blocked By` (dependency, with gating).
+
+Full rules and JSON keys: provider-contract task-schema § Grouping Field.
 
 ## State Machine
 

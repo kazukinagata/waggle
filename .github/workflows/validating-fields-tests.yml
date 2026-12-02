@@ -19,3 +19,5 @@ jobs:
         run: jq --version
       - name: Run validate-task-fields.sh behavior-pinning tests
         run: bash core/skills/validating-fields/tests/run.sh
+      - name: Run validate-group-anchor.sh behavior-pinning tests
+        run: bash core/skills/validating-fields/tests/run-group-anchor.sh

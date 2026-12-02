@@ -10,7 +10,8 @@ description: >
   Not for a project's next step or progress.
   Also handles task dependencies and links: block, unblock, blocked by,
   blocking, dependency/dependencies, parent task, subtask, child task,
-  link tasks, relation, connect tasks. Also scoped queries such as
+  link tasks, relation, connect tasks, group anchor, group tasks together,
+  grouped tasks, same round, ungroup. Also scoped queries such as
   "tasks for {store/project}" or "filter tasks by store/project".
   Invoke this skill for any Tasks DB write — do not call
   `notion-create-pages`, `notion-update-page`, or a relation-writing tool
@@ -46,7 +47,7 @@ Skip if `active_provider` and `current_user` are already set in this conversatio
 
 ## Schema and State Transitions
 
-For the full task schema (15 Core + 8 Extended fields) and state transition rules including validation, see `references/schema-and-transitions.md` in this directory. Always run validation before status changes — never skip it.
+For the full task schema (15 Core fields plus the Extended fields) and state transition rules including validation, see `references/schema-and-transitions.md` in this directory. Always run validation before status changes — never skip it.
 
 ## "Next Task" Logic
 
@@ -64,10 +65,42 @@ For the full task creation flow — assignee resolution, required confirmations,
 
 Before starting the flow, invoke the `loading-custom-instructions` skill with key `task-creation` to populate `custom_task_creation_instructions`. If the returned value is non-null, the task-creation flow uses it as authoritative guidance for business-logic-dependent defaults (Tags, Priority, Assignee selection, AC/Execution Plan phrasing) on top of the standard questioning. If null, the flow proceeds with the normal defaults. See `references/task-creation-flow.md` Step 0.
 
+## Task Grouping (Group Anchor)
+
+Group Anchor (Extended, v4.2.0+) links top-level tasks that are handled together to one
+representative task, the anchor. It never changes a status and never blocks execution.
+For creating a task inside a group, see `references/task-creation-flow.md`. For an
+existing task:
+
+**Set or replace** ("group T with A", "move T to A's group"):
+1. Confirm the data source has the Group Anchor property; if missing, ask the active
+   provider to add it. If it cannot be added, warn once and stop the grouping write.
+2. Collect the state after the write: T's Parent Task, the new Group Anchor as the raw
+   list of IDs (never only the first element), T's current Group Anchor, whether any
+   task points to T as its anchor (the provider's group query), and the anchor A's own
+   Group Anchor, Parent Task and Status (fetched by ID; deleted or archived means
+   missing). A lookup that fails is "unknown" or "unavailable", never "no".
+3. Invoke the `validating-fields` skill's Group Anchor check with that state. If it is
+   invalid, show the errors and write nothing.
+4. Write through the provider. The write replaces the relation; it never appends. If
+   the provider reports that its guarded write matched no row, the data changed after
+   the check: fetch again, re-run the check, and report the result instead of retrying
+   blindly.
+
+**Clear** ("ungroup T"): write an empty Group Anchor. Always allowed.
+
+**Read a group** ("what is grouped with A?"): the members are the tasks whose Group
+Anchor is A, found with the provider's group query.
+
+**Group Anchor and Parent Task in one request.** Validate the final state, then order the
+writes so every intermediate state is valid: clear Group Anchor before setting Parent
+Task, and clear Parent Task before setting Group Anchor. If the second write fails,
+report the state that was written.
+
 ## Human → Agent Re-assignment
 
 When the user wants to change an Executor=human task to an agent:
-- AskUserQuestion: "Execute '{task title}' with an agent? [cli / claude-desktop / cowork / keep human]"
+- Ask the user: "Execute '{task title}' with an agent? [cli / claude-desktop / cowork / keep human]"
 - When cli, claude-desktop, or cowork is selected:
   1. Confirm Working Directory (required)
   2. Confirm Branch (optional)

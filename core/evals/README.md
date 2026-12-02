@@ -8,6 +8,8 @@ credential).
 | `health-remote-connector-only` | uncapped `notion-query` on a remote connector whose server name is a UUID, plus the official connector | `health-checking`'s Notion query tool check probes it with `page_size`, passes, and names it |
 | `health-extension-only` | the Desktop Extension's `notion-query`, plus the official connector | the check passes |
 | `health-no-uncapped-tool` | only the official connector | the check warns, points to the Desktop Extension or a remote query connector, and does not probe `notion-query-data-sources` |
+| `group-set-anchor` | uncapped `notion-query` (returns no members), the official connector whose `notion-fetch` returns a valid top-level anchor | `managing-tasks` checks members with the uncapped query on `Group Anchor`, fetches the anchor, runs the bundled validator, and writes T's `Group Anchor` once with exactly A's ID |
+| `group-reject-chain` | the same, but the anchor already points to another anchor | the bundled validator runs and rejects it (chain); nothing is written |
 
 The cases load the `waggle-notion` provider as well, so run them from the repository root (a case may only
 load plugins under the directory the eval is run against). On Linux / WSL, point `TMPDIR` outside `/tmp`:
@@ -15,7 +17,10 @@ load plugins under the directory the eval is run against). On Linux / WSL, point
 ```bash
 mkdir -p "$HOME/.cache/claude-evaltmp"
 TMPDIR="$HOME/.cache/claude-evaltmp" claude plugin eval . --eval-dir core/evals \
-  --trust-plugin --runs 1 --ablation none --no-publish [--case <name>] --json <result>.json
+  --trust-plugin [--allow-tools Bash] --runs 1 --ablation none --no-publish [--case <name>] --json <result>.json
 ```
+
+The `group-*` cases run the bundled validator, so grant Bash with `--allow-tools Bash`; without it their
+`validator-ran` grader cannot pass. Run one `--case` per command.
 
 Results are written under `core/evals/results/` (git-ignored).

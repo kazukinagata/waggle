@@ -9,7 +9,7 @@ description: >
   Use this skill whenever the user wants to monitor task health, check stagnation,
   audit task quality, or review AI delegation metrics — even if they don't say "monitor" explicitly.
   Triggers on: "monitor tasks", "task health check", "task analysis", "stagnation report",
-  "task monitoring", "task report"
+  "task monitoring", "task report", "group health", "broken groups"
 user-invocable: true
 ---
 
@@ -67,6 +67,16 @@ Two queries are needed. Use the Query Path Detection from the provider SKILL.md 
 ### Query B: All Blocked Tasks
 
 All tasks with Status = Blocked, regardless of assignee. This captures blockers assigned to other people that may affect the target user's workflow.
+
+### Query C: Group Anchors (only when the data source has Group Anchor)
+
+Skip this query when the Group Anchor property or column does not exist. Otherwise,
+collect every distinct Group Anchor ID that appears in Query A, keeping the raw relation
+(all elements). Fetch each anchor by ID with the provider's single-task fetch, even if it
+is outside the monitoring scope (another assignee's task, a Done task). Record the result
+per anchor as `found` (with its title, status, Parent Task and own Group Anchor),
+`missing` (deleted or archived), or `unavailable` (the fetch failed). These anchors are
+lookup data only: they never enter the counts of Sections 1–6.
 
 ### Execution
 
@@ -140,6 +150,39 @@ A verdict counts as a PASS only when the **whole cache line is well-formed** —
    A `v1` PASS counts as *not* healthy: it was produced under the five-axis rubric and was never evaluated on Fidelity.
 
    Immediately after v4.0.0 this score drops sharply, because every pre-upgrade Ready task carries a `v1` verdict. That is the migration surfacing itself, not a regression — the score recovers as `--deep` and the daily sweep re-review those tasks. Say so when reporting it, and quote `ready_legacy_v1_pass` alongside the percentage, rather than presenting the drop as new quality debt.
+
+### Group health (only when Query C ran)
+
+Normalize Query A and Query C into the provider-neutral input below and run the check.
+The provider SKILL.md's view-server field mapping gives each provider's names for these
+fields; for Notion, `groupAnchorIds` is every element of the `Group Anchor` relation.
+
+```json
+{"tasks":   [{"id": "...", "title": "...", "status": "...", "parentTaskId": null, "groupAnchorIds": ["..."]}],
+ "anchors": [{"id": "...", "lookup": "found", "title": "...", "status": "...", "parentTaskId": null, "groupAnchorIds": []}]}
+```
+
+Write it to `/tmp/monitor_groups.json`, then:
+
+```bash
+SCRIPT=scripts/check-groups.sh; SKILL_DIR="${CLAUDE_SKILL_DIR}"
+if [ ! -d "$SKILL_DIR" ]; then _S="${PWD%%/mnt/*}"; _R="$_S/mnt/.remote-plugins"
+  case "$SKILL_DIR" in */plugin_*) _P="plugin_${SKILL_DIR#*/plugin_}"; SKILL_DIR="$_R/$_P"
+    if [ ! -f "$SKILL_DIR/$SCRIPT" ]; then _M=$(find "$_R/${_P%%/*}" -path "*/$SCRIPT" 2>/dev/null)
+      [ "$(printf %s "$_M" | grep -c .)" = 1 ] && SKILL_DIR="${_M%/$SCRIPT}"; fi ;;
+  esac
+fi
+[ -f "$SKILL_DIR/$SCRIPT" ] || { echo "waggle: skill directory unresolved; $SCRIPT not found. Group health not checked." >&2; exit 1; }
+bash "$SKILL_DIR/$SCRIPT" /tmp/monitor_groups.json
+```
+
+If the block reports the directory unresolved, say in the report that group health was
+not checked. Do not judge groups by hand.
+
+The output is `{checked, issues: [{taskId, title, anchorId, issue, message}]}`. Issue
+kinds: `anchor_cancelled`, `anchor_missing`, `anchor_unverified`, `anchor_is_subtask`,
+`chain`, `cycle`, `self_reference`, `grouped_subtask`, `multiple_values`. Render them in
+"Group Health" below. Nothing is re-pointed automatically; suggest fixes only.
 
 ## Step 4: Render Report
 
@@ -244,6 +287,14 @@ Detect parent/subtask status inconsistencies:
 - **Deep nesting violations**: Any task whose parent also has a parent (3+ level — should not exist if validation is working)
 
 Report as a table: Title | Issue | Parent/Subtask | Suggested Fix
+
+### 6. Group Health (only when Group Anchor exists)
+
+From the group check output. One table: Title | Issue | Anchor | Suggested Fix. Suggested
+fixes: choose another anchor or clear Group Anchor (`anchor_cancelled`, `anchor_missing`),
+re-run when the anchor can be fetched (`anchor_unverified`), point members to the
+top anchor (`chain`, `cycle`), clear Group Anchor (`self_reference`, `grouped_subtask`),
+keep one anchor (`multiple_values`). If `checked` is 0, omit the section.
 
 ### Recommendations Guidelines
 

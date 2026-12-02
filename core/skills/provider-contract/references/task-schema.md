@@ -36,6 +36,41 @@ Every waggle-compatible task board MUST support these fields. Providers MUST aut
 - **No circular references**: A task cannot be its own parent.
 - **Status cascading**: When all subtasks reach Done, the parent auto-transitions to Done. Adding or re-opening a subtask on a Done parent reverts it to In Progress. See managing-tasks for details.
 
+## Grouping Field (1 field — optional, Extended)
+
+| Field | Type | JSON Key | Description |
+|---|---|---|---|
+| Group Anchor | relation | `groupAnchor` | ID of the task that represents the group this task belongs to (the anchor). Empty on the anchor itself and on ungrouped tasks. v4.2.0+ |
+
+Group Anchor marks tasks that are handled together (for example, the design task and the implementation task of
+the same round) without making one depend on or contain the other. It is a one-way self-relation: the anchor
+does not carry a reverse list. A group's members are the tasks whose `groupAnchor` equals the anchor's ID.
+
+### Grouping Constraints
+
+- **At most one value.** A task points to zero or one anchor. A provider that stores the relation as an array
+  (Notion) MUST pass the raw element count to validation before projecting it to a scalar.
+- **Star, one level.** An anchor's own `groupAnchor` MUST be empty. A task that already has members MUST NOT
+  point to another anchor. Chains and cycles are invalid.
+- **No self-reference.** A task cannot be its own anchor.
+- **Top-level tasks only.** A task with a non-null `parentTask` MUST NOT have a `groupAnchor` and MUST NOT be an
+  anchor. Conversely, a task that has a `groupAnchor` or has members MUST NOT be given a `parentTask`.
+- **No Cancelled anchor when choosing.** A Cancelled task MUST NOT be newly chosen as an anchor. A `Done`
+  anchor is allowed (a past round). An anchor that becomes Cancelled later is reported by monitoring; nothing is
+  re-pointed automatically. Members may have any status.
+- **No cascading, no gating.** Group Anchor never changes a status and never blocks execution.
+- **Checked at write time.** These constraints are checked before writing. Providers that can write
+  conditionally (SQLite, Turso) re-check the structural rules inside the write itself. Providers that cannot
+  (Notion) are best effort: two sessions writing opposite links at the same moment can still produce an
+  invalid shape, and monitoring-tasks reports it.
+- **Missing property.** Group Anchor is Extended. If the active data source does not have it and it cannot be
+  added, skills warn once and skip the Group Anchor write; the rest of the operation proceeds.
+
+### JSON keys
+
+The canonical key is `groupAnchor` (like `parentTask`). The view server, saved views and validation inputs use
+`groupAnchorId` (like `parentTaskId`). Both hold the anchor's task ID or `null`.
+
 ## Extended Fields (12 fields — optional)
 
 Providers MAY support these additional fields. Skills degrade gracefully if absent. Providers MUST NOT fail if these fields do not exist.
@@ -102,6 +137,7 @@ The following fields are used in query results but are NOT pushed to the view se
   "dueDate": "2026-03-25",
   "tags": ["auth", "frontend"],
   "parentTask": null,
+  "groupAnchor": null,
   "project": "Auth System",
   "team": "Platform",
   "assignee": [{ "id": "user-123", "name": "Alice" }],

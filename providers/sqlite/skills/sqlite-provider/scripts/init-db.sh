@@ -33,6 +33,7 @@ CREATE TABLE IF NOT EXISTS tasks (
   due_date TEXT,
   tags TEXT DEFAULT '[]',
   parent_task_id TEXT REFERENCES tasks(id),
+  group_anchor_id TEXT REFERENCES tasks(id),
   project TEXT,
   team TEXT,
   assignee TEXT DEFAULT '[]',
@@ -92,5 +93,16 @@ fi
 if [ "$(sqlite3 "$DB_PATH" "SELECT COUNT(*) FROM pragma_table_info('tasks') WHERE name='start_date';")" = "0" ]; then
   sqlite3 "$DB_PATH" "ALTER TABLE tasks ADD COLUMN start_date TEXT;"
 fi
+
+if [ "$(sqlite3 "$DB_PATH" "SELECT COUNT(*) FROM pragma_table_info('tasks') WHERE name='group_anchor_id';")" = "0" ]; then
+  # A concurrent init may add the column between the check and the ALTER; the
+  # re-check below is what decides success, not the ALTER's exit code.
+  sqlite3 "$DB_PATH" "ALTER TABLE tasks ADD COLUMN group_anchor_id TEXT REFERENCES tasks(id);" 2>/dev/null || true
+  if [ "$(sqlite3 "$DB_PATH" "SELECT COUNT(*) FROM pragma_table_info('tasks') WHERE name='group_anchor_id';")" = "0" ]; then
+    echo "Error: could not add column group_anchor_id to tasks." >&2
+    exit 1
+  fi
+fi
+sqlite3 "$DB_PATH" "CREATE INDEX IF NOT EXISTS idx_tasks_group_anchor ON tasks(group_anchor_id);"
 
 echo "Database initialized at $DB_PATH"

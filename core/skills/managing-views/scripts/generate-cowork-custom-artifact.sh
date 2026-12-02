@@ -185,6 +185,7 @@ cat >> "$BOOT_FILE" <<'COWORK_BOOT'
       dueDate: (pick('Due Date').date && pick('Due Date').date.start) || null,
       tags: (pick('Tags').multi_select || []).map(function (t) { return t.name; }),
       parentTaskId: ((pick('Parent Task').relation || [])[0] || {}).id || null,
+      groupAnchorId: ((pick('Group Anchor').relation || [])[0] || {}).id || null,
       project: (pick('Project').select && pick('Project').select.name) || null,
       team: (pick('Team').select && pick('Team').select.name) || null,
       assignee: (pick('Assignee').people || []).map(function (u) { return { id: u.id, name: u.name || '' }; }),

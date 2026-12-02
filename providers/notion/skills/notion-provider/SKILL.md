@@ -66,7 +66,7 @@ After filtering:
 
 - **0 results**: no Config page exists. Instruct the user to run the `setting-up-tasks` skill, then stop. (There is no legacy fallback — the `Agentic Tasks Config` legacy name was removed in 2.6.0.)
 - **1 result**: this is the Config page. Proceed.
-- **2+ results**: a workspace has multiple `Waggle Config` pages. Use `AskUserQuestion` to ask the user which one to adopt.
+- **2+ results**: a workspace has multiple `Waggle Config` pages. Ask the user which one to adopt.
 
 `notion-fetch` the chosen page ID, parse the JSON code block, and populate `headless_config` with:
 
@@ -90,7 +90,7 @@ Persist the resolved IDs so the next session hits the fast path instead of runni
   - If a key is already set to the resolved value, no-op. If the existing value differs, overwrite (the searched-and-fetched value is authoritative — the previous cache was stale).
   - This is silent (no user prompt) — env-var caching is non-intrusive.
 
-- **`cowork`**: use `AskUserQuestion` **at most once per session** to ask the user whether to cache:
+- **`cowork`**: ask the user **at most once per session** whether to cache:
   > "Would you like to cache these Notion DB IDs in your Cowork Global Instructions so future sessions skip the Notion search? Paste the block below into Global Instructions if Yes."
   >
   > Options: `Yes — show paste block` / `Later`
@@ -196,7 +196,7 @@ If you need to revert, restore from your backup JSON manually (no rollback scrip
 
 ## Updating Relation Fields
 
-Relation fields (Blocked By, Parent Task, Sprint) hold arrays of page IDs. Use the appropriate path below.
+Relation fields (Blocked By, Parent Task, Group Anchor, Sprint) hold arrays of page IDs. Group Anchor and Parent Task hold at most one ID: always write them with `replace` (or clear), never `append`. Use the appropriate path below.
 
 ### Relation Update Path Detection
 
@@ -252,6 +252,8 @@ Same block; only the arguments change.
 | Set Blocked By to multiple tasks | `"<page_id>" "Blocked By" replace "<blocker_id_1>" "<blocker_id_2>"` |
 | Append a blocker | `"<page_id>" "Blocked By" append "<new_blocker_id>"` |
 | Set Parent Task (single value) | `"<page_id>" "Parent Task" replace "<parent_id>"` |
+| Set Group Anchor (single value) | `"<page_id>" "Group Anchor" replace "<anchor_id>"` |
+| Clear Group Anchor | `"<page_id>" "Group Anchor" replace` |
 | Clear a relation | `"<page_id>" "Blocked By" replace` |
 
 ### Path 2: Desktop Extension (relation-writing tool, Claude Desktop / Cowork)
@@ -536,6 +538,7 @@ This removes the page from views but retains it in Notion's trash (recoverable f
 | Due Date | date | `task_due_date` | ISO format |
 | Tags | multi_select | `task_tags` | Free tags |
 | Parent Task | relation | `task_parent` | Self-relation (hierarchy) |
+| Group Anchor | relation | `task_group_anchor` | One-way self-relation to the anchor of the task's group (at most one). v3.10.0+. Constraints: the `provider-contract` skill (Grouping Field) |
 | Assignee | people | `task_assignee` | Human executor assignment |
 | Attachments | files | `task_attachments` | Files attached as task data. Notion hosts uploads via the File Upload API (`supportsFileHosting=true`). Set and read per "Setting the Attachments Property" / "Reading the Attachments Property" (bash script, Desktop Extension, or the official connector). v2.13.0+ |
 | Branch | rich_text | `task_branch` | Git branch name (e.g. feature/task-slug). Leave blank to work on the current branch |
@@ -564,6 +567,17 @@ If `Created At` is missing, repair with:
 ```
 ADD COLUMN "Created At" CREATED_TIME
 ```
+
+If `Group Anchor` is missing and needed, repair with (its own call — never batch it with another relation):
+```
+ADD COLUMN "Group Anchor" RELATION('<TASKS_DS_ID>')
+```
+`<TASKS_DS_ID>` is the Tasks data source ID (the `collection://` ID from `notion-fetch` on the Tasks database).
+This creates a one-way relation, like `Blocked By` and `Parent Task`. "Needed" means a skill is about to write
+Group Anchor: the caller checks the property exists before that write and calls this repair if not. If the DDL is
+rejected, tell the user to add a one-way relation property named `Group Anchor` to the Tasks database itself,
+then skip the Group Anchor write (graceful degradation). After the column exists, the workspace owner can limit
+it to one page in the property's settings in the Notion UI.
 
 If `Attachments` is missing and needed, repair with:
 ```
@@ -702,6 +716,24 @@ The script returns `{"results": [...]}` with full page objects including all pro
 **Check if a task is a parent (has children):** Query with the subtasks filter above. If results are non-empty, the task has children.
 
 **Check if a candidate parent is itself a subtask:** Fetch the candidate parent with `notion-fetch` and check if its `Parent Task` relation is empty. If non-empty, it is already a subtask and cannot be used as a parent (2-level limit).
+
+#### Group Queries
+
+**Group members (tasks whose anchor is the given task):**
+```json
+{"property":"Group Anchor","relation":{"contains":"<anchor_task_id>"}}
+```
+
+Read every page (`has_more`) before concluding there are no members. Verified on a production Tasks database
+with the uncapped query tool on 2026-12-02, using the same filter on `Parent Task`. A non-existent ID returns
+an empty list, not an error, so fetch the anchor first to tell "no members" from "no such task".
+
+**Group members must come from Path 1 or Path 2.** Path 3 cannot be relied on to filter by a relation's
+contents. When only Path 3 is usable, report the group lookup as unverifiable (`hasMembers: "unknown"` for
+validating-fields) instead of reading an empty or partial result as "no members".
+
+**A candidate anchor's own shape:** `notion-fetch` the candidate and read its `Group Anchor` (all IDs),
+`Parent Task` and `Status`. An archived page counts as missing.
 
 ### Path 2: Uncapped Query Tool (Desktop Extension or remote connector)
 
@@ -915,6 +947,7 @@ curl -s http://localhost:3456/api/health -o /dev/null 2>/dev/null && \
 | Due Date | `dueDate` |
 | Tags | `tags` |
 | Parent Task | `parentTaskId` |
+| Group Anchor | `groupAnchorId` (first ID or null; when the relation holds more than one ID, monitoring reports it) |
 | Assignee | `assignee` |
 | Attachments | `attachments` (normalize each `files[]` entry to `{url, name}`: `url` from `file.url`/`external.url`, `name` from the entry name. Provider-hosted URLs may already be expired in a pushed snapshot.) |
 | Issuer | `issuer` |
@@ -950,7 +983,7 @@ Called by `resolving-identity` shared skill when `teamsDatabaseId` is present in
 3. Set `current_user.teams` to the list of matching teams: `[{ id, name, members: [{ id, name }] }]`.
 4. Determine `current_team`:
    - 1 matching team -> automatically set `current_team` to that team.
-   - 2+ matching teams -> use AskUserQuestion: "You belong to multiple teams: [list]. Which team are you working with now?"
+   - 2+ matching teams -> ask the user: "You belong to multiple teams: [list]. Which team are you working with now?"
    - 0 matching teams -> set `current_team: null`.
 5. If `current_team` is set, populate `current_team.members` with all members from that team's `Members` field (array of `{ id, name }`). This is used by downstream skills for team-scoped filtering.
 

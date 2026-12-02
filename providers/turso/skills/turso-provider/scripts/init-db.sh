@@ -32,6 +32,7 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
     due_date TEXT,
     tags TEXT DEFAULT '[]',
     parent_task_id TEXT REFERENCES tasks(id),
+    group_anchor_id TEXT REFERENCES tasks(id),
     project TEXT,
     team TEXT,
     assignee TEXT DEFAULT '[]',
@@ -93,5 +94,21 @@ has_start_date=$("$SCRIPT_DIR/turso-exec.sh" \
 if [ "$has_start_date" = "0" ]; then
   "$SCRIPT_DIR/turso-exec.sh" "ALTER TABLE tasks ADD COLUMN start_date TEXT" > /dev/null
 fi
+
+# group_anchor_id: the ALTER's HTTP 200 does not prove the statement succeeded,
+# so re-read the column set afterwards and fail if the column is still missing.
+group_anchor_count() {
+  "$SCRIPT_DIR/turso-exec.sh" \
+    "SELECT COUNT(*) AS c FROM pragma_table_info('tasks') WHERE name='group_anchor_id'" \
+    | jq -r '.results[0].response.result.rows[0][0].value'
+}
+if [ "$(group_anchor_count)" = "0" ]; then
+  "$SCRIPT_DIR/turso-exec.sh" "ALTER TABLE tasks ADD COLUMN group_anchor_id TEXT REFERENCES tasks(id)" > /dev/null || true
+  if [ "$(group_anchor_count)" != "1" ]; then
+    echo "Error: could not add column group_anchor_id to tasks." >&2
+    exit 1
+  fi
+fi
+"$SCRIPT_DIR/turso-exec.sh" "CREATE INDEX IF NOT EXISTS idx_tasks_group_anchor ON tasks(group_anchor_id)" > /dev/null
 
 echo "Turso database initialized."
