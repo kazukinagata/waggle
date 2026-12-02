@@ -44,25 +44,25 @@ jq '
     issues: [
       $grouped[] as $t |
       ($t.groupAnchorIds) as $ids |
-      ($ids[0]) as $aid |
+      # Cardinality and the shape of the task itself are reported once per task; the anchor
+      # checks run for every referenced ID, so a malformed multi-value relation still
+      # names each broken link.
+      (if ($ids | length) > 1 then issue($t; $ids[0]; "multiple_values"; "Group Anchor holds \($ids | length) tasks; only one is allowed.") else empty end),
+      (if ($t.parentTaskId // null) != null then issue($t; $ids[0]; "grouped_subtask"; "A subtask has a Group Anchor.") else empty end),
+      ($ids | unique[]) as $aid |
       ($by_id[$aid] // {lookup: "unavailable"}) as $a |
-      (
-        (if ($ids | length) > 1 then issue($t; $aid; "multiple_values"; "Group Anchor holds \($ids | length) tasks; only one is allowed.") else empty end),
-        (if $aid == $t.id then issue($t; $aid; "self_reference"; "The task is its own anchor.") else empty end),
-        (if ($t.parentTaskId // null) != null then issue($t; $aid; "grouped_subtask"; "A subtask has a Group Anchor.") else empty end),
-        (if $aid == $t.id then empty
-         elif $a.lookup == "missing" then issue($t; $aid; "anchor_missing"; "The anchor no longer exists (deleted or archived).")
-         elif $a.lookup != "found" then issue($t; $aid; "anchor_unverified"; "The anchor could not be fetched; its state is unknown.")
-         else
-           (if $a.status == "Cancelled" then issue($t; $aid; "anchor_cancelled"; "The anchor is Cancelled.") else empty end),
-           (if ($a.parentTaskId // null) != null then issue($t; $aid; "anchor_is_subtask"; "The anchor is a subtask.") else empty end),
-           (if (($a.groupAnchorIds // []) | length) > 0 then
-              (if ($a.groupAnchorIds | index($t.id)) != null
-                then issue($t; $aid; "cycle"; "The task and its anchor point to each other.")
-                else issue($t; $aid; "chain"; "The anchor points to another anchor; groups are one level deep.") end)
-            else empty end)
-         end)
-      )
+      (if $aid == $t.id then issue($t; $aid; "self_reference"; "The task is its own anchor.")
+       elif $a.lookup == "missing" then issue($t; $aid; "anchor_missing"; "The anchor no longer exists (deleted or archived).")
+       elif $a.lookup != "found" then issue($t; $aid; "anchor_unverified"; "The anchor could not be fetched; its state is unknown.")
+       else
+         (if $a.status == "Cancelled" then issue($t; $aid; "anchor_cancelled"; "The anchor is Cancelled.") else empty end),
+         (if ($a.parentTaskId // null) != null then issue($t; $aid; "anchor_is_subtask"; "The anchor is a subtask.") else empty end),
+         (if (($a.groupAnchorIds // []) | length) > 0 then
+            (if ($a.groupAnchorIds | index($t.id)) != null
+              then issue($t; $aid; "cycle"; "The task and its anchor point to each other.")
+              else issue($t; $aid; "chain"; "The anchor points to another anchor; groups are one level deep.") end)
+          else empty end)
+       end)
     ]
   }
 ' "$INPUT_FILE"

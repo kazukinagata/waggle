@@ -52,8 +52,9 @@ field is absent and grouping is skipped with a warning.
 - `group_anchor_id` column (with index). `init-db.sh` adds it to existing databases and re-reads the column
   set to confirm it; the provider probes for it before the first grouping read or write.
 - Group queries, and guarded UPDATE statements for Group Anchor and Parent Task that re-check the structural
-  rules inside the write, so two writers cannot cross-link two tasks. Tests: `providers/sqlite/tests/
-  run-group-anchor.sh` (in CI).
+  rules (and a newly Cancelled anchor) inside the write, so two writers cannot cross-link two tasks. Turso
+  examples tell a statement error from a guard miss. Tests: `providers/sqlite/tests/run-group-anchor.sh` and
+  `providers/turso/tests/run-init-db.sh` (in CI).
 - `query-tasks.sh` and the view-server mapping carry `group_anchor_id` / `groupAnchorId`.
 
 ## 4.1.0 — core skills pick the Notion query tool by intent — 2026-11-23

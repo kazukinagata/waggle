@@ -248,6 +248,10 @@ Before setting `parentTask` on a task, also run **Group Anchor Validation** belo
 the write. A task that has a Group Anchor, or that other tasks point to as their anchor, cannot become a
 subtask.
 
+Skip this rule only when the provider's schema check has **confirmed** that the data source has no Group
+Anchor property or column: then no task can be grouped, and the usual hierarchy rules decide alone. A data
+source that has the property but whose lookup failed is not that case; it is `"unknown"` and fails closed.
+
 ### Script-Level Defense (hasChildren)
 
 The validation script accepts an optional `hasChildren` boolean in the canonical input JSON. If `parentTaskId` is non-null and `hasChildren` is true, the script emits an error. This catches the case where a caller bypasses the managing-tasks pre-check.
@@ -256,8 +260,8 @@ The validation script accepts an optional `hasChildren` boolean in the canonical
 
 Run this before any write that sets, changes or clears `Group Anchor`, and before any write that sets
 `Parent Task` (Rule 4). It is a separate script from the status-transition validator: it checks only the
-relation shape, so a relation-only write is never blocked by unrelated fields. The rules are those of
-provider-contract task-schema § Grouping Field.
+relation shape, so a relation-only write is never blocked by unrelated fields. The rules are those of the
+`provider-contract` skill's Grouping Field.
 
 ### Steps
 

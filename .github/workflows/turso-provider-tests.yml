@@ -1,0 +1,21 @@
+name: turso-provider-tests
+
+on:
+  pull_request:
+    paths:
+      - "providers/turso/**"
+      - ".github/workflows/turso-provider-tests.yml"
+  push:
+    branches: [main]
+    paths:
+      - "providers/turso/**"
+
+jobs:
+  init-db-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ensure jq and python3 are available
+        run: jq --version && python3 --version
+      - name: Run Group Anchor migration tests (fake Turso pipeline)
+        run: bash providers/turso/tests/run-init-db.sh

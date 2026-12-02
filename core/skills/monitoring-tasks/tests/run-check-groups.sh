@@ -35,7 +35,9 @@ check "chain"              "{\"tasks\":[$T],\"anchors\":[{\"id\":\"A\",\"lookup\
 check "cycle (both directions reported)" '{"tasks":[{"id":"A","title":"A","status":"Ready","parentTaskId":null,"groupAnchorIds":["B"]},{"id":"B","title":"B","status":"Ready","parentTaskId":null,"groupAnchorIds":["A"]}],"anchors":[]}' "cycle,cycle"
 check "self reference"     '{"tasks":[{"id":"T","title":"T","status":"Ready","parentTaskId":null,"groupAnchorIds":["T"]}],"anchors":[]}' "self_reference"
 check "grouped subtask"    "{\"tasks\":[{\"id\":\"T\",\"title\":\"T\",\"status\":\"Ready\",\"parentTaskId\":\"P\",\"groupAnchorIds\":[\"A\"]}],\"anchors\":[$A_OK]}" "grouped_subtask"
-check "two values"         "{\"tasks\":[{\"id\":\"T\",\"title\":\"T\",\"status\":\"Ready\",\"parentTaskId\":null,\"groupAnchorIds\":[\"A\",\"B\"]}],\"anchors\":[$A_OK]}" "multiple_values"
+check "two values"         "{\"tasks\":[{\"id\":\"T\",\"title\":\"T\",\"status\":\"Ready\",\"parentTaskId\":null,\"groupAnchorIds\":[\"A\",\"B\"]}],\"anchors\":[$A_OK,{\"id\":\"B\",\"lookup\":\"found\",\"status\":\"Ready\",\"parentTaskId\":null,\"groupAnchorIds\":[]}]}" "multiple_values"
+
+check "two values, second anchor broken -> both reported" "{\"tasks\":[{\"id\":\"T\",\"title\":\"T\",\"status\":\"Ready\",\"parentTaskId\":null,\"groupAnchorIds\":[\"A\",\"B\"]}],\"anchors\":[$A_OK,{\"id\":\"B\",\"lookup\":\"found\",\"status\":\"Cancelled\",\"parentTaskId\":null,\"groupAnchorIds\":[]}]}" "anchor_cancelled,multiple_values"
 
 if bash "$SCRIPT" /nonexistent.json >/dev/null 2>&1; then no "missing input -> exit 1" "exit 0"; else ok "missing input -> exit 1"; fi
 

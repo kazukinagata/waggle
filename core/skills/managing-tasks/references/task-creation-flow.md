@@ -136,9 +136,13 @@ grouping on every creation.
    create it with the invalid link.
 4. Create the task and keep the returned ID.
 5. Write the Group Anchor on that ID. On Notion this is a second step after creation,
-   like Parent Task. If the write fails, do **not** create the task again: retry the
-   relation write once on the same ID. If it still fails, report partial success: the
-   task was created (with its link) and the grouping was not applied, with the reason.
+   like Parent Task. If the write fails, do **not** create the task again. Before one
+   retry on the same ID, fetch the anchor and query its members again and re-run the
+   Group Anchor check with the fresh state (now with the created task's ID): the anchor
+   may have changed in between. Retry only if the check passes; never retry a write
+   that a provider guard rejected with the old inputs. If the retry is not possible or
+   fails, report partial success: the task was created (with its link) and the grouping
+   was not applied, with the reason.
 
 A new task cannot have both a Parent Task and a Group Anchor; the check rejects it.
 

@@ -67,6 +67,9 @@ expect "chain -> not written"               "UPDATE tasks SET group_anchor_id='B
 expect "task is an anchor -> not written"   "UPDATE tasks SET group_anchor_id='T' WHERE id='B';" "$SET_TA" ""
 expect "task is a subtask -> not written"   "UPDATE tasks SET parent_task_id='P' WHERE id='T';"  "$SET_TA" ""
 expect "anchor is a subtask -> not written" "UPDATE tasks SET parent_task_id='P' WHERE id='A';"  "$SET_TA" ""
+expect "newly chosen Cancelled anchor -> not written" "UPDATE tasks SET status='Cancelled' WHERE id='A';" "$SET_TA" ""
+expect "re-submitting a link to an anchor that became Cancelled -> written" \
+  "UPDATE tasks SET status='Cancelled', group_anchor_id=NULL WHERE id='A'; UPDATE tasks SET group_anchor_id='A' WHERE id='T';" "$SET_TA" "T"
 expect "anchor missing -> not written"      ""                                                   "$(fill "$SET_SQL" task_id T anchor_id Z)" ""
 # Two writers that both validated A and B as ungrouped: the second must lose.
 expect "second of two crossing writes -> not written" \

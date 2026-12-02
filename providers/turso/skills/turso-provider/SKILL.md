@@ -286,8 +286,9 @@ member query means `hasMembers: "unknown"`, never `false`.
 #### Writing Group Anchor and Parent Task
 
 The caller validates the intended state first (Group Anchor Validation). Write with a
-guarded UPDATE so that a concurrent writer cannot create a chain, a grouped subtask, or
-an anchor that points elsewhere between the check and the write. The single statement
+guarded UPDATE so that a concurrent writer cannot create a chain, a grouped subtask, an
+anchor that points elsewhere, or a link to a newly Cancelled anchor between the check and
+the write (keeping an existing link to an anchor that became Cancelled is allowed). The single statement
 is atomic.
 
 Set Group Anchor:
@@ -304,12 +305,15 @@ bash "$SKILL_DIR/$SCRIPT" \
   "UPDATE tasks SET group_anchor_id = '<anchor_id>', updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
  WHERE id = '<task_id>' AND '<anchor_id>' <> '<task_id>' AND parent_task_id IS NULL
    AND NOT EXISTS (SELECT 1 FROM tasks m WHERE m.group_anchor_id = '<task_id>')
-   AND EXISTS (SELECT 1 FROM tasks a WHERE a.id = '<anchor_id>' AND a.group_anchor_id IS NULL AND a.parent_task_id IS NULL)
+   AND EXISTS (SELECT 1 FROM tasks a WHERE a.id = '<anchor_id>' AND a.group_anchor_id IS NULL AND a.parent_task_id IS NULL
+                AND (a.status IS NOT 'Cancelled' OR tasks.group_anchor_id = a.id))
  RETURNING id;" \
-  | jq '.results[0].response.result.rows | length'
+  | jq -e 'if .results[0].type == "ok" then (.results[0].response.result.rows | length) else error("statement failed: \(.results[0].error.message // "unknown")") end'
 ```
 
-Set Parent Task (the guard keeps an anchor or a grouped task from becoming a subtask):
+Set Parent Task (the guard keeps an anchor or a grouped task from becoming a subtask). If the
+`group_anchor_id` column is absent because the migration failed, no task can be grouped:
+set Parent Task with the plain Update Task statement instead:
 ```bash
 SCRIPT=scripts/turso-exec.sh; SKILL_DIR="${CLAUDE_SKILL_DIR}"
 if [ ! -d "$SKILL_DIR" ]; then _S="${PWD%%/mnt/*}"; _R="$_S/mnt/.remote-plugins"
@@ -324,10 +328,11 @@ bash "$SKILL_DIR/$SCRIPT" \
  WHERE id = '<task_id>' AND group_anchor_id IS NULL
    AND NOT EXISTS (SELECT 1 FROM tasks m WHERE m.group_anchor_id = '<task_id>')
  RETURNING id;" \
-  | jq '.results[0].response.result.rows | length'
+  | jq -e 'if .results[0].type == "ok" then (.results[0].response.result.rows | length) else error("statement failed: \(.results[0].error.message // "unknown")") end'
 ```
 
-If the output is `0`, no row matched the guard: the state changed after validation and nothing was written. Re-run the
+A statement error (non-zero exit, `statement failed: ...`) is a database error: report it
+as such, not as a state change. If the output is `0`, no row matched the guard: the state changed after validation and nothing was written. Re-run the
 validation with fresh data and report the result; do not retry the same write blindly.
 
 Clear Group Anchor (always allowed):

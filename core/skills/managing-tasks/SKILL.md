@@ -80,8 +80,10 @@ existing task:
    task points to T as its anchor (the provider's group query), and the anchor A's own
    Group Anchor, Parent Task and Status (fetched by ID; deleted or archived means
    missing). A lookup that fails is "unknown" or "unavailable", never "no".
-3. Invoke the `validating-fields` skill's Group Anchor check with that state. If it is
-   invalid, show the errors and write nothing.
+3. Invoke the `validating-fields` skill's Group Anchor check with that state, and run
+   its bundled script even when the problem already looks obvious from the fetched data.
+   Do not judge the shape by hand: the script is the decision, and its rule names are
+   what the user sees. If it is invalid, show the errors and write nothing.
 4. Write through the provider. The write replaces the relation; it never appends. If
    the provider reports that its guarded write matched no row, the data changed after
    the check: fetch again, re-run the check, and report the result instead of retrying
