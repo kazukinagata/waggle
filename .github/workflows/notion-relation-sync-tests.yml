@@ -4,13 +4,17 @@ on:
   pull_request:
     paths:
       - "providers/notion/skills/notion-provider/scripts/check-relation-sync.sh"
+      - "providers/notion/skills/notion-provider/scripts/query-tasks.sh"
       - "providers/notion/tests/relation-sync/**"
+      - "providers/notion/tests/query-limit/**"
       - ".github/workflows/notion-relation-sync-tests.yml"
   push:
     branches: [main]
     paths:
       - "providers/notion/skills/notion-provider/scripts/check-relation-sync.sh"
+      - "providers/notion/skills/notion-provider/scripts/query-tasks.sh"
       - "providers/notion/tests/relation-sync/**"
+      - "providers/notion/tests/query-limit/**"
 
 jobs:
   relation-sync-tests:
@@ -21,3 +25,5 @@ jobs:
         run: jq --version
       - name: Run check-relation-sync.sh tests
         run: bash providers/notion/tests/relation-sync/run.sh
+      - name: Run query-tasks.sh limit tests
+        run: bash providers/notion/tests/query-limit/run.sh

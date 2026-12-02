@@ -45,6 +45,14 @@ check "mutual in both fields -> one issue per field" \
 check "duplicate IDs in a relation -> reported once" \
   "{\"tasks\":[$(t A Ready '[]' '["B","B"]'),$(t B Ready '[]' '["A"]')]}" "blockedBy:mutual:A:B"
 
+# truncated relations are listed so the report can say the check is incomplete for them
+f="$(mktemp)"; printf %s '{"tasks":[{"id":"A","title":"A","status":"Ready","parentTaskIds":[],"blockedByIds":[],"relationsTruncated":true},{"id":"B","title":"B","status":"Ready","parentTaskIds":[],"blockedByIds":[]},{"id":"C","title":"C","status":"Ready","parentTaskIds":[],"blockedByIds":[],"relationsTruncated":false}]}' >"$f"
+out="$(bash "$SCRIPT" "$f")"; rm -f "$f"
+[ "$(jq -c '[.truncated[].taskId]' <<<"$out")" = '["A"]' ] && ok "relationsTruncated -> listed in truncated (only true)" || no "relationsTruncated -> listed in truncated (only true)" "$out"
+f="$(mktemp)"; printf %s '{"tasks":[{"id":"A","title":"A","status":"Ready","parentTaskIds":[],"blockedByIds":[]}]}' >"$f"
+out="$(bash "$SCRIPT" "$f")"; rm -f "$f"
+[ "$(jq -c '.truncated' <<<"$out")" = '[]' ] && ok "no truncation -> truncated is empty" || no "no truncation -> truncated is empty" "$out"
+
 if bash "$SCRIPT" /nonexistent.json >/dev/null 2>&1; then no "missing input -> exit 1" "exit 0"; else ok "missing input -> exit 1"; fi
 
 echo "---"

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Query Notion database via REST API with server-side filtering.
 #
-# Usage: query-tasks.sh <database_id> [filter_json] [sort_json]
+# Usage: query-tasks.sh <database_id> [filter_json] [sort_json] [limit]
 #
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 # Environment:
@@ -11,15 +11,22 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 #   database_id  — Notion database UUID (with or without dashes)
 #   filter_json  — (optional) Notion filter object as JSON string
 #   sort_json    — (optional) Notion sorts array as JSON string
+#   limit        — (optional) return at most this many pages (1-100): one request with that page_size,
+#                  no further pagination. Pass "" for filter/sort to skip them.
 #
 # Output:
-#   JSON object: {"results": [...all pages across pagination...]}
+#   JSON object: {"results": [...all pages across pagination, or at most <limit> pages...]}
 
 set -euo pipefail
 
-DATABASE_ID="${1:?Usage: query-tasks.sh <database_id> [filter_json] [sort_json]}"
+DATABASE_ID="${1:?Usage: query-tasks.sh <database_id> [filter_json] [sort_json] [limit]}"
 FILTER_JSON="${2:-}"
 SORT_JSON="${3:-}"
+LIMIT="${4:-}"
+if [ -n "$LIMIT" ] && ! { [[ "$LIMIT" =~ ^[0-9]+$ ]] && [ "$LIMIT" -ge 1 ] && [ "$LIMIT" -le 100 ]; }; then
+  echo "Error: limit must be an integer from 1 to 100, got: $LIMIT" >&2
+  exit 1
+fi
 
 if [ -z "${NOTION_TOKEN:-}" ]; then
   echo "Error: NOTION_TOKEN environment variable is not set." >&2
@@ -53,6 +60,10 @@ build_body() {
     body=$(echo "$body" | jq --arg c "$cursor" '. + {start_cursor: $c}')
   fi
 
+  if [ -n "$LIMIT" ]; then
+    body=$(echo "$body" | jq --argjson n "$LIMIT" '. + {page_size: $n}')
+  fi
+
   echo "$body"
 }
 
@@ -82,6 +93,9 @@ while [ "$has_more" = "true" ]; do
   all_results=$(echo "$all_results" "$page_results" | jq -s '.[0] + .[1]')
 
   has_more=$(echo "$response_body" | jq -r '.has_more')
+  if [ -n "$LIMIT" ]; then
+    has_more=false
+  fi
   cursor=$(echo "$response_body" | jq -r '.next_cursor // empty')
 done
 

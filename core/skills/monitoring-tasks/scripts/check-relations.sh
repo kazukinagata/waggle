@@ -7,9 +7,13 @@
 #   tasks  [ {id, title, status, parentTaskIds: [string], blockedByIds: [string]} ]
 #          the tasks in the monitoring scope. Both lists are the RAW relations (every element),
 #          not projected to the first one.
+#          relationsTruncated (optional, boolean): the provider returned only part of either list
+#          (Notion API rows carry at most 25 relation items and set has_more).
 #
 # Output:
 #   { checked: <tasks in scope>,
+#     truncated: [ {taskId, title} ]  tasks whose relations were cut off: a pair involving a
+#                                     missing item cannot be seen, so the check is incomplete for them,
 #     issues: [ {field, issue, taskId, title, otherId, otherTitle, bothClosed, message} ] }
 #   field is "parentTask" or "blockedBy"; issue is one of:
 #     mutual          two tasks list each other in the same field (reported once per pair).
@@ -38,6 +42,7 @@ jq '
   (reduce $tasks[] as $t ({}; .[$t.id] = $t)) as $by_id |
   {
     checked: ($tasks | length),
+    truncated: [$tasks[] | select(.relationsTruncated == true) | {taskId: .id, title: (.title // "")}],
     issues: [
       ({key: "parentTask", list: "parentTaskIds"}, {key: "blockedBy", list: "blockedByIds"}) as $f |
       $tasks[] as $t |

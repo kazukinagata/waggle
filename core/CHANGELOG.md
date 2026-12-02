@@ -17,7 +17,9 @@ children. The schema now says so explicitly, and monitoring reports such pairs.
     same field. No new canonical field.
   - **`monitoring-tasks`**: new "Relation Health" section. `scripts/check-relations.sh` reports tasks that
     list each other in `Parent Task` or `Blocked By` (once per pair, open pairs first) and tasks that list
-    themselves. Nothing is removed automatically. Tests: `tests/run-check-relations.sh` (in CI).
+    themselves. Tasks whose relations the provider returned only in part (Notion: more than 25 items) are
+    listed as an incomplete check. Nothing is removed automatically. Tests: `tests/run-check-relations.sh`
+    (in CI).
 
 ## waggle-notion 3.11.0 — two-way relations with a separate reverse property — 2026-12-02
 
@@ -26,10 +28,14 @@ children. The schema now says so explicitly, and monitoring reports such pairs.
   still reads only `Blocked By` and `Parent Task`. Existing one-way relations keep working; nothing is migrated.
 - Schema validation adds a relation direction check. `notion-fetch` shows a relation's synced property only as
   a base64 ID and never a property's own ID, so `scripts/check-relation-sync.sh` compares it with the property
-  ID from one query row. A relation synced to itself is an error that stops the operation and gives the
-  `ALTER COLUMN ... SET RELATION(..., DUAL ...)` fix; it is not repaired automatically, because the reverse
-  links already written need a person to decide their direction. With only the official connector (no
-  property IDs) the state is `unknown` and the operation continues. Tests: `tests/relation-sync/run.sh` (in CI).
+  IDs from one query row. A relation synced to itself, or to another field waggle reads (e.g. `Parent Task` ⇄
+  `Blocked By`), is an error that gives the `ALTER COLUMN ... SET RELATION(..., DUAL ...)` fix. Writes,
+  status transitions and dispatch stop; read-only reports (monitoring, listing) continue after the error so
+  the affected pairs can still be found. The fix is not run automatically, because the reverse links already
+  written need a person to decide their direction. With only the official connector (no property IDs) the
+  state is `unknown` and the operation continues. Tests: `tests/relation-sync/run.sh` (in CI).
+- `query-tasks.sh` takes an optional fourth argument `<limit>`: one request with that `page_size`, no further
+  pagination. The relation direction check uses it to read one row. Tests: `tests/query-limit/run.sh` (in CI).
 - `Blocked By` auto-repair (a missing Core field) adds the relation with the `Blocking` reverse property.
 
 ## 4.2.0 — Group Anchor: group top-level tasks under one representative — 2026-12-02

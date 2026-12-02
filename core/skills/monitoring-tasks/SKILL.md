@@ -191,10 +191,12 @@ blockers. Two tasks that list each other in the same field mean the relation was
 both directions (for Notion, typically a relation synced to itself). Normalize Query A into
 the provider-neutral input below; both lists are the raw relations (every element), not the
 first one. For Notion, `parentTaskIds` is every element of `Parent Task` and `blockedByIds`
-every element of `Blocked By`.
+every element of `Blocked By`. A Notion API row carries at most 25 items of a relation and sets
+`has_more: true` on that property when there are more; set `relationsTruncated: true` on such a
+task.
 
 ```json
-{"tasks": [{"id": "...", "title": "...", "status": "...", "parentTaskIds": ["..."], "blockedByIds": ["..."]}]}
+{"tasks": [{"id": "...", "title": "...", "status": "...", "parentTaskIds": ["..."], "blockedByIds": ["..."], "relationsTruncated": false}]}
 ```
 
 Write it to `/tmp/monitor_relations.json`, then:
@@ -214,8 +216,8 @@ bash "$SKILL_DIR/$SCRIPT" /tmp/monitor_relations.json
 If the block reports the directory unresolved, say in the report that relation health was
 not checked. Do not compare relations by hand.
 
-The output is `{checked, issues: [{field, issue, taskId, title, otherId, otherTitle,
-bothClosed, message}]}`, with `field` `parentTask` or `blockedBy` and `issue` `mutual` or
+The output is `{checked, truncated: [{taskId, title}], issues: [{field, issue, taskId,
+title, otherId, otherTitle, bothClosed, message}]}`, with `field` `parentTask` or `blockedBy` and `issue` `mutual` or
 `self_reference`. A mutual pair is listed once. Render them in "Relation Health" below.
 Nothing is removed automatically: which direction is real is a person's decision.
 
@@ -341,8 +343,10 @@ fixes: decide which task comes first (or which is the parent) and remove the rev
 Done or Cancelled affect nothing; give their count in one line instead of listing them.
 Only pairs with both tasks in scope are seen; with mode=user, say so. When many pairs are
 mutual, add that the relation itself may be written in both directions (for Notion, synced
-to itself) and point to the provider's relation direction check. If `checked` is 0 or there
-are no issues, omit the section.
+to itself) and point to the provider's relation direction check. If `truncated` is not
+empty, say the check is incomplete for those tasks (a pair through an item past the provider's
+limit cannot be seen) and list them. If `checked` is 0, or there are no issues and nothing is
+truncated, omit the section.
 
 ### Recommendations Guidelines
 

@@ -150,6 +150,8 @@ task points at its blockers. Notion can show the reverse direction in one of two
 - **Two-way synced to itself** (the same property on both pages): broken. Linking A to B also writes B to
   A, so every pair points both ways. Both tasks of a blocking pair look blocked and are never dispatched,
   and a parent looks like its own child's child.
+- **Two-way synced to another field waggle reads** (for example `Parent Task` ⇄ `Blocked By`): broken.
+  Setting a parent also writes the child into the parent's blockers.
 
 `notion-fetch` cannot tell these apart on its own: it shows the synced property only as
 `propertyUrl: collectionProperty://<data source>/<base64 of the synced property's ID>` and never shows a
@@ -158,9 +160,10 @@ property's own ID. A row from a Notion API query does (`properties.<name>.id`).
 Run the check when `Parent Task` or `Blocked By` in the fetched schema has a `propertyUrl`. If neither has
 one, they are one-way and there is nothing to check.
 
-1. Query one row of the Tasks DB with page size 1 through the query paths in "Querying Tasks" (the bash
-   script or the uncapped `notion-query`). The official connector's data-source query does not return
-   property IDs; with only that path, pass `row: null`.
+1. Query one row of the Tasks DB through the query paths in "Querying Tasks": the bash script with the
+   limit argument (`query-tasks.sh <tasksDatabaseId> "" "" 1`, which sends `page_size: 1` and does not
+   paginate), or the uncapped `notion-query` with `page_size: 1`. The official connector's data-source
+   query does not return property IDs; with only that path, pass `row: null`.
 2. Write `{"state": <the JSON inside <data-source-state> of the fetch result, verbatim — the whole object,
    not its schema>, "row": <the first page object of the query result, verbatim, or null>}` to a
    temporary file and run:
@@ -177,14 +180,21 @@ fi
 bash "$SKILL_DIR/$SCRIPT" <input_json_file>
 ```
 
-The output is `{ok, fields: [{name, state, message}]}`, with `state` one of `one_way`, `two_way`,
-`self_synced`, `unknown`.
+The output is `{ok, fields: [{name, state, reverse, message}]}`, with `state` one of `one_way`, `two_way`,
+`self_synced`, `cross_synced` (synced to another field waggle reads; `reverse` names it), `unknown`.
 
 - `ok: true`: continue. For an `unknown` field, continue without a message; the `monitoring-tasks` skill
   reports pairs that point both ways.
-- `ok: false`: **stop and report an error.** Do not carry on with the operation that needed validation, and do
-  not show the row fetched for the check as a result. Name each `self_synced` field, say that waggle's dependency and
-  hierarchy checks are wrong while it stays that way, and give the fix (one call per field):
+- `ok: false`: report an error. Name each `self_synced` or `cross_synced` field, say that waggle's
+  dependency and hierarchy checks are wrong while it stays that way, and give the fix (one call per named
+  field). Then:
+  - For an operation that only reads and reports (`monitoring-tasks`, viewing or listing tasks, a health
+    check), put the error first and continue: the report is how a person finds the affected pairs.
+  - For anything else (creating or updating a task, status transitions, choosing or dispatching the next
+    task), **stop**: do not carry on with the operation, and do not show the row fetched for the check as a
+    result.
+
+  The fix:
 
   ```
   ALTER COLUMN "Parent Task" SET RELATION('<TASKS_DS_ID>', DUAL 'Sub-tasks' 'subtasks')
@@ -723,7 +733,9 @@ Resolution and invocation must stay in the same Bash call. If the block reports 
 directory unresolved, halt per "Error Handling for Query Path" below — do not fall back
 to `notion-search` and do not improvise an API call.
 
-The script returns `{"results": [...]}` with full page objects including all properties.
+The script returns `{"results": [...]}` with full page objects including all properties. It follows every
+cursor; an optional fourth argument `<limit>` (1–100) sends that `page_size` and returns only the first page
+(pass `""` for filter and sort to skip them).
 
 #### Filter Recipes
 

@@ -52,6 +52,19 @@ check "URL-safe base64 in propertyUrl is compared in the standard alphabet" \
 check "Parent Task absent (optional) is not reported" \
   '{"state":{"schema":{"Title":{"type":"title"},"Blocked By":{"type":"relation"}}},"row":null}' "Blocked By=one_way" true
 
+# Parent Task and Blocked By as the two ends of one relation: each one's synced ID is the other's own ID.
+check "Parent Task synced to Blocked By (and back) -> cross_synced, not ok" \
+  "{\"state\":{\"schema\":{\"Parent Task\":{\"type\":\"relation\",\"propertyUrl\":\"$DS/c114bA\"},\"Blocked By\":{\"type\":\"relation\",\"propertyUrl\":\"$DS/XWA6Ww\"}}},\"row\":$ROW}" \
+  "Parent Task=cross_synced,Blocked By=cross_synced" false
+
+ROWGA='{"properties":{"Parent Task":{"id":"%5D%60%3A%5B"},"Blocked By":{"id":"s%5Dxl"},"Group Anchor":{"id":"gA%3F"},"Sub-tasks":{"id":"z%3Eg%5D"}}}'
+check "Blocked By synced to Group Anchor -> cross_synced; Parent Task to Sub-tasks -> two_way" \
+  "{\"state\":{\"schema\":{\"Parent Task\":{\"type\":\"relation\",\"propertyUrl\":\"$DS/ej5nXQ\"},\"Blocked By\":{\"type\":\"relation\",\"propertyUrl\":\"$DS/Z0E_\"}}},\"row\":$ROWGA}" \
+  "Parent Task=two_way,Blocked By=cross_synced" false
+
+out="$(f="$(mktemp)"; printf %s "{\"state\":{\"schema\":{\"Parent Task\":{\"type\":\"relation\",\"propertyUrl\":\"$DS/ej5nXQ\"},\"Blocked By\":{\"type\":\"relation\"}}},\"row\":$ROWGA}" >"$f"; bash "$SCRIPT" "$f"; rm -f "$f")"
+[ "$(jq -r '.fields[0].reverse' <<<"$out")" = "Sub-tasks" ] && ok "two_way names its reverse property" || no "two_way names its reverse property" "$out"
+
 if bash "$SCRIPT" /nonexistent.json >/dev/null 2>&1; then no "missing input -> exit 1" "exit 0"; else ok "missing input -> exit 1"; fi
 # fails closed on input of the wrong shape (each would otherwise report ok without checking anything)
 reject() {
