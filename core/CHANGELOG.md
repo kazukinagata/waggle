@@ -17,7 +17,7 @@ Release the providers first: `waggle` 4.2.0 needs `waggle-notion` 3.10.0, `waggl
 `waggle-turso` 2.5.0 for the property, the group queries and the guarded writes. With an older provider the
 field is absent and grouping is skipped with a warning.
 
-- **`waggle` 4.1.0 → 4.2.0** (MINOR):
+- **`waggle` 4.1.1 → 4.2.0** (MINOR):
   - **Spec**: `provider-contract` task schema and `waggle-protocol` define the field, its keys (`groupAnchor`,
     `groupAnchorId` in the view server, saved views and validation) and its constraints.
   - **`validating-fields`**: new `scripts/validate-group-anchor.sh` checks the shape of one task after the
@@ -56,6 +56,19 @@ field is absent and grouping is skipped with a warning.
   examples tell a statement error from a guard miss. Tests: `providers/sqlite/tests/run-group-anchor.sh` and
   `providers/turso/tests/run-init-db.sh` (in CI).
 - `query-tasks.sh` and the view-server mapping carry `group_anchor_id` / `groupAnchorId`.
+## 4.1.1 — quality reviewer inherits the session model and gets room to finish — 2026-12-02
+
+- **`waggle` 4.1.0 → 4.1.1** (PATCH — fixes the reviewer stopping without a verdict):
+  - **`task-quality-reviewer-agent`** no longer pins `model: claude-sonnet-4-6`; it inherits the model of
+    the session that spawns it.
+  - **`maxTurns` 4 → 30.** In real use the reviewer hit the 4-turn cap and stopped without a verdict
+    (9 times over two weeks, 7 of them right after a tool result), even though it was told to
+    return `INSUFFICIENT_CONTEXT` near the cap. The cap now only stops a runaway.
+  - The limits that existed to fit 4 turns are gone: at most one knowledge skill, at most 3 files /
+    ~10K tokens of reading. The reviewer still checks only what the spec references and does not survey
+    a repo, and still returns `INSUFFICIENT_CONTEXT` when it cannot verify.
+  - Not evaluated before release: a more capable model and fewer limits are expected to help. Review time
+    and the number of reviews that stop without a verdict are to be re-measured after release.
 
 ## 4.1.0 — core skills pick the Notion query tool by intent — 2026-11-23
 
