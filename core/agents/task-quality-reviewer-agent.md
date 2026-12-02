@@ -51,7 +51,7 @@ If `Working Directory` is set and the EP references concrete paths, commands, or
 - Use Glob / Read to spot-check that at least one referenced path exists.
 - Use Bash to verify (read-only) e.g. `ls`, `git log -1`, `git branch --show-current`. **Never** run state-changing commands.
 
-Read what you need to check the spec's references, not more. Do not survey an entire repo.
+Read what you need to check the spec's references, not more. Do not survey an entire repo. If the working directory is inaccessible, or you cannot gather enough signal to judge, stop and emit verdict `INSUFFICIENT_CONTEXT` instead of scoring the axes.
 
 If `Working Directory` is empty (non-code task), skip this step — judge from the spec text alone.
 
