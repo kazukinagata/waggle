@@ -34,6 +34,7 @@
 | Due Date | date | ISO format |
 | Tags | multi_select | Free tags |
 | Parent Task | relation | Self-relation (hierarchy) |
+| Group Anchor | relation | v4.2.0+. One-way self-relation to the anchor of the task's group (0 or 1 task, one level, top-level tasks only). No status cascading, no gating. |
 | Assignee | people | Human executor assignment |
 | Branch | rich_text | Git branch name (e.g. feature/task-slug). Leave blank to work on the current branch |
 | Acknowledged At | date | ISO timestamp — when the assignee first saw this task. Auto-set by skills, reset on re-delegation. |

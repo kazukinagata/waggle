@@ -1,0 +1,21 @@
+name: monitoring-tasks-tests
+
+on:
+  pull_request:
+    paths:
+      - "core/skills/monitoring-tasks/**"
+      - ".github/workflows/monitoring-tasks-tests.yml"
+  push:
+    branches: [main]
+    paths:
+      - "core/skills/monitoring-tasks/**"
+
+jobs:
+  group-health-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ensure jq is available
+        run: jq --version
+      - name: Run check-groups.sh behavior-pinning tests
+        run: bash core/skills/monitoring-tasks/tests/run-check-groups.sh

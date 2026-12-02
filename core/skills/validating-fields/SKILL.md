@@ -1,7 +1,8 @@
 ---
 name: validating-fields
 description: >
-  Deterministic field validation for task status transitions.
+  Deterministic field validation for task status transitions, and for the
+  Group Anchor / Parent Task shape of a task before those relations are written.
   Returns pass/fail with errors and warnings as JSON.
   Used by managing-tasks, executing-tasks, and running-daily-tasks.
 user-invocable: false
@@ -241,6 +242,80 @@ A task cannot reference itself as its own parent. If `parentTask = X.id` on task
 
 > "A task cannot be its own parent."
 
+### Rule 4: Grouped Tasks and Anchors Stay Top-Level
+
+Before setting `parentTask` on a task, also run **Group Anchor Validation** below with the task's state after
+the write. A task that has a Group Anchor, or that other tasks point to as their anchor, cannot become a
+subtask.
+
+Skip this rule only when the provider's schema check has **confirmed** that the data source has no Group
+Anchor property or column: then no task can be grouped, and the usual hierarchy rules decide alone. A data
+source that has the property but whose lookup failed is not that case; it is `"unknown"` and fails closed.
+
 ### Script-Level Defense (hasChildren)
 
 The validation script accepts an optional `hasChildren` boolean in the canonical input JSON. If `parentTaskId` is non-null and `hasChildren` is true, the script emits an error. This catches the case where a caller bypasses the managing-tasks pre-check.
+
+## Group Anchor Validation
+
+Run this before any write that sets, changes or clears `Group Anchor`, and before any write that sets
+`Parent Task` (Rule 4). It is a separate script from the status-transition validator: it checks only the
+relation shape, so a relation-only write is never blocked by unrelated fields. The rules are those of the
+`provider-contract` skill's Grouping Field.
+
+### Steps
+
+1. Build the input JSON, describing the task **after** the intended write:
+
+   | Key | How to get it |
+   |---|---|
+   | `taskId` | The task's ID, or `null` when the task is not created yet |
+   | `parentTaskId` | The task's Parent Task after the write, or `null` |
+   | `groupAnchorIds` | Every ID the task's Group Anchor will hold after the write, as an array. Do not cut a provider's relation array down to its first element; the script checks the count |
+   | `currentGroupAnchorId` | The task's Group Anchor before the write (`null` for a new task) |
+   | `hasMembers` | Query the tasks whose Group Anchor contains `taskId` (provider "Group members" recipe). `true` if any, `false` if none, `"unknown"` if the query failed, was incomplete, or could not filter on the relation. A new task is `false` |
+   | `anchor` | When `groupAnchorIds` has exactly one ID: fetch that task. `lookup` is `"found"` with its raw `groupAnchorIds`, `parentTaskId` and `status`; `"missing"` if it does not exist or is archived; `"unavailable"` if the fetch failed. A `"found"` record must carry all three fields (`groupAnchorIds: []` and `parentTaskId: null` when empty), or the script rejects it as unverified. Otherwise `null` |
+
+   These are two lookups at most (one fetch, one query). Neither may be skipped: an absent `hasMembers` or
+   `anchor` is treated as unverified and fails.
+
+2. Write the JSON to a writable temp file (default `/tmp/validate_group.json`).
+
+3. Run the script. Resolution and invocation stay in the same Bash call:
+
+   ```bash
+   SCRIPT=scripts/validate-group-anchor.sh; SKILL_DIR="${CLAUDE_SKILL_DIR}"
+   if [ ! -d "$SKILL_DIR" ]; then _S="${PWD%%/mnt/*}"; _R="$_S/mnt/.remote-plugins"
+     case "$SKILL_DIR" in */plugin_*) _P="plugin_${SKILL_DIR#*/plugin_}"; SKILL_DIR="$_R/$_P"
+       if [ ! -f "$SKILL_DIR/$SCRIPT" ]; then _M=$(find "$_R/${_P%%/*}" -path "*/$SCRIPT" 2>/dev/null)
+         [ "$(printf %s "$_M" | grep -c .)" = 1 ] && SKILL_DIR="${_M%/$SCRIPT}"; fi ;;
+     esac
+   fi
+   [ -f "$SKILL_DIR/$SCRIPT" ] || { printf '{"valid": false, "errors": [{"field": "_skill", "rule": "skill_dir_unresolved", "message": "Group Anchor validation script not found; the skill directory could not be resolved for this shell. Validation was NOT performed."}], "warnings": []}\n'; exit 0; }
+   bash "$SKILL_DIR/$SCRIPT" /tmp/validate_group.json
+   ```
+
+   As with the status validator, never re-derive these rules in the model when the script cannot run.
+
+4. `valid: false` → do not write either relation; report the errors. `valid: true` → write.
+
+### Rules
+
+| Rule | Fails when |
+|---|---|
+| `single_value` | `groupAnchorIds` has more than one ID |
+| `no_self_reference` | The task points to itself |
+| `no_grouped_subtask` | The task has a Parent Task and a Group Anchor |
+| `anchor_cannot_point` | The task has members and would point to an anchor |
+| `anchor_not_subtask` | The chosen anchor is a subtask, or a task with members would get a Parent Task |
+| `no_chain` | The chosen anchor has its own Group Anchor |
+| `no_cancelled_anchor` | The chosen anchor is Cancelled and differs from the current Group Anchor (keeping an existing link to an anchor that was cancelled later is allowed; monitoring reports it) |
+| `anchor_not_found` | The chosen anchor does not exist or is archived |
+| `anchor_unverified` / `members_unverified` | A required lookup failed or was not done (fail closed) |
+
+Members may have any status. A `Done` anchor is allowed.
+
+### Drift guard
+
+`tests/run-group-anchor.sh` pins every rule with a failing fixture next to a passing one, and runs in the same
+CI workflow as `tests/run.sh`. Change the script, this table and the tests in the same commit.

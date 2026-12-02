@@ -4,6 +4,58 @@ All notable changes to the Waggle project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 4.2.0 — Group Anchor: group top-level tasks under one representative — 2026-12-02
+
+A new Extended field, `Group Anchor`, marks tasks that are handled together (for example, the design task and
+the implementation task of the same round) without reusing Parent Task (hierarchy, status cascade) or Blocked
+By (dependency, execution gating). It is a one-way self-relation that holds 0 or 1 task and points to the
+group's representative, the anchor. Groups are stars, one level deep; only top-level tasks take part; a
+Cancelled task cannot be newly chosen as an anchor (a Done one can). It never changes a status and never
+blocks execution.
+
+Release the providers first: `waggle` 4.2.0 needs `waggle-notion` 3.10.0, `waggle-sqlite` 2.5.0 or
+`waggle-turso` 2.5.0 for the property, the group queries and the guarded writes. With an older provider the
+field is absent and grouping is skipped with a warning.
+
+- **`waggle` 4.1.1 → 4.2.0** (MINOR):
+  - **Spec**: `provider-contract` task schema and `waggle-protocol` define the field, its keys (`groupAnchor`,
+    `groupAnchorId` in the view server, saved views and validation) and its constraints.
+  - **`validating-fields`**: new `scripts/validate-group-anchor.sh` checks the shape of one task after the
+    intended write — at most one anchor, no self-reference, no chain, top-level only in both directions
+    (including giving a Parent Task to a grouped task or an anchor), no newly chosen Cancelled anchor. It fails
+    closed when the members lookup or the anchor fetch did not complete. Tests: `tests/run-group-anchor.sh`
+    (in CI).
+  - **`managing-tasks`**: sets, replaces, clears and reads groups; validates before creating, writes the
+    relation on the returned page ID, and reports partial success instead of creating the task twice. Mixed
+    Group Anchor / Parent Task requests are written in an order that keeps every intermediate state valid.
+  - **`monitoring-tasks`**: new Group Health section from `scripts/check-groups.sh` (provider-neutral input;
+    anchors outside the scope are fetched as lookup data only): Cancelled, missing or unfetchable anchors,
+    chains, cycles, self-references, grouped subtasks, more than one value. Tests:
+    `tests/run-check-groups.sh` (in CI).
+  - **`viewing-tasks` / `managing-views`**: `groupAnchorId` in the task data (optional; older payloads omit
+    it). The detail panel shows the anchor and, on an anchor, its grouped tasks. Cowork artifacts map the
+    `Group Anchor` property.
+  - **Evals**: `core/evals/` adds `group-set-anchor` and `group-reject-chain`.
+
+## waggle-notion 3.10.0 — Group Anchor property — 2026-12-02
+
+- Schema check lists `Group Anchor` as an Extended relation and auto-repair adds it with its own
+  `ADD COLUMN "Group Anchor" RELATION('<TASKS_DS_ID>')` call. `notion-setup` adds it in Step 4b.
+- Relation writes for Group Anchor and Parent Task are replace-only. Group members are found with a
+  `relation contains` filter on the uncapped query tool; with only the official connector the lookup is
+  reported as unverifiable, never as "no members".
+- Notion cannot write conditionally, so the constraints are checked before writing (best effort);
+  monitoring reports what slips through.
+
+## waggle-sqlite 2.5.0 / waggle-turso 2.5.0 — Group Anchor column — 2026-12-02
+
+- `group_anchor_id` column (with index). `init-db.sh` adds it to existing databases and re-reads the column
+  set to confirm it; the provider probes for it before the first grouping read or write.
+- Group queries, and guarded UPDATE statements for Group Anchor and Parent Task that re-check the structural
+  rules (and a newly Cancelled anchor) inside the write, so two writers cannot cross-link two tasks. Turso
+  examples tell a statement error from a guard miss. Tests: `providers/sqlite/tests/run-group-anchor.sh` and
+  `providers/turso/tests/run-init-db.sh` (in CI).
+- `query-tasks.sh` and the view-server mapping carry `group_anchor_id` / `groupAnchorId`.
 ## 4.1.1 — quality reviewer inherits the session model and gets room to finish — 2026-12-02
 
 - **`waggle` 4.1.0 → 4.1.1** (PATCH — fixes the reviewer stopping without a verdict):

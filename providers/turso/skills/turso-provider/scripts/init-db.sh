@@ -32,6 +32,7 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
     due_date TEXT,
     tags TEXT DEFAULT '[]',
     parent_task_id TEXT REFERENCES tasks(id),
+    group_anchor_id TEXT REFERENCES tasks(id),
     project TEXT,
     team TEXT,
     assignee TEXT DEFAULT '[]',
@@ -92,6 +93,39 @@ has_start_date=$("$SCRIPT_DIR/turso-exec.sh" \
   | jq -r '.results[0].response.result.rows[0][0].value')
 if [ "$has_start_date" = "0" ]; then
   "$SCRIPT_DIR/turso-exec.sh" "ALTER TABLE tasks ADD COLUMN start_date TEXT" > /dev/null
+fi
+
+# group_anchor_id. An HTTP 200 does not prove a statement succeeded (Turso reports
+# statement errors inside a 200 response), so every step checks the statement
+# result, and success requires a confirmed count of 1 after the ALTER.
+group_anchor_count() {
+  "$SCRIPT_DIR/turso-exec.sh" \
+    "SELECT COUNT(*) AS c FROM pragma_table_info('tasks') WHERE name='group_anchor_id'" \
+    | jq -r 'if .results[0].type == "ok" then (.results[0].response.result.rows[0][0].value | tostring) else "error" end'
+}
+statement_ok() {
+  jq -e '.results[0].type == "ok"' >/dev/null
+}
+count=$(group_anchor_count) || count="error"
+case "$count" in
+  1) ;;
+  0)
+    # A concurrent init may add the column first; the re-check decides.
+    "$SCRIPT_DIR/turso-exec.sh" "ALTER TABLE tasks ADD COLUMN group_anchor_id TEXT REFERENCES tasks(id)" > /dev/null || true
+    count=$(group_anchor_count) || count="error"
+    if [ "$count" != "1" ]; then
+      echo "Error: could not add column group_anchor_id to tasks (column count after ALTER: $count)." >&2
+      exit 1
+    fi
+    ;;
+  *)
+    echo "Error: could not read the tasks column set (got: $count)." >&2
+    exit 1
+    ;;
+esac
+if ! "$SCRIPT_DIR/turso-exec.sh" "CREATE INDEX IF NOT EXISTS idx_tasks_group_anchor ON tasks(group_anchor_id)" | statement_ok; then
+  echo "Error: could not create index idx_tasks_group_anchor." >&2
+  exit 1
 fi
 
 echo "Turso database initialized."

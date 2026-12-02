@@ -167,6 +167,31 @@
       html += '</div></div>';
     }
 
+    // Group Anchor: the representative this task is grouped under. An anchor that is
+    // not in the loaded set is still shown, by ID, like Blocked By.
+    if (t.groupAnchorId && t.groupAnchorId !== t.id) {
+      var anchor = hierarchy.anchorOf[t.id];
+      var anchorLabel = anchor ? anchor.title : t.groupAnchorId.slice(0, 8) + '...';
+      html += '<div class="detail-section">';
+      html += '<div class="detail-section-header">Group Anchor</div>';
+      html += '<div class="detail-section-content">';
+      // The ID travels as an HTML-escaped data attribute, never inside the JavaScript text.
+      html += '<span class="detail-relation-link" data-task-id="' + W.esc(t.groupAnchorId) + '" onclick="Waggle.openDetail(this.dataset.taskId)">' + W.esc(anchorLabel) + '</span>';
+      html += '</div></div>';
+    }
+
+    // Group members: tasks that point to this task as their anchor
+    var members = hierarchy.membersOf[t.id] || [];
+    if (members.length) {
+      html += '<div class="detail-section">';
+      html += '<div class="detail-section-header">Grouped Tasks (' + members.length + ')</div>';
+      html += '<div class="detail-section-content">';
+      members.forEach(function (m) {
+        html += '<span class="detail-relation-link" data-task-id="' + W.esc(m.id) + '" onclick="Waggle.openDetail(this.dataset.taskId)">' + W.esc(m.title) + '</span>';
+      });
+      html += '</div></div>';
+    }
+
     // Subtasks
     var stats = hierarchy.statsOf[t.id];
     if (stats) {

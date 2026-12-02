@@ -22,6 +22,8 @@ export interface Task {
   dueDate: string | null;
   tags: string[];
   parentTaskId: string | null;
+  // Group Anchor (v4.2.0+). Optional: payloads from older providers omit it.
+  groupAnchorId?: string | null;
   project: string | null;
   team: string | null;
   assignee: { id: string; name: string }[];

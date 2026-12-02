@@ -286,3 +286,19 @@ describe("Custom views", () => {
     });
   });
 });
+
+describe("POST /api/data: groupAnchorId", () => {
+  it("round-trips a populated groupAnchorId and an older payload without it", async () => {
+    const grouped = makeTask({ id: "member", groupAnchorId: "anchor" });
+    const older = makeTask({ id: "older" });
+    delete (older as Partial<Task>).groupAnchorId;
+    await app.request("/api/data", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ tasks: [grouped, older], updatedAt: "2026-12-02T00:00:00.000Z" }),
+    });
+    const body = await (await app.request("/api/tasks")).json() as TasksResponse;
+    expect(body.tasks.find((t) => t.id === "member")?.groupAnchorId).toBe("anchor");
+    expect("groupAnchorId" in (body.tasks.find((t) => t.id === "older") ?? {})).toBe(false);
+  });
+});

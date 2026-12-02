@@ -55,7 +55,19 @@
       var children = childrenOf[pid];
       statsOf[pid] = { total: children.length, done: children.filter(function (c) { return c.status === 'Done'; }).length };
     });
-    return { childrenOf: childrenOf, parentOf: parentOf, statsOf: statsOf };
+    // Group Anchor (star, one level). groupAnchorId is absent or null on payloads
+    // from older providers; both mean "not grouped".
+    var anchorOf = {};
+    var membersOf = {};
+    tasks.forEach(function (t) {
+      var a = t.groupAnchorId;
+      if (a && a !== t.id && byId[a]) {
+        anchorOf[t.id] = byId[a];
+        if (!membersOf[a]) membersOf[a] = [];
+        membersOf[a].push(t);
+      }
+    });
+    return { childrenOf: childrenOf, parentOf: parentOf, statsOf: statsOf, anchorOf: anchorOf, membersOf: membersOf };
   }
 
   // ── Toast ──

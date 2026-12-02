@@ -68,6 +68,17 @@ fi
 bash "$SKILL_DIR/$SCRIPT" "<dbPath>"
 ```
 
+Also run the init script when the `tasks` table predates a column that a later version
+added. For Group Anchor (v2.5.0+), probe before the first grouping read or write:
+
+```bash
+sqlite3 "<dbPath>" "SELECT COUNT(*) FROM pragma_table_info('tasks') WHERE name='group_anchor_id';"
+```
+
+`0` means the column is missing: run the init script above. It adds the column and
+checks again. If it exits non-zero, report that the column could not be added and treat
+Group Anchor as unavailable (warn once and skip grouping; other operations continue).
+
 `init-db.sh` also migrates column additions on an already-initialized database (`CREATE TABLE IF NOT EXISTS` does not alter an existing table). It runs an idempotent, `pragma_table_info`-guarded `ALTER TABLE ... ADD COLUMN` for newer columns such as `attachments` (the `Attachments` extended field), so re-running it on any existing DB is safe and a no-op once present.
 
 ## CRUD Operations
@@ -193,6 +204,55 @@ Same block, with a `<where_clause>` and a `jq` post-filter:
 For the last row: if the result is non-null, the candidate is already a subtask and
 cannot be used as a parent (2-level limit).
 
+#### Group Queries (Group Anchor, v2.5.0+)
+
+Same block, with a `<where_clause>` and a `jq` post-filter. Do not pass a row limit:
+membership checks must see every row.
+
+| Purpose | `<where_clause>` | Pipe through |
+|---|---|---|
+| Members of a group | `t.group_anchor_id = '<anchor_task_id>'` | — |
+| Does a task have members? | `t.group_anchor_id = '<task_id>'` | `jq '.results \| length'` |
+| Shape of a chosen anchor | `t.id = '<anchor_task_id>'` | `jq '.results[0] \| if . == null then {lookup: "missing"} else {lookup: "found", group_anchor_id, parent_task_id, status} end'` |
+
+For the last row: no matching row gives `{lookup: "missing"}` (the anchor does not exist);
+a failed query means `lookup: "unavailable"`. A failed
+member query means `hasMembers: "unknown"`, never `false`.
+
+#### Writing Group Anchor and Parent Task
+
+The caller validates the intended state first (Group Anchor Validation). Write with a
+guarded UPDATE so that a concurrent writer cannot create a chain, a grouped subtask, an
+anchor that points elsewhere, or a link to a newly Cancelled anchor between the check and
+the write (keeping an existing link to an anchor that became Cancelled is allowed). The single statement
+is atomic.
+
+Set Group Anchor:
+```bash
+sqlite3 "<dbPath>" "UPDATE tasks SET group_anchor_id = '<anchor_id>', updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+ WHERE id = '<task_id>' AND '<anchor_id>' <> '<task_id>' AND parent_task_id IS NULL
+   AND NOT EXISTS (SELECT 1 FROM tasks m WHERE m.group_anchor_id = '<task_id>')
+   AND EXISTS (SELECT 1 FROM tasks a WHERE a.id = '<anchor_id>' AND a.group_anchor_id IS NULL AND a.parent_task_id IS NULL
+                AND (a.status IS NOT 'Cancelled' OR tasks.group_anchor_id = a.id))
+ RETURNING id;"
+```
+
+Set Parent Task (the guard keeps an anchor or a grouped task from becoming a subtask). If the
+`group_anchor_id` column is absent because the migration failed, no task can be grouped:
+set Parent Task with the plain Update Task statement instead:
+```bash
+sqlite3 "<dbPath>" "UPDATE tasks SET parent_task_id = '<parent_id>', updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+ WHERE id = '<task_id>' AND group_anchor_id IS NULL
+   AND NOT EXISTS (SELECT 1 FROM tasks m WHERE m.group_anchor_id = '<task_id>')
+ RETURNING id;"
+```
+
+If the output is empty, no row matched the guard: the state changed after validation and nothing was written. Re-run the
+validation with fresh data and report the result; do not retry the same write blindly.
+
+Clear Group Anchor (always allowed):
+`UPDATE tasks SET group_anchor_id = NULL, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE id = '<task_id>';`
+
 ### Post-Processing (all queries)
 
 - **Blocked By resolved**: Check that the `blocked_by` array is empty OR query each blocked_by task and confirm all have status = 'Done'.
@@ -266,6 +326,7 @@ TASKS_JSON=$(bash "$SKILL_DIR/$SCRIPT" "<dbPath>" | jq -c '{tasks: [.results[] |
   workingDirectory: .working_directory, sessionReference: .session_reference,
   dispatchedAt: .dispatched_at, agentOutput: .agent_output, errorMessage: .error_message,
   context, artifacts, repository, startDate: .start_date, dueDate: .due_date, tags, parentTaskId: .parent_task_id,
+  groupAnchorId: .group_anchor_id,
   project, team, assignee, attachments, issuer, url: "", sprintId: .sprint_id, sprintName: null,
   complexityScore: .complexity_score, backlogOrder: .backlog_order
 }], updatedAt: (now | strftime("%Y-%m-%dT%H:%M:%SZ"))}')
@@ -301,6 +362,7 @@ curl -s http://localhost:3456/api/health -o /dev/null 2>/dev/null && \
 | due_date | `dueDate` |
 | tags | `tags` (JSON array) |
 | parent_task_id | `parentTaskId` |
+| group_anchor_id | `groupAnchorId` (v2.5.0+) |
 | project | `project` |
 | team | `team` |
 | assignee | `assignee` (JSON array) |

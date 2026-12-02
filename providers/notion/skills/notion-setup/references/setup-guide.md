@@ -57,7 +57,7 @@ Call `notion-get-teams` to retrieve available teamspaces and display them to the
 
 ### 2b: Ask the user for a shared parent page
 
-Use `AskUserQuestion` to ask:
+Ask the user:
 > "Where should I create the Waggle workspace? To ensure all team members can discover the configuration, please specify an existing **page** inside a shared teamspace (e.g. a page name or URL).
 >
 > **Note:** Please choose a normal page, not a database. If you want it directly under a teamspace root, first create a new empty page there in the Notion UI, then tell me its name."
@@ -151,14 +151,18 @@ Add the following relations in separate calls:
 
 1. Tasks <- `Blocked By` -> Tasks (self): `ADD COLUMN "Blocked By" RELATION('<TASKS_DS_ID>')`
 2. Tasks <- `Parent Task` -> Tasks (self): `ADD COLUMN "Parent Task" RELATION('<TASKS_DS_ID>')`
+3. Tasks <- `Group Anchor` -> Tasks (self): `ADD COLUMN "Group Anchor" RELATION('<TASKS_DS_ID>')`
+
+`Group Anchor` (v3.10.0+) is one-way and holds at most one task. If the workspace lets you, set the relation's
+limit to 1 page in the Notion UI (property settings → Limit); waggle checks the limit before writing either way.
 
 ### Step 4c: Register Initial Team(s)
 
-1. Use AskUserQuestion: "Would you like to register your team? Enter a team name and its members (e.g. 'Backend Team: Alice, Bob'). You can add multiple teams. Type 'skip' to skip this step."
+1. Ask the user: "Would you like to register your team? Enter a team name and its members (e.g. 'Backend Team: Alice, Bob'). You can add multiple teams. Type 'skip' to skip this step."
 2. If the user provides team info:
    a. Call `notion-get-users` (no arguments) to list all workspace members.
    b. For each member name provided, match against the workspace members list (case-insensitive partial match).
-   c. If a name is ambiguous (multiple matches), use AskUserQuestion to confirm which member.
+   c. If a name is ambiguous (multiple matches), ask the user to confirm which member.
    d. Create the team page in Teams DB via `notion-create-pages`: Name = team name, Members = resolved user IDs.
    e. Ask: "Would you like to add another team?" and repeat if yes.
 3. Recommend at least 1 team. If 0 teams are registered, warn: "No teams registered. Team-scoped features (sprint planning, standup, etc.) will not filter by team."
@@ -270,7 +274,7 @@ Include any other resolved IDs (e.g. `sprintsDatabaseId`, `activeThreadsDatabase
 
 ## Step 6: Verify
 
-Use `AskUserQuestion` to confirm:
+Ask the user to confirm:
 > "Setup complete! I've created the Waggle workspace in Notion with Tasks, Teams, and Intake Log databases, and a Config page storing the database IDs. Would you like me to create a test task to verify everything is working?"
 
 If yes, create a test task using `notion-create-pages` with the Tasks database as parent:

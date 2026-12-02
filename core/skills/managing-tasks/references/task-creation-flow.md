@@ -22,8 +22,8 @@ When the user explicitly names a value (e.g. "tag this as `hotfix`"), the explic
 **When assigning to another member:**
 - When the user specifies another member's name:
   1. Invoke the `looking-up-members` skill to resolve the member ID (this will also resolve `org_members` if not yet set).
-  3. If multiple candidates match, confirm with AskUserQuestion.
-  4. Only ask via AskUserQuestion if the member cannot be found.
+  3. If multiple candidates match, confirm with the user.
+  4. Only ask the user if the member cannot be found.
   5. Invoke the `assigning-to-others` skill and apply the field resets it defines.
 
 ## Issuer (provider-auto-populated, v2.8.1+)
@@ -50,7 +50,7 @@ When creating a task assigned to another member:
 
 ## Required Confirmations (no guessing or omitting)
 
-Always confirm the following fields with AskUserQuestion unless the user has explicitly stated them.
+Always confirm the following fields with the user unless the user has explicitly stated them.
 Do NOT infer and commit to values from the task description.
 
 | Field | Reason |
@@ -71,7 +71,7 @@ Present options and recommended reasons to the user and let them decide.
 | `cowork` | Tasks dispatched as Scheduled Tasks in Cowork (cloud agent environment) |
 | `human` | Tasks requiring human judgment, relationships, or direct interaction |
 
-In AskUserQuestion, include a description with each option explaining why it is recommended.
+When asking, include a description with each option explaining why it is recommended.
 
 **AI suitability info note**: When user switches Executor from human to AI (cli/claude-desktop/cowork), analyze the task Title + Description for task type indicators. If a non-code task is detected (design, marketing, meeting, phone call, etc.), add an informational note (not discouraging): "Note: this is a {category} task. AI can assist with research, drafting, and structured planning. Hands-on execution may still need human action." Proceed with the user's choice — do not block or ask "are you sure?"
 
@@ -105,12 +105,47 @@ When creating a task, optionally set a Parent Task to create a subtask:
    - Verify the new task has no children (not applicable for new tasks, but required for existing tasks being re-parented)
 3. Set `parentTask` to the resolved parent's ID
 
+When an **existing** task is re-parented, also run the Group Anchor check from the
+`validating-fields` skill on the task's state after the write (its Group Anchor and
+whether other tasks point to it). A task that is grouped, or is the anchor of a group,
+cannot become a subtask.
+
 > **Important (Notion provider)**: `notion-create-pages` cannot set relation properties. After creating the task, set the Parent Task relation using `update-relations.sh` as a second step. See notion-provider SKILL.md "Updating Relation Fields".
 
 **During normal creation flow:** After gathering Context, if the user has not already specified a parent, ask:
 "Is this a subtask of an existing task? [No / Search for parent task]"
 - If "No" or skipped: proceed as normal
 - If searching: use provider query to find and set the parent, with hierarchy validation
+
+## Group Anchor Selection (v4.2.0+)
+
+Set a Group Anchor only when the user asks to handle the new task together with another
+one ("group it with X", "same round as X", "link it to X's group"). Do not ask about
+grouping on every creation.
+
+1. Confirm the data source has the Group Anchor property. If it is missing, ask the
+   active provider to add it (auto-repair). If it still cannot be added, warn once,
+   create the task without grouping, and say so in the summary.
+2. Resolve the anchor X with the provider's query tools. If X itself points to an
+   anchor Y, propose Y instead: groups are one level deep.
+3. Validate **before** creating. Invoke the `validating-fields` skill's Group Anchor
+   check with `taskId: null`, the Parent Task the new task will have,
+   `groupAnchorIds: [X]`, `currentGroupAnchorId: null`, `hasMembers: false` (a new task
+   has no members), and the anchor as fetched. If the result is invalid, show the
+   errors and ask whether to create the task ungrouped or choose another anchor. Never
+   create it with the invalid link.
+4. Create the task and keep the returned ID.
+5. Write the Group Anchor on that ID. On Notion this is a second step after creation,
+   like Parent Task. If the write fails, do **not** create the task again. Before one
+   retry on the same ID, refresh the created task's own state (its Parent Task, its
+   current Group Anchor, and whether any task now points to it), fetch the anchor again
+   separately, and re-run the Group Anchor check with that fresh state and the created
+   task's ID: either may have changed in between. Retry only if the check passes; never retry a write
+   that a provider guard rejected with the old inputs. If the retry is not possible or
+   fails, report partial success: the task was created (with its link) and the grouping
+   was not applied, with the reason.
+
+A new task cannot have both a Parent Task and a Group Anchor; the check rejects it.
 
 ## Batch Subtask Creation (Decompose)
 
@@ -136,7 +171,7 @@ When the user says "decompose task X", "break down X into subtasks", or similar:
 
 The human provides the **seed** — intent, context, and optionally rough completion criteria. The planning agent refines it into agent-executable AC/EP. Do not pressure the user to write detailed AC or EP; that is the planning agent's job.
 
-Proactively gather the following through AskUserQuestion. Do not skip required fields — ask for each one unless the user has already explicitly provided it.
+Proactively gather the following by asking the user. Do not skip required fields — ask for each one unless the user has already explicitly provided it.
 
 **Required (in order):**
 
@@ -188,7 +223,7 @@ Before calling the provider's create API, verify ALL of the following have been 
 
 ## Status Determination at Creation
 
-After collecting the seed, ask the user via AskUserQuestion:
+After collecting the seed, ask the user:
 
 > **`[Create at Ready]`** — the planning agent will refine the AC/EP and the quality reviewer will validate before creation. How long this takes depends on the environment and on how many refine rounds the review triggers.
 >
@@ -217,13 +252,13 @@ When the user chooses Ready, the planning agent refines the seed and the quality
    - **PASS** → show the refined AC/EP to the user for confirmation.
      - If the user **approves** → create with **Status = Ready**, the refined AC/EP, and the `Quality Verdict` property set to `verdict_string` in the same create payload. Invoke the `validating-fields` skill with target `"Ready"` as a final structural check before the create call.
      - If the user **rejects** (e.g. "this doesn't match my intent") → treat identically to NEEDS_REFINEMENT: present the `[Refine now]` / `[Create at Backlog as-is]` options described below.
-   - **NEEDS_REFINEMENT / REJECT** → show the refined AC/EP together with the Reviewer's per-axis findings, gaps, and suggested fixes, then ask via AskUserQuestion:
+   - **NEEDS_REFINEMENT / REJECT** → show the refined AC/EP together with the Reviewer's per-axis findings, gaps, and suggested fixes, then ask the user:
      - **`[Refine now]`** — resolve the gaps interactively, see the refine loop below.
      - **`[Create at Backlog as-is]`** — create with **Status = Backlog**, `Quality Verdict` = `verdict_string`, and `Context` containing the findings block returned by `reviewing-quality` (appended after any user-provided context). For `REJECT`, apply the `[NEEDS-REFINE]` prefix to AC and EP per the protocol's reserved prefixes. The final summary must state what needs fixing before the task can be promoted to Ready.
 
 **Refine loop (user-driven, runs until PASS):**
 
-1. Derive one concrete question per requester-side gap and ask the user via AskUserQuestion. Gaps an agent can resolve alone (internal inconsistencies the Reviewer already named a fix for) need no question — carry the fix forward directly.
+1. Derive one concrete question per requester-side gap and ask the user. Gaps an agent can resolve alone (internal inconsistencies the Reviewer already named a fix for) need no question — carry the fix forward directly.
 
    **Ask the right kind of question.** There are two, and confusing them is how a false premise becomes an issuer-approved specification: a gap about an unverified fact was once posed as a preference question with a `(Recommended)` option, the issuer picked the recommendation, and the guess became the spec.
 
