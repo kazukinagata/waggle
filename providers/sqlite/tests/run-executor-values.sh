@@ -12,6 +12,7 @@
 # 6. A failure inside the rebuild leaves the old table and its rows in place.
 # 7. A table with a trigger or index waggle did not create is not rebuilt (it would be lost).
 # 8. Nor is one that a view reads (the rename would fail).
+# 9. A tasks table whose stored CREATE quotes its name (it was renamed once) is rebuilt.
 #
 # Requires bash, sqlite3. Exit 0 only if every case passes.
 set -u
@@ -128,6 +129,12 @@ else
 fi
 [ "$(q "$VW" "SELECT COUNT(*) FROM ready;")" = 0 ] && [ "$(q "$VW" "SELECT id,executor FROM tasks;")" = "a|cli" ] \
   && ok "view on tasks -> view and rows kept" || no "view on tasks -> view and rows kept" "changed"
+
+# --- 9. a tasks table that was once renamed (its stored CREATE quotes the name) ---------
+RN="$WORK/renamed.db"
+sqlite3 "$RN" "CREATE TABLE t0 (id TEXT PRIMARY KEY, title TEXT NOT NULL, status TEXT, priority TEXT, executor TEXT CHECK(executor IN ('claude-desktop','cli','cowork','human')), sprint_id TEXT); ALTER TABLE t0 RENAME TO tasks; INSERT INTO tasks(id,title,executor) VALUES ('a','A','cli');"
+bash "$INIT" "$RN" >/dev/null 2>"$WORK/err" && accepts "$RN" ai && [ "$(q "$RN" "SELECT id,executor FROM tasks WHERE id='a';")" = "a|cli" ] \
+  && ok "renamed tasks table -> rebuilt, rows kept" || no "renamed tasks table -> rebuilt, rows kept" "$(cat "$WORK/err")"
 
 echo "---- $PASS passed, $FAIL failed ----"
 [ "$FAIL" -eq 0 ]

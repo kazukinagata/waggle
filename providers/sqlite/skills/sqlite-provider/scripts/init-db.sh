@@ -128,7 +128,7 @@ if [ "$(sqlite3 "$DB_PATH" "SELECT COUNT(*) FROM sqlite_master WHERE type='table
     exit 1
   fi
   sqlite3 "$DB_PATH" "DROP TABLE IF EXISTS tasks_v6;"
-  NEW_SQL="$(sqlite3 "$DB_PATH" "SELECT replace(replace(sql, 'CREATE TABLE tasks', 'CREATE TABLE tasks_v6'), $OLD_LIT, $NEW_LIT) FROM sqlite_master WHERE type='table' AND name='tasks';")"
+  NEW_SQL="$(sqlite3 "$DB_PATH" "SELECT replace('CREATE TABLE tasks_v6 ' || substr(sql, instr(sql, '(')), $OLD_LIT, $NEW_LIT) FROM sqlite_master WHERE type='table' AND name='tasks';")"
   # One transaction; -bail stops at the first error and the open transaction is
   # rolled back when sqlite3 exits, so the old table is never dropped without its copy.
   if ! sqlite3 -bail "$DB_PATH" <<SQL

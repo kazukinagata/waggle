@@ -46,6 +46,9 @@ For each chosen task:
 - Status → "In Progress" (carry the Quality Verdict forward, as in the main flow)
 - Dispatched At → current time in ISO 8601
 
+Launch only the tasks whose claim was written. A task whose write failed stays out of this run
+(say so in the report): running it while it is still Ready would let another session pick it up too.
+
 ## Step 4: Launch Subagents
 
 Launch one subagent per checkout group (Step 1) in the same turn, so that the

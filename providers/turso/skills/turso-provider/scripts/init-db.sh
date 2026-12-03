@@ -33,12 +33,26 @@ trap '"$SCRIPT_DIR/turso-exec.sh" "DROP TABLE IF EXISTS waggle_migration_lock" >
 # Finish an Executor values rebuild (below) that stopped after dropping the old table
 # and before renaming the copy. This must run before CREATE TABLE IF NOT EXISTS tasks,
 # which would otherwise create an empty tasks table next to the copy.
-if [ "$(value "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='tasks'")" = "0" ] \
-   && [ "$(value "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='tasks_v6'")" = "1" ]; then
+# Both probes must answer: on an error, creating tasks below would bury the copy.
+has_tasks=$(value "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='tasks'")
+has_copy=$(value "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='tasks_v6'")
+case "$has_tasks:$has_copy" in
+  [01]:[01]) ;;
+  *) echo "Error: could not read the database's tables (got: $has_tasks / $has_copy); nothing was changed." >&2; exit 1 ;;
+esac
+# restore_deps: put back task_dependencies rows saved before the swap (a DROP TABLE tasks
+# with foreign keys on would have cascade-deleted them), then drop the backup.
+restore_deps() {
+  [ "$(value "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='waggle_deps_backup'")" = "1" ] || return 0
+  "$SCRIPT_DIR/turso-exec.sh" "INSERT OR IGNORE INTO task_dependencies SELECT * FROM waggle_deps_backup" "DROP TABLE waggle_deps_backup" | all_ok \
+    || { echo "Error: could not restore task_dependencies from waggle_deps_backup. The backup is kept; copy its rows back by hand." >&2; return 1; }
+}
+if [ "$has_tasks" = "0" ] && [ "$has_copy" = "1" ]; then
   if ! "$SCRIPT_DIR/turso-exec.sh" "ALTER TABLE tasks_v6 RENAME TO tasks" | all_ok; then
     echo "Error: the tasks table is in tasks_v6 after an interrupted rebuild, and renaming it back failed. Rename tasks_v6 to tasks by hand." >&2
     exit 1
   fi
+  restore_deps || exit 1
 fi
 
 "$SCRIPT_DIR/turso-exec.sh" \
@@ -191,7 +205,7 @@ case "$need" in
     fi
     "$SCRIPT_DIR/turso-exec.sh" "DROP TABLE IF EXISTS tasks_v6" | all_ok \
       || { echo "Error: could not clear a leftover tasks_v6 table; nothing was changed." >&2; exit 1; }
-    new_sql=$(value "SELECT replace(replace(sql, 'CREATE TABLE tasks', 'CREATE TABLE tasks_v6'), $OLD_LIT, $NEW_LIT) FROM sqlite_master WHERE type='table' AND name='tasks'")
+    new_sql=$(value "SELECT replace('CREATE TABLE tasks_v6 ' || substr(sql, instr(sql, '(')), $OLD_LIT, $NEW_LIT) FROM sqlite_master WHERE type='table' AND name='tasks'")
     if [ "$new_sql" = "error" ] || ! "$SCRIPT_DIR/turso-exec.sh" "$new_sql" "INSERT INTO tasks_v6 SELECT * FROM tasks" | all_ok; then
       "$SCRIPT_DIR/turso-exec.sh" "DROP TABLE IF EXISTS tasks_v6" > /dev/null || true
       echo "Error: could not copy the tasks table for the new Executor values; nothing was changed." >&2
@@ -203,16 +217,31 @@ case "$need" in
       echo "Error: the copy of the tasks table has $n_new rows, the table has $n_old; nothing was changed." >&2
       exit 1
     fi
+    # The pipeline runs every statement even after one fails, so the DROP below cannot be
+    # made conditional on foreign_keys=OFF taking effect. Save the dependency rows first; a
+    # cascade from the DROP is then undone by restore_deps.
+    if ! "$SCRIPT_DIR/turso-exec.sh" "DROP TABLE IF EXISTS waggle_deps_backup" "CREATE TABLE waggle_deps_backup AS SELECT * FROM task_dependencies" | all_ok; then
+      "$SCRIPT_DIR/turso-exec.sh" "DROP TABLE IF EXISTS tasks_v6" > /dev/null || true
+      echo "Error: could not save task_dependencies before the rebuild; nothing was changed." >&2
+      exit 1
+    fi
     if ! "$SCRIPT_DIR/turso-exec.sh" "PRAGMA foreign_keys=OFF" "DROP TABLE tasks" "ALTER TABLE tasks_v6 RENAME TO tasks" | all_ok; then
       if [ "$(value "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='tasks'")" = "1" ] \
          && [ "$(value "SELECT instr(sql, $OLD_LIT) > 0 FROM sqlite_master WHERE type='table' AND name='tasks'")" = "1" ]; then
         "$SCRIPT_DIR/turso-exec.sh" "DROP TABLE IF EXISTS tasks_v6" > /dev/null || true
+        restore_deps || true
         echo "Error: could not replace the tasks table for the new Executor values; nothing was changed." >&2
       else
+        # The swap went through although a statement reported an error (for one, a failed
+        # foreign_keys=OFF before a DROP that then cascaded): put the dependencies back.
+        if [ "$(value "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='tasks'")" = "1" ]; then
+          restore_deps || true
+        fi
         echo "Error: the tasks table rebuild stopped partway. Its rows are kept; run init-db.sh again to finish." >&2
       fi
       exit 1
     fi
+    restore_deps || exit 1
     for idx in "idx_tasks_status ON tasks(status)" "idx_tasks_priority ON tasks(priority)" "idx_tasks_executor ON tasks(executor)" "idx_tasks_sprint ON tasks(sprint_id)" "idx_tasks_group_anchor ON tasks(group_anchor_id)"; do
       "$SCRIPT_DIR/turso-exec.sh" "CREATE INDEX IF NOT EXISTS $idx" | all_ok \
         || { echo "Error: could not recreate index ${idx%% *}." >&2; exit 1; }

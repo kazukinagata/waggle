@@ -6,7 +6,7 @@
 # SQLite file, so the migration runs without a Turso account. FAKE_FAIL (a regex)
 # makes matching statements return a statement error inside the 200 response. FAKE_SHORT
 # (a regex) makes a matching SELECT-based statement act on one row only, standing in
-# for rows written while the copy ran.
+# for rows written while the copy ran. FAKE_FK=1 turns foreign keys on for each connection.
 #
 # Requires bash, jq, python3. Exit 0 only if every case passes.
 set -u
@@ -18,6 +18,8 @@ cat > "$WORK/turso-exec.sh" <<'PY'
 #!/usr/bin/env python3
 import json, os, re, sqlite3, sys
 db = sqlite3.connect(os.environ["FAKE_DB"])
+if os.environ.get("FAKE_FK"):
+    db.execute("PRAGMA foreign_keys=ON")
 fail = os.environ.get("FAKE_FAIL")
 short = os.environ.get("FAKE_SHORT")
 results = []
@@ -151,6 +153,20 @@ pre6_db "$WORK/e10.db"; sq "$WORK/e10.db" "ALTER TABLE tasks RENAME TO tasks_v6"
 init "$WORK/e10.db" && no "lock held -> recovery waits" "exit 0" \
   || { [ "$(sq "$WORK/e10.db" "SELECT COUNT(*) FROM sqlite_master WHERE name='tasks'")" = 0 ] && ok "lock held -> recovery waits" || no "lock held -> recovery waits" "tasks created or renamed"; }
 [ "$(sq "$WORK/e1.db" "SELECT COUNT(*) FROM sqlite_master WHERE name='waggle_migration_lock'")" = 0 ] && [ "$(sq "$WORK/fresh.db" "SELECT COUNT(*) FROM sqlite_master WHERE name='waggle_migration_lock'")" = 0 ] && ok "no lock left after plain runs" || no "no lock left after plain runs" "lock left"
+
+# A recovery probe that errors stops init before it creates an empty tasks table over the copy.
+pre6_db "$WORK/e11.db"; sq "$WORK/e11.db" "ALTER TABLE tasks RENAME TO tasks_v6" >/dev/null
+init "$WORK/e11.db" "name='tasks_v6'" && no "recovery probe fails -> init fails" "exit 0" \
+  || { [ "$(sq "$WORK/e11.db" "SELECT COUNT(*) FROM sqlite_master WHERE name='tasks'")" = 0 ] && ok "recovery probe fails -> init fails, no empty tasks created" || no "recovery probe fails -> init fails, no empty tasks created" "tasks created"; }
+init "$WORK/e11.db" && [ "$(sq "$WORK/e11.db" "SELECT COUNT(*) FROM tasks")" = 4 ] && ok "recovery probe fails -> next run recovers the rows" || no "recovery probe fails -> next run recovers the rows" "$(sq "$WORK/e11.db" "SELECT COUNT(*) FROM tasks")"
+
+# Foreign keys on and foreign_keys=OFF failing: the DROP cascades into task_dependencies,
+# and the saved rows are put back.
+pre6_db "$WORK/e12.db"; sq "$WORK/e12.db" "DELETE FROM tasks WHERE id='d'" >/dev/null  # no parent row, so the DROP is not stopped by it
+FAKE_DB="$WORK/e12.db" FAKE_FK=1 FAKE_FAIL="^PRAGMA foreign_keys=OFF" bash "$WORK/init-db.sh" >/dev/null 2>&1
+[ "$(sq "$WORK/e12.db" "SELECT * FROM task_dependencies")" = "b|a" ] && ok "cascade from the DROP -> dependencies restored" || no "cascade from the DROP -> dependencies restored" "$(sq "$WORK/e12.db" "SELECT * FROM task_dependencies")"
+[ "$(sq "$WORK/e1.db" "SELECT COUNT(*) FROM sqlite_master WHERE name='waggle_deps_backup'")" = 0 ] && ok "no dependency backup left after a migration" || no "no dependency backup left after a migration" "still there"
+[ "$(sq "$WORK/e12.db" "SELECT COUNT(*) FROM sqlite_master WHERE name='waggle_deps_backup'")" = 0 ] && ok "dependency backup removed" || no "dependency backup removed" "still there"
 
 # Another run holds the migration lock: this run changes nothing and says so.
 pre6_db "$WORK/e7.db"; sq "$WORK/e7.db" "CREATE TABLE waggle_migration_lock (id INTEGER)" >/dev/null
