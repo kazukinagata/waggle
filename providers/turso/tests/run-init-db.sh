@@ -143,12 +143,26 @@ for step in "^BEGIN$" "^CREATE TABLE waggle_tasks_rebuild" "^INSERT INTO waggle_
   [ "$(sq "$db" "SELECT * FROM task_dependencies")" = "b|a" ] || no "fails at $step -> dependencies kept" "$(sq "$db" "SELECT * FROM task_dependencies")"
 done
 
-# Foreign keys on and foreign_keys=OFF failing: the DROP cascades into task_dependencies
-# inside the transaction, and the rows copied before it are put back.
-pre6_db "$WORK/e12.db"; sq "$WORK/e12.db" "DELETE FROM tasks WHERE id='d'" >/dev/null  # no parent row, so the DROP is not stopped by it
-FAKE_DB="$WORK/e12.db" FAKE_FK=1 FAKE_FAIL="^PRAGMA foreign_keys=OFF" bash "$WORK/init-db.sh" >/dev/null 2>&1 \
-  && ok "foreign keys on -> init succeeds" || no "foreign keys on -> init succeeds" "failed"
-[ "$(sq "$WORK/e12.db" "SELECT * FROM task_dependencies")" = "b|a" ] && ok "cascade from the DROP -> dependencies restored" || no "cascade from the DROP -> dependencies restored" "$(sq "$WORK/e12.db" "SELECT * FROM task_dependencies")"
+# Foreign keys on: the rebuild turns them off first and keeps the dependencies. If turning
+# them off fails, nothing destructive is sent.
+pre6_db "$WORK/e12.db"; before="$(sq "$WORK/e12.db" "$ROWS")"
+FAKE_DB="$WORK/e12.db" FAKE_FK=1 bash "$WORK/init-db.sh" >/dev/null 2>&1 \
+  && migrated "foreign keys on -> rebuilt" "$WORK/e12.db" "$before" || no "foreign keys on -> rebuilt" "failed"
+[ "$(sq "$WORK/e12.db" "SELECT * FROM task_dependencies")" = "b|a" ] && ok "foreign keys on -> dependencies kept" || no "foreign keys on -> dependencies kept" "$(sq "$WORK/e12.db" "SELECT * FROM task_dependencies")"
+pre6_db "$WORK/e17.db"; sq "$WORK/e17.db" "DELETE FROM tasks WHERE id='d'" >/dev/null; before="$(sq "$WORK/e17.db" "$ROWS")"
+FAKE_DB="$WORK/e17.db" FAKE_FK=1 FAKE_FAIL="^PRAGMA foreign_keys=OFF" bash "$WORK/init-db.sh" >/dev/null 2>&1 \
+  && no "foreign_keys=OFF fails -> init fails" "exit 0" || unchanged "foreign_keys=OFF fails -> init fails, nothing changed" "$WORK/e17.db" "$before"
+[ "$(sq "$WORK/e17.db" "SELECT * FROM task_dependencies")" = "b|a" ] && ok "foreign_keys=OFF fails -> dependencies kept" || no "foreign_keys=OFF fails -> dependencies kept" "$(sq "$WORK/e17.db" "SELECT * FROM task_dependencies")"
+
+# Another table that references tasks could lose rows to a cascade: stop instead.
+pre6_db "$WORK/e18.db"; sq "$WORK/e18.db" "CREATE TABLE notes (task_id TEXT REFERENCES tasks(id) ON DELETE CASCADE)" >/dev/null; sq "$WORK/e18.db" "INSERT INTO notes VALUES ('a')" >/dev/null
+before="$(sq "$WORK/e18.db" "$ROWS")"
+FAKE_DB="$WORK/e18.db" bash "$WORK/init-db.sh" >/dev/null 2>"$WORK/err18" && no "other table references tasks -> init fails" "exit 0" \
+  || { grep -q "other tables reference tasks" "$WORK/err18" && [ "$(sq "$WORK/e18.db" "SELECT * FROM notes")" = a ] && ok "other table references tasks -> init fails, its rows kept" || no "other table references tasks -> init fails, its rows kept" "$(cat "$WORK/err18")"; }
+
+# The final ai probe starts its transaction alone: if BEGIN fails, no probe row is written.
+FAKE_DB="$WORK/e1.db" FAKE_FAIL="^BEGIN$" bash "$WORK/init-db.sh" >/dev/null 2>&1 && no "probe BEGIN fails -> init fails" "exit 0" \
+  || { [ "$(sq "$WORK/e1.db" "SELECT COUNT(*) FROM tasks WHERE id='waggle-probe-ai'")" = 0 ] && ok "probe BEGIN fails -> init fails, no probe row" || no "probe BEGIN fails -> init fails, no probe row" "row left"; }
 
 # A table already using a staging name is not touched.
 pre6_db "$WORK/e2.db"; sq "$WORK/e2.db" "CREATE TABLE waggle_tasks_rebuild (x)" >/dev/null; sq "$WORK/e2.db" "INSERT INTO waggle_tasks_rebuild VALUES (1)" >/dev/null; before="$(sq "$WORK/e2.db" "$ROWS")"
@@ -171,7 +185,7 @@ FAKE_DB="$WORK/e9.db" bash "$WORK/init-db.sh" >/dev/null 2>"$WORK/err9" && no "v
 grep -q "views or triggers that read it" "$WORK/err9" && ok "view on tasks -> says why" || no "view on tasks -> says why" "$(cat "$WORK/err9")"
 
 # Executor checks written another way: found despite spacing, and never a success while 'ai' is rejected.
-python3 -c "import sqlite3,sys;c=sqlite3.connect(sys.argv[1]);c.execute(\"CREATE TABLE tasks (id TEXT PRIMARY KEY, title TEXT, status TEXT, priority TEXT, sprint_id TEXT, parent_task_id TEXT, attachments TEXT, start_date TEXT, group_anchor_id TEXT, executor TEXT CHECK (executor IN ('cli','human')))\");c.commit()" "$WORK/e15.db"
+python3 -c "import sqlite3,sys;c=sqlite3.connect(sys.argv[1]);c.execute(\"CREATE TABLE tasks (id TEXT PRIMARY KEY, title TEXT, status TEXT, priority TEXT, sprint_id TEXT, parent_task_id TEXT, attachments TEXT, start_date TEXT, group_anchor_id TEXT, executor TEXT CHECK (\\\"executor\\\" IN ('cli','human')))\");c.commit()" "$WORK/e15.db"
 FAKE_DB="$WORK/e15.db" bash "$WORK/init-db.sh" >/dev/null 2>"$WORK/err15" && no "spaced custom check -> init fails" "exit 0" \
   || { grep -q "not the one waggle created" "$WORK/err15" && ok "spaced custom check -> init fails, found as a custom check" || no "spaced custom check -> init fails, found as a custom check" "$(cat "$WORK/err15")"; }
 python3 -c "import sqlite3,sys;c=sqlite3.connect(sys.argv[1]);c.execute(\"CREATE TABLE tasks (id TEXT PRIMARY KEY, title TEXT, status TEXT, priority TEXT, sprint_id TEXT, parent_task_id TEXT, attachments TEXT, start_date TEXT, group_anchor_id TEXT, executor TEXT CHECK(executor = 'cli' OR executor = 'human'))\");c.commit()" "$WORK/e16.db"

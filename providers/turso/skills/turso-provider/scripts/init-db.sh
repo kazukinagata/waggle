@@ -155,9 +155,9 @@ OLD_CHECK="executor IN ('claude-desktop','cli','cowork','human')"
 NEW_CHECK="executor IN ('ai','human','cli','claude-code','claude-desktop','cowork')"
 OLD_LIT="'$(printf %s "$OLD_CHECK" | sed "s/'/''/g")'"
 NEW_LIT="'$(printf %s "$NEW_CHECK" | sed "s/'/''/g")'"
-# The check is found with spaces and case ignored, so CHECK (executor IN (...)) written by
-# hand is found too.
-NORM_SQL="replace(replace(replace(replace(lower(sql),' ',''),char(9),''),char(10),''),char(13),'')"
+# The check is found with spaces, case and identifier quotes ignored, so CHECK ("executor"
+# IN (...)) written by hand is found too.
+NORM_SQL="replace(replace(replace(replace(replace(replace(replace(lower(sql),' ',''),char(9),''),char(10),''),char(13),''),'\"',''),'\`',''),'[','')"
 NEW_NORM="'$(printf %s "$NEW_CHECK" | tr -d ' ' | tr '[:upper:]' '[:lower:]' | sed "s/'/''/g")'"
 need=$(value "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='tasks' AND instr($NORM_SQL, 'executorin(') > 0 AND instr($NORM_SQL, $NEW_NORM) = 0")
 case "$need" in
@@ -171,6 +171,13 @@ case "$need" in
     # tasks would be lost silently, and a view reading tasks makes the rename fail. Stop instead.
     if [ "$(value "SELECT COUNT(*) FROM sqlite_master WHERE (tbl_name='tasks' AND (type='trigger' OR (type='index' AND sql IS NOT NULL AND name NOT IN ('idx_tasks_status','idx_tasks_priority','idx_tasks_executor','idx_tasks_sprint','idx_tasks_group_anchor')))) OR (type IN ('view','trigger') AND tbl_name <> 'tasks' AND instr(lower(sql), 'tasks') > 0)")" != "0" ]; then
       echo "Error: the tasks table has triggers or indexes waggle did not create, or views or triggers that read it, and rebuilding it would drop or break them, so it was not rebuilt. Allow 'ai' in its Executor check by hand: $NEW_CHECK" >&2
+      exit 1
+    fi
+    # Dropping tasks would cascade into any other table that references it, if foreign
+    # keys stayed on. Only task_dependencies is copied and put back, so stop on any other.
+    refs=$(value "SELECT COUNT(*) FROM sqlite_master m, pragma_foreign_key_list(m.name) f WHERE m.type='table' AND f.\"table\"='tasks' AND m.name NOT IN ('tasks','task_dependencies')")
+    if [ "$refs" != "0" ]; then
+      echo "Error: other tables reference tasks (got: $refs), and rebuilding it could delete their rows, so it was not rebuilt. Allow 'ai' in its Executor check by hand: $NEW_CHECK" >&2
       exit 1
     fi
     # Staging names are reserved for this rebuild. The transaction never leaves them
@@ -196,9 +203,9 @@ case "$need" in
       || { echo "Error: could not start the rebuild; nothing was changed." >&2; exit 1; }
     baton=$(printf %s "$resp" | jq -r '.baton // empty')
     base=$(printf %s "$resp" | jq -r '.base_url // empty'); url="${base:-${TURSO_URL:-}}"
-    if [ -z "$baton" ] || [ "$(printf %s "$resp" | jq -r '.results[1].type')" != "ok" ]; then
+    if [ -z "$baton" ] || ! printf %s "$resp" | jq -e '.results[0:2] | all(.type == "ok")' >/dev/null; then
       [ -n "$baton" ] && TURSO_URL="$url" TURSO_BATON="$baton" "$SCRIPT_DIR/turso-exec.sh" "ROLLBACK" > /dev/null 2>&1 || true
-      echo "Error: could not start a transaction for the rebuild; nothing was changed." >&2
+      echo "Error: could not turn foreign keys off and start a transaction for the rebuild; nothing was changed." >&2
       exit 1
     fi
     resp=$(TURSO_URL="$url" TURSO_BATON="$baton" TURSO_KEEP_OPEN=1 "$SCRIPT_DIR/turso-exec.sh" \
@@ -242,7 +249,15 @@ esac
 has_check=$(value "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='tasks' AND (instr($NORM_SQL, 'executorin(') > 0 OR instr($NORM_SQL, 'executor=') > 0 OR instr($NORM_SQL, 'executor<>') > 0)")
 case "$has_check" in 0|1) ;; *) echo "Error: could not read the tasks table definition to check Executor 'ai' (got: $has_check)." >&2; exit 1 ;; esac
 if [ "$has_check" = "1" ]; then
-  probe=$("$SCRIPT_DIR/turso-exec.sh" "BEGIN" "INSERT INTO tasks(id,title,executor) VALUES('waggle-probe-ai','probe','ai')" "ROLLBACK" | jq -r '.results[1].type')
+  # BEGIN alone first, so the probe row is never written outside a transaction.
+  presp=$(TURSO_KEEP_OPEN=1 "$SCRIPT_DIR/turso-exec.sh" "BEGIN") || presp=""
+  pbaton=$(printf %s "$presp" | jq -r '.baton // empty' 2>/dev/null)
+  if [ -z "$pbaton" ] || [ "$(printf %s "$presp" | jq -r '.results[0].type')" != "ok" ]; then
+    echo "Error: could not start a transaction to check that Executor 'ai' is accepted." >&2
+    exit 1
+  fi
+  purl=$(printf %s "$presp" | jq -r '.base_url // empty'); purl="${purl:-${TURSO_URL:-}}"
+  probe=$(TURSO_URL="$purl" TURSO_BATON="$pbaton" "$SCRIPT_DIR/turso-exec.sh" "INSERT INTO tasks(id,title,executor) VALUES('waggle-probe-ai','probe','ai')" "ROLLBACK" | jq -r '.results[0].type')
   if [ "$probe" != "ok" ]; then
     echo "Error: the tasks table still rejects Executor 'ai'. Allow 'ai' in its Executor check by hand: $NEW_CHECK" >&2
     exit 1

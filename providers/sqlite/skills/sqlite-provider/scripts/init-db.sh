@@ -116,9 +116,9 @@ NEW_CHECK="executor IN ('ai','human','cli','claude-code','claude-desktop','cowor
 OLD_LIT="'$(printf %s "$OLD_CHECK" | sed "s/'/''/g")'"
 NEW_LIT="'$(printf %s "$NEW_CHECK" | sed "s/'/''/g")'"
 # A table with no Executor check at all already accepts 'ai' and is left alone.
-# The check is found with spaces and case ignored, so CHECK (executor IN (...)) written by
-# hand is found too.
-NORM_SQL="replace(replace(replace(replace(lower(sql),' ',''),char(9),''),char(10),''),char(13),'')"
+# The check is found with spaces, case and identifier quotes ignored, so CHECK ("executor"
+# IN (...)) written by hand is found too.
+NORM_SQL="replace(replace(replace(replace(replace(replace(replace(lower(sql),' ',''),char(9),''),char(10),''),char(13),''),'\"',''),'\`',''),'[','')"
 NEW_NORM="'$(printf %s "$NEW_CHECK" | tr -d ' ' | tr '[:upper:]' '[:lower:]' | sed "s/'/''/g")'"
 if [ "$(sqlite3 "$DB_PATH" "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='tasks' AND instr($NORM_SQL, 'executorin(') > 0 AND instr($NORM_SQL, $NEW_NORM) = 0;")" = "1" ]; then
   if [ "$(sqlite3 "$DB_PATH" "SELECT instr(sql, $OLD_LIT) > 0 FROM sqlite_master WHERE type='table' AND name='tasks';")" != "1" ]; then

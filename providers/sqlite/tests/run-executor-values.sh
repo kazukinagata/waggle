@@ -140,7 +140,7 @@ bash "$INIT" "$RN" >/dev/null 2>"$WORK/err" && accepts "$RN" ai && [ "$(q "$RN" 
 
 # --- 10. Executor checks written another way ----------------------------------------------
 SP="$WORK/spaced.db"
-sqlite3 "$SP" "CREATE TABLE tasks (id TEXT PRIMARY KEY, title TEXT NOT NULL, status TEXT, priority TEXT, executor TEXT CHECK (executor IN ('cli','human')), sprint_id TEXT);"
+sqlite3 "$SP" "CREATE TABLE tasks (id TEXT PRIMARY KEY, title TEXT NOT NULL, status TEXT, priority TEXT, executor TEXT CHECK (\"executor\" IN ('cli','human')), sprint_id TEXT);"
 bash "$INIT" "$SP" >/dev/null 2>"$WORK/err" && no "spaced custom check -> init fails" "init succeeded" \
   || { grep -q "not the one waggle created" "$WORK/err" && ok "spaced custom check -> init fails with a message" || no "spaced custom check -> init fails with a message" "$(cat "$WORK/err")"; }
 EQ="$WORK/equals.db"
