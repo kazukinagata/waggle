@@ -29,11 +29,11 @@ Every Waggle-compatible task board MUST support these 16 fields:
 | Acceptance Criteria | rich_text | Verifiable completion conditions |
 | Status | enum | See State Machine below |
 | Priority | enum | Urgent / High / Medium / Low |
-| Executor | enum | cli / claude-desktop / cowork / human (extensible) |
+| Executor | enum | ai / human — who does the task, not where. Legacy cli / claude-code / claude-desktop / cowork are read as ai |
 | Blocked By | relation[] | Dependencies — other task IDs that must be Done before this task is actionable |
 | Requires Review | boolean | If true, task must pass In Review before Done |
 | Execution Plan | rich_text | Step-by-step plan written before dispatch. Write-once |
-| Working Directory | text | Absolute path for agent execution |
+| Working Directory | text | Absolute path the agent works in. Optional; empty means the task can run anywhere |
 | Session Reference | text | Runtime session identifier (tmux session name, Scheduled Task ID, etc.) |
 | Dispatched At | datetime | Timestamp when the task was dispatched |
 | Agent Output | rich_text | Execution result written by the agent on completion |
@@ -194,7 +194,7 @@ Applied at every status transition into Ready or beyond. No LLM involvement. Lay
 | Acceptance Criteria | Non-empty; no reserved placeholder (`[DRAFT-AC]` / `[DRAFT-EP]` / `[NEEDS-REFINE]` / `[INFERRED]`) remaining |
 | Execution Plan | Non-empty; no reserved placeholder remaining |
 | Quality Verdict | When supplied, well-formed per the cache format below; must be `PASS` for Ready+, and format `v2` at Ready (`v1` still accepted at In Progress and beyond during the migration window) |
-| Executor / Working Directory | Executor set at In Progress; Working Directory set for AI executors (cli / claude-code / claude-desktop / cowork) |
+| Executor | Executor set at In Progress |
 
 > **v3.0.0 breaking change**: v2.8.x defined semantic rules at this layer (R-AC1–R-AC3, R-EP1–R-EP4: verifiable-indicator keyword lists, echo-of-title detection, step-count/step-richness thresholds, concrete-artifact detection). They were removed. Keyword heuristics cannot judge semantics language-independently — the shipped check hard-rejected well-specified non-English ACs while passing vague English prose — and every axis those rules approximated is evaluated by Layer 2. Implementations MUST NOT gate status transitions on semantic keyword heuristics.
 
@@ -267,7 +267,7 @@ Skills MUST NOT introduce additional reserved prefixes. Other tags (e.g., `worth
 >
 > Note the interaction with Layer 2: `reviewing-quality` runs Layer 1 first and does not spawn the Reviewer when a structural check fails. A draft carrying `[INFERRED]` is therefore rejected **before** Fidelity ever runs. `[INFERRED]` is a Layer 1 defect marker, not a Fidelity flag — which is why bulk approval must be gated on the planning agent's own metadata rather than on a review that never happened.
 
-> **Rejected alternative**: an authorship tag vocabulary (`[USER]` / `[KNOWLEDGE:topic]` / `[INFERRED]`) inside AC text. AC is the field the executor reads; every additional reserved prefix couples Layer 1, the dispatch prompt, the view server, and the monitoring scripts to a growing vocabulary. And under this release an unsourced inferred line must not reach a Ready task at all, so labelling it as metadata to carry forward is the wrong shape. Knowledge-derived lines cite their source inline instead of being tagged.
+> **Rejected alternative**: an authorship tag vocabulary (`[USER]` / `[KNOWLEDGE:topic]` / `[INFERRED]`) inside AC text. AC is the field the executor reads; every additional reserved prefix couples Layer 1, the dispatch prompt, and the monitoring scripts to a growing vocabulary. And under this release an unsourced inferred line must not reach a Ready task at all, so labelling it as metadata to carry forward is the wrong shape. Knowledge-derived lines cite their source inline instead of being tagged.
 
 ### Quality Verdict Cache Format (v2)
 
@@ -439,19 +439,21 @@ A Waggle provider is any backend that implements the following operations:
 
 ### Provider Registration
 
-Providers are delivered as separate plugins (e.g., waggle-notion, waggle-sqlite, waggle-turso). Detection happens via `<available_skills>` on Cowork or `installed_plugins.json` on CLI/Desktop. See the detecting-provider skill for the detection algorithm.
+Providers are delivered as separate plugins (e.g., waggle-notion, waggle-sqlite, waggle-turso). Detection looks for a `{provider}-provider` skill in the session's skill list, then in `installed_plugins.json`. See the detecting-provider skill for the detection algorithm.
 
-## Execution Environments
+## Where Tasks Run
 
-| Environment | Detection | Parallel Method |
-|---|---|---|
-| Cowork | system prompt self-identifies as Cowork, OR `mcp__cowork__*` tools available, OR `CLAUDE_CODE_IS_COWORK=1` (legacy) | Scheduled Tasks |
-| Claude Desktop | `CLAUDE_CODE_ENTRYPOINT=claude-desktop` | Scheduled Tasks |
-| CLI | `CLAUDE_CODE_ENTRYPOINT=cli` (or unset) | tmux panes |
+Waggle does not detect a runtime environment. An `ai` task runs wherever an agent can reach
+its Working Directory (an empty one can run anywhere), and that is checked right before the
+task starts. Parallel execution is offered by what the session can do at that moment:
 
-See the `provider-contract` skill for the full multi-signal Cowork detection logic.
+| Capability present | Parallel Method |
+|---|---|
+| The shell runs inside a tmux session (`$TMUX` set) | tmux panes |
+| A Scheduled Task tool is available | Scheduled Tasks |
+| A subagent tool is available | Subagents in the current session |
 
-All environments support single-task execution in the current session.
+Every session supports single-task execution in the current session.
 
 ## Versioning
 

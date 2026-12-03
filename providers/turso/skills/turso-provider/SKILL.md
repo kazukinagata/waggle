@@ -17,13 +17,11 @@ communication. Only errors, warnings, and prompts required to proceed may surfac
 
 When `detecting-provider` requests config retrieval for the Turso provider:
 
-1. **Cowork check**: If `execution_environment = "cowork"`, stop with error:
-   > "Turso provider on Cowork requires a Desktop Extension for credential management, which is not yet available. Use the Notion provider for Cowork environments."
+1. Read environment variables `TURSO_URL` and `TURSO_AUTH_TOKEN` from the shell.
+   - If either is missing, instruct the user to set them in the shell's environment (e.g. `~/.claude/settings.json` under the `env` field, or the environment settings of the runtime they use), then run the **setting-up-tasks** skill. Stop.
+   - Never suggest putting the token in instructions, memory, or a shared file to get around a shell that does not inherit it — see the `provider-contract` skill's runtime notes.
 
-2. Read environment variables `TURSO_URL` and `TURSO_AUTH_TOKEN`.
-   - If either is missing, instruct the user to set them in `~/.claude/settings.json` under the `env` field, then run the **setting-up-tasks** skill. Stop.
-
-3. Set the following as the `headless_config` session variable:
+2. Set the following as the `headless_config` session variable:
    - `tursoUrl` — value of `TURSO_URL`
    - `tursoAuthToken` — value of `TURSO_AUTH_TOKEN`
    - `teamsDatabaseExists` (optional)
@@ -78,6 +76,13 @@ fi
 [ -f "$SKILL_DIR/$SCRIPT" ] || { echo "waggle: skill directory unresolved; $SCRIPT not found. Operation not performed." >&2; exit 1; }
 bash "$SKILL_DIR/$SCRIPT"
 ```
+
+Also run the init script when a write of Executor `ai` fails with `CHECK constraint failed`:
+the `tasks` table predates waggle 6.0.0, whose Executor values are `ai` / `human`. The init
+script rebuilds the table with the new allowed values, keeping every row; then retry the write. Run it while no agent is writing tasks: the
+rebuild is staged over HTTP, and a write that lands between its copy and its swap is lost.
+Write only `ai` or `human` to Executor. The older values (`cli`, `claude-code`,
+`claude-desktop`, `cowork`) remain allowed so existing rows stay valid, and are read as `ai`.
 
 Also run init when the `tasks` table predates a column that a later version added. For
 Group Anchor (v2.5.0+), probe before the first grouping read or write:
@@ -239,8 +244,7 @@ resolver lines never change; only the arguments do.
 |---|---|
 | All tasks (no filter) | *(omit both arguments)* |
 | Ready tasks | `t.status = 'Ready'` |
-| By executor and status (single executor) | `t.status = 'Ready' AND t.executor = 'cowork'` |
-| By executor and status (multiple executors — for cli/claude-desktop environments) | `t.status = 'Ready' AND t.executor IN ('cli','claude-desktop','cowork')` |
+| Ready agent tasks (Executor `ai`, or a value stored before waggle 6.0.0 and read as `ai`) | `t.status = 'Ready' AND t.executor IN ('ai','cli','claude-code','claude-desktop','cowork')` |
 | Assigned to current user | `t.assignee LIKE '%<user_id>%'` |
 | Owned by user via Assignee OR Issuer fallback (v2.8.1+) | `(t.assignee LIKE '%<user_id>%' OR (t.issuer = '<user_id>' AND (t.assignee IS NULL OR t.assignee = '' OR t.assignee = '[]')))` |
 | In Progress tasks (for concurrency check) | `t.status = 'In Progress' AND t.assignee LIKE '%<user_id>%'` |

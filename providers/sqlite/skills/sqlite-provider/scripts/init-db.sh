@@ -18,7 +18,7 @@ CREATE TABLE IF NOT EXISTS tasks (
   acceptance_criteria TEXT DEFAULT '',
   status TEXT DEFAULT 'Backlog' CHECK(status IN ('Backlog','Ready','In Progress','In Review','Done','Blocked','Cancelled')),
   priority TEXT CHECK(priority IN ('Urgent','High','Medium','Low')),
-  executor TEXT CHECK(executor IN ('claude-desktop','cli','cowork','human')),
+  executor TEXT CHECK(executor IN ('ai','human','cli','claude-code','claude-desktop','cowork')),
   requires_review INTEGER DEFAULT 0,
   execution_plan TEXT DEFAULT '',
   working_directory TEXT DEFAULT '',
@@ -104,5 +104,41 @@ if [ "$(sqlite3 "$DB_PATH" "SELECT COUNT(*) FROM pragma_table_info('tasks') WHER
   fi
 fi
 sqlite3 "$DB_PATH" "CREATE INDEX IF NOT EXISTS idx_tasks_group_anchor ON tasks(group_anchor_id);"
+
+# Executor values (waggle 6.0.0). Executor became ai / human; a tasks table created
+# before that has a CHECK that rejects 'ai'. SQLite cannot alter a CHECK in place, so
+# the table is rebuilt from its own CREATE statement with only the executor list
+# changed — columns, their order, and every row are copied as they are. The old runtime
+# values stay allowed, because existing rows keep them until they are rewritten.
+OLD_CHECK="executor IN ('claude-desktop','cli','cowork','human')"
+NEW_CHECK="executor IN ('ai','human','cli','claude-code','claude-desktop','cowork')"
+# As SQL string literals (single quotes doubled).
+OLD_LIT="'$(printf %s "$OLD_CHECK" | sed "s/'/''/g")'"
+NEW_LIT="'$(printf %s "$NEW_CHECK" | sed "s/'/''/g")'"
+# A table with no Executor check at all already accepts 'ai' and is left alone.
+if [ "$(sqlite3 "$DB_PATH" "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='tasks' AND instr(sql, 'CHECK(executor IN (') > 0 AND instr(sql, $NEW_LIT) = 0;")" = "1" ]; then
+  if [ "$(sqlite3 "$DB_PATH" "SELECT instr(sql, $OLD_LIT) > 0 FROM sqlite_master WHERE type='table' AND name='tasks';")" != "1" ]; then
+    echo "Error: the tasks table's Executor check is not the one waggle created, so it was not rebuilt. Allow 'ai' in it by hand: $NEW_CHECK" >&2
+    exit 1
+  fi
+  sqlite3 "$DB_PATH" "DROP TABLE IF EXISTS tasks_v6;"
+  NEW_SQL="$(sqlite3 "$DB_PATH" "SELECT replace(replace(sql, 'CREATE TABLE tasks', 'CREATE TABLE tasks_v6'), $OLD_LIT, $NEW_LIT) FROM sqlite_master WHERE type='table' AND name='tasks';")"
+  # One transaction; -bail stops at the first error and the open transaction is
+  # rolled back when sqlite3 exits, so the old table is never dropped without its copy.
+  if ! sqlite3 -bail "$DB_PATH" <<SQL
+PRAGMA foreign_keys=OFF;
+BEGIN;
+$NEW_SQL;
+INSERT INTO tasks_v6 SELECT * FROM tasks;
+DROP TABLE tasks;
+ALTER TABLE tasks_v6 RENAME TO tasks;
+COMMIT;
+SQL
+  then
+    echo "Error: could not rebuild the tasks table for the new Executor values; nothing was changed." >&2
+    exit 1
+  fi
+  sqlite3 "$DB_PATH" "CREATE INDEX IF NOT EXISTS idx_tasks_status ON tasks(status); CREATE INDEX IF NOT EXISTS idx_tasks_priority ON tasks(priority); CREATE INDEX IF NOT EXISTS idx_tasks_executor ON tasks(executor); CREATE INDEX IF NOT EXISTS idx_tasks_sprint ON tasks(sprint_id); CREATE INDEX IF NOT EXISTS idx_tasks_group_anchor ON tasks(group_anchor_id);"
+fi
 
 echo "Database initialized at $DB_PATH"

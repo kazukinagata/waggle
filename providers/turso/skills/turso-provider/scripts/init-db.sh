@@ -9,6 +9,28 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 
+# value <sql>: the first cell of a one-statement query, or "error" when the statement
+# failed (Turso reports statement errors inside an HTTP 200 response).
+value() {
+  "$SCRIPT_DIR/turso-exec.sh" "$1" \
+    | jq -r 'if .results[0].type == "ok" then (.results[0].response.result.rows[0][0].value | tostring) else "error" end'
+}
+# all_ok: every statement result in the pipeline response on stdin is "ok".
+all_ok() {
+  jq -e '[.results[] | select(.response.type? != "close")] | all(.type == "ok")' >/dev/null
+}
+
+# Finish an Executor values rebuild (below) that stopped after dropping the old table
+# and before renaming the copy. This must run before CREATE TABLE IF NOT EXISTS tasks,
+# which would otherwise create an empty tasks table next to the copy.
+if [ "$(value "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='tasks'")" = "0" ] \
+   && [ "$(value "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='tasks_v6'")" = "1" ]; then
+  if ! "$SCRIPT_DIR/turso-exec.sh" "ALTER TABLE tasks_v6 RENAME TO tasks" | all_ok; then
+    echo "Error: the tasks table is in tasks_v6 after an interrupted rebuild, and renaming it back failed. Rename tasks_v6 to tasks by hand." >&2
+    exit 1
+  fi
+fi
+
 "$SCRIPT_DIR/turso-exec.sh" \
   "CREATE TABLE IF NOT EXISTS tasks (
     id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
@@ -17,7 +39,7 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
     acceptance_criteria TEXT DEFAULT '',
     status TEXT DEFAULT 'Backlog' CHECK(status IN ('Backlog','Ready','In Progress','In Review','Done','Blocked','Cancelled')),
     priority TEXT CHECK(priority IN ('Urgent','High','Medium','Low')),
-    executor TEXT CHECK(executor IN ('claude-desktop','cli','cowork','human')),
+    executor TEXT CHECK(executor IN ('ai','human','cli','claude-code','claude-desktop','cowork')),
     requires_review INTEGER DEFAULT 0,
     execution_plan TEXT DEFAULT '',
     working_directory TEXT DEFAULT '',
@@ -127,5 +149,63 @@ if ! "$SCRIPT_DIR/turso-exec.sh" "CREATE INDEX IF NOT EXISTS idx_tasks_group_anc
   echo "Error: could not create index idx_tasks_group_anchor." >&2
   exit 1
 fi
+
+# Executor values (waggle 6.0.0). Executor became ai / human; a tasks table created
+# before that has a CHECK that rejects 'ai'. SQLite cannot alter a CHECK in place, so
+# the table is rebuilt from its own CREATE statement with only the executor list
+# changed — columns, their order, and every row are copied as they are. The old runtime
+# values stay allowed, because existing rows keep them until they are rewritten.
+#
+# The HTTP pipeline gives no transaction that stops at the first error, so the rebuild
+# is staged and checked: copy, compare row counts, and only then drop and rename. If it
+# stops after the drop, the rows are in tasks_v6 and the next run finishes the rename
+# (top of this script). Run it while no agent is writing tasks: a write that lands
+# between the copy and the drop is lost.
+OLD_CHECK="executor IN ('claude-desktop','cli','cowork','human')"
+NEW_CHECK="executor IN ('ai','human','cli','claude-code','claude-desktop','cowork')"
+OLD_LIT="'$(printf %s "$OLD_CHECK" | sed "s/'/''/g")'"
+NEW_LIT="'$(printf %s "$NEW_CHECK" | sed "s/'/''/g")'"
+need=$(value "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='tasks' AND instr(sql, 'CHECK(executor IN (') > 0 AND instr(sql, $NEW_LIT) = 0")
+case "$need" in
+  0) ;;
+  1)
+    if [ "$(value "SELECT instr(sql, $OLD_LIT) > 0 FROM sqlite_master WHERE type='table' AND name='tasks'")" != "1" ]; then
+      echo "Error: the tasks table's Executor check is not the one waggle created, so it was not rebuilt. Allow 'ai' in it by hand: $NEW_CHECK" >&2
+      exit 1
+    fi
+    "$SCRIPT_DIR/turso-exec.sh" "DROP TABLE IF EXISTS tasks_v6" | all_ok \
+      || { echo "Error: could not clear a leftover tasks_v6 table; nothing was changed." >&2; exit 1; }
+    new_sql=$(value "SELECT replace(replace(sql, 'CREATE TABLE tasks', 'CREATE TABLE tasks_v6'), $OLD_LIT, $NEW_LIT) FROM sqlite_master WHERE type='table' AND name='tasks'")
+    if [ "$new_sql" = "error" ] || ! "$SCRIPT_DIR/turso-exec.sh" "$new_sql" "INSERT INTO tasks_v6 SELECT * FROM tasks" | all_ok; then
+      "$SCRIPT_DIR/turso-exec.sh" "DROP TABLE IF EXISTS tasks_v6" > /dev/null || true
+      echo "Error: could not copy the tasks table for the new Executor values; nothing was changed." >&2
+      exit 1
+    fi
+    n_old=$(value "SELECT COUNT(*) FROM tasks"); n_new=$(value "SELECT COUNT(*) FROM tasks_v6")
+    if [ "$n_old" = "error" ] || [ "$n_old" != "$n_new" ]; then
+      "$SCRIPT_DIR/turso-exec.sh" "DROP TABLE IF EXISTS tasks_v6" > /dev/null || true
+      echo "Error: the copy of the tasks table has $n_new rows, the table has $n_old; nothing was changed." >&2
+      exit 1
+    fi
+    if ! "$SCRIPT_DIR/turso-exec.sh" "PRAGMA foreign_keys=OFF" "DROP TABLE tasks" "ALTER TABLE tasks_v6 RENAME TO tasks" | all_ok; then
+      if [ "$(value "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='tasks'")" = "1" ] \
+         && [ "$(value "SELECT instr(sql, $OLD_LIT) > 0 FROM sqlite_master WHERE type='table' AND name='tasks'")" = "1" ]; then
+        "$SCRIPT_DIR/turso-exec.sh" "DROP TABLE IF EXISTS tasks_v6" > /dev/null || true
+        echo "Error: could not replace the tasks table for the new Executor values; nothing was changed." >&2
+      else
+        echo "Error: the tasks table rebuild stopped partway. Its rows are kept; run init-db.sh again to finish." >&2
+      fi
+      exit 1
+    fi
+    for idx in "idx_tasks_status ON tasks(status)" "idx_tasks_priority ON tasks(priority)" "idx_tasks_executor ON tasks(executor)" "idx_tasks_sprint ON tasks(sprint_id)" "idx_tasks_group_anchor ON tasks(group_anchor_id)"; do
+      "$SCRIPT_DIR/turso-exec.sh" "CREATE INDEX IF NOT EXISTS $idx" | all_ok \
+        || { echo "Error: could not recreate index ${idx%% *}." >&2; exit 1; }
+    done
+    ;;
+  *)
+    echo "Error: could not read the tasks table definition (got: $need)." >&2
+    exit 1
+    ;;
+esac
 
 echo "Turso database initialized."

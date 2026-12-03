@@ -2,7 +2,7 @@
 name: executing-tasks
 description: >
   Orchestrates autonomous task execution via current session, tmux parallel,
-  or Scheduled Tasks. Fetches ready tasks, validates working directories,
+  Scheduled Tasks, or subagents. Fetches ready tasks, validates working directories,
   and dispatches to the chosen execution mode. Use this skill whenever the
   user wants to do, run, process, start, dispatch, or launch tasks — including
   parallel execution, batch processing, or working on the next ready task.
@@ -17,7 +17,9 @@ user-invocable: true
 
 # Waggle — Task Execution
 
-You orchestrate the execution of tasks. Tasks can be executed one at a time in the current session, or in parallel (tmux panes in Terminal CLI / Scheduled Tasks in Claude Desktop and Cowork).
+You orchestrate the execution of tasks. Tasks can be executed one at a time in the current session, or in parallel by whichever method this session can use right now (tmux panes, Scheduled Tasks, or subagents).
+
+This skill never asks which runtime it is in. Which tasks it picks up and which parallel methods it offers are decided by checking, right before each step, whether the folder or tool that step needs is available (see the `provider-contract` skill, § Choosing by Capability, Not by Environment).
 
 ## Output Discipline
 
@@ -57,32 +59,38 @@ Subtasks are eligible for execution regardless of their parent task's status. Th
 
 1. Query Ready tasks using the active provider's "Querying Tasks" section:
    - **Auto-Acknowledge**: After fetching, for each task where `Acknowledged At` exists in the schema and is null, update it to the current ISO 8601 timestamp (silent, no user prompt).
-   - Filter: Status = "Ready" AND Executor in (eligible executor types) AND Assignee = `current_user.id`
-     - `execution_environment = "cli"` → Executor in ("cli", "claude-desktop", "cowork")
-     - `execution_environment = "claude-desktop"` → Executor in ("cli", "claude-desktop", "cowork")
-     - `execution_environment = "cowork"` → Executor = "cowork"
-   - CLI and Claude Desktop have full local capabilities, so they can process tasks for any AI executor type. Cowork runs in a constrained VM and can only process its own tasks.
+   - Filter: Status = "Ready" AND Executor is an agent executor AND Assignee = `current_user.id`.
+     An agent executor is `ai`, or one of the runtime names stored before waggle 6.0.0
+     (`cli`, `claude-code`, `claude-desktop`, `cowork`), which are read as `ai`. Use the
+     provider's query for agent tasks, which matches all five values.
    - Post-process: Blocked By is empty or all Blocked By tasks are Done (cannot be filtered server-side)
 2. Count In Progress tasks using the same query path:
-   - Filter: Status = "In Progress" AND Executor in (eligible executor types) AND Assignee = `current_user.id`
+   - Filter: Status = "In Progress" AND Executor is an agent executor AND Assignee = `current_user.id`
    - If any In Progress tasks exist, display count to the user as context (not a hard block)
 3. Sort by Priority (Urgent > High > Medium > Low), then Due Date ascending
 
-### Phase 2: Validate & Choose Execution Mode
+### Phase 2: Keep the Tasks This Session Can Reach
 
-For each fetched task:
-- **CLI / Claude Desktop**: Verify Working Directory exists: `test -d "$WORKING_DIR"`
-  - If not found: ask "Directory not found at '{path}'. [Enter correct path / Skip this task]"
-    - If user provides a new path: update the task and re-validate
-    - If user skips: exclude the task from dispatch (do NOT auto-block)
-- **Cowork**: Skip filesystem validation (workspace-relative paths cannot be checked with `test -d`). Only verify the field is non-empty.
+Executor says only that an agent may do the task. Whether *this* session can do it depends on
+its Working Directory, checked now:
+
+- **Empty Working Directory** → the task needs no particular folder. Keep it.
+- **Working Directory set** → check it from the shell: `test -d "<Working Directory>"`.
+  - Exists → keep it.
+  - Missing → this session cannot reach that folder (it may be on another computer, or not
+    connected to this session). Do not offer the task for dispatch here and do not change it.
+    List these tasks separately in the task display as "not reachable from here: <path>",
+    and offer: "[Enter a path that exists here / Leave it]". If the user gives a new path,
+    update the task and check again.
+
+Never mark an unreachable task Blocked: another session that can reach the folder may pick it up.
 
 ### Dispatch Readiness Check (hard gate)
 
 For each task that passed Working Directory validation, invoke the `validating-fields` skill to check that all required fields are in place for the `In Progress` transition. Pass the task data and target status `"In Progress"` to the skill; it will construct the canonical JSON, run its validator, and return `{valid, errors, warnings}`.
 
 Parse the result:
-- If `valid: false`: present each error to the user and ask them to fill the gaps via AskUserQuestion. After filling, update the task and invoke `validating-fields` again.
+- If `valid: false`: present each error to the user and ask them to fill the gaps. After filling, update the task and invoke `validating-fields` again.
 - If `valid: true` with warnings: present warnings but proceed with dispatch.
 
 Only dispatch when validation passes (`valid: true`).
@@ -112,52 +120,48 @@ Executable tasks:
 3. [Medium] Fix Bug #42     → /home/user/project-c
 ```
 
-Use AskUserQuestion to choose execution method:
+Ask the user to choose an execution method. Offer "One at a time" always, and each parallel
+method only when its check passes right now:
 
-**Terminal CLI (`execution_environment = "cli"`):**
+| Option | Offer when | Description |
+|--------|------------|-------------|
+| One at a time (Recommended) | always | Select one task and execute in the current session |
+| tmux parallel execution | `command -v tmux` succeeds **and** the shell is inside a tmux session (`$TMUX` set) or attached to the user's own terminal (`$TERM_PROGRAM` set) | Execute multiple tasks simultaneously in tmux panes the user can watch |
+| Scheduled Task parallel creation | a scheduled-task creation tool (`create_scheduled_task`) is available | Register each task as a one-time Scheduled Task (fireAt) for parallel execution |
+| Subagent parallel execution | the subagent tool is available | Run several tasks at once as subagents of this session; this session records their results |
 
-| Option | Description |
-|--------|-------------|
-| One at a time (Recommended) | Select one task and execute in the current session |
-| tmux parallel execution | Execute multiple tasks simultaneously in tmux panes |
-
-**Claude Desktop (`execution_environment = "claude-desktop"`):**
-
-| Option | Description |
-|--------|-------------|
-| One at a time (Recommended) | Select one task and execute in the current session |
-| Scheduled Task parallel creation | Register each task as a one-time Scheduled Task (fireAt) for parallel execution |
-
-**Cowork (`execution_environment = "cowork"`):**
-
-| Option | Description |
-|--------|-------------|
-| One at a time (Recommended) | Select one task and execute in the current session |
-| Scheduled Task parallel creation | Register each task as a one-time Scheduled Task (fireAt) for parallel execution |
+Run the shell checks in one Bash call, for example
+`command -v tmux >/dev/null && { [ -n "${TMUX:-}" ] || [ -n "${TERM_PROGRAM:-}" ]; } && echo tmux-ok`.
+tmux merely being installed is not enough: in a sandbox or a remote container the panes
+would be invisible to the user (see the `provider-contract` skill's runtime notes).
 
 ### When "One at a time" is selected
 
-1. Use AskUserQuestion to let the user choose which task to execute
+1. Let the user choose which task to execute
 2. Claim: Status → "In Progress", Dispatched At → now
 3. Execute within the current session:
-   - `cd <Working Directory>`
+   - If Working Directory is set: `cd <Working Directory>`
    - If Branch is set: `git checkout <branch> || git checkout -b <branch>`
    - Perform work based on the task's Description, Acceptance Criteria, and Execution Plan
    - On completion: record results in Agent Output, update Status to "In Review" or "Done" based on Requires Review
    - On error: record error details in Error Message, update Status to "Blocked"
 
-### When "tmux parallel execution" is selected (Terminal CLI only)
+### When "tmux parallel execution" is selected
 
-1. Use AskUserQuestion to choose permission mode:
+1. Ask the user to choose a permission mode:
    - plan (Recommended)
    - default
    - acceptEdits
    - bypassPermissions
 2. Load `tmux-parallel.md` (this directory) and follow Phases 3–6.
 
-### When "Scheduled Task parallel creation" is selected (Claude Desktop / Cowork)
+### When "Scheduled Task parallel creation" is selected
 
 Load `desktop-parallel.md` (this directory) and follow Steps 1–6.
+
+### When "Subagent parallel execution" is selected
+
+Load `subagent-parallel.md` (this directory) and follow Steps 1–6.
 
 ## Dispatch Prompt Template
 
@@ -178,34 +182,32 @@ When generating the dispatch prompt for each task, replace the `<ON_COMPLETION_B
 
    Match the variable *reference* forms above, not the bare words. `SCRIPT` and `SKILL_DIR` are ordinary identifiers that can legitimately appear in a task's description, acceptance criteria, or quoted code, and a bare-word scan would refuse to dispatch a perfectly valid task. For the same reason, scope the scan to the generated block and launcher rather than the whole prompt — user-authored task content is not waggle's substitution to police.
 
-   **Precondition: a resolved path only travels where the filesystem does.** Substituting the resolved absolute path is correct when the dispatching and receiving agent share a filesystem — a tmux pane, a subagent, or a Claude Desktop Scheduled Task on the same machine. It is **not** correct across Cowork sessions: the resolved path there lives under `/sessions/<session>/mnt/...`, which is scoped to *this* session, so a receiving session cannot open it. Injecting it would produce a completion command that silently fails, leaving the task stuck In Progress with no error recorded.
+   **Precondition: a resolved path only travels where the filesystem does.** Substituting the resolved absolute path is correct when the dispatching and receiving agent share a filesystem — a tmux pane, a subagent, or a Scheduled Task that runs on the same machine. It is **not** correct when the receiving agent runs in another session with its own filesystem (a Cowork Scheduled Task is one: the resolved path lives under `/sessions/<session>/mnt/...`, scoped to *this* session). Injecting it there would produce a completion command that silently fails, leaving the task stuck In Progress with no error recorded.
 
-   So on Cowork, do not dispatch a script-based completion instruction to another session. Either use a provider whose completion path is MCP-based (an MCP tool needs no path and is available to the receiving agent directly), or have the receiving agent invoke the provider skill itself and follow its documented recipe — which resolves the directory in *its own* session, where the answer is valid.
-
-   No current configuration hits this: the only Cowork-supported provider completes through MCP tools with no script path, and both script-using providers are unsupported on Cowork. Stated here so that changing either of those facts does not silently reintroduce the failure.
+   So when the receiving agent may not share this session's filesystem, do not dispatch a script-based completion instruction. Either use a provider whose completion path is MCP-based (an MCP tool needs no path and is available to the receiving agent directly), or have the receiving agent invoke the provider skill itself and follow its documented recipe — which resolves the directory in *its own* session, where the answer is valid. Subagent dispatch sidesteps this entirely: subagents never write to the data source (see `subagent-parallel.md`).
 
 ## Fallback: Sequential Execution
 
-**Terminal CLI:** If tmux is unavailable, fall back to sequential execution via the Agent tool:
+**tmux:** If launching tmux panes fails, fall back to sequential execution via the subagent tool when it is available, otherwise one at a time in the current session:
 
 For each task:
 1. Set Status → "In Progress", Dispatched At → now
-2. Spawn the `task-agent` agent using the Agent tool with the assembled dispatch prompt
+2. Spawn the `task-agent` agent using the subagent tool with the assembled dispatch prompt
 3. Record any returned session reference in `Session Reference`
 4. On success: write result to `Agent Output`, transition Status per `Requires Review`
 5. On failure: write error to `Error Message`, set Status → "Blocked"
 
-**Claude Desktop / Cowork:** If Scheduled Task creation fails, fall back to executing one at a time within the current session (same flow as "One at a time").
+**Scheduled Tasks / subagents:** If creating a Scheduled Task or launching a subagent fails, fall back to executing one at a time within the current session (same flow as "One at a time").
 
 ## Safety
 
 - Default: single task in current session
-- Parallel execution is opt-in via AskUserQuestion (tmux in Terminal CLI, Scheduled Tasks in Claude Desktop / Cowork)
+- Parallel execution is opt-in, and only methods whose check passes are offered
 - Default permission mode for tmux agents: plan
 - Never use `--dangerously-skip-permissions`
 - Display In Progress count to the user; parallel execution count is chosen interactively
-- Terminal CLI: Order strictly: generate files → claim in data source → launch tmux
-- Claude Desktop / Cowork: Order strictly: generate prompts → confirm fireAt time → claim in data source → create Scheduled Tasks
-- Write Session Reference only after pane/task creation succeeds (no speculative writes)
-- On tmux unavailable (Terminal CLI): error message + fallback to sequential Agent tool execution
-- On Scheduled Task creation failure (Claude Desktop / Cowork): fallback to sequential in-session execution
+- tmux: Order strictly: generate files → claim in data source → launch tmux
+- Scheduled Tasks: Order strictly: generate prompts → confirm fireAt time → claim in data source → create Scheduled Tasks
+- Subagents: Order strictly: generate prompts → claim in data source → launch subagents
+- Write Session Reference only after pane/task/subagent creation succeeds (no speculative writes)
+- A task whose Working Directory this session cannot reach is never dispatched from here and never marked Blocked for that reason

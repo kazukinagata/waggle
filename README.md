@@ -9,7 +9,7 @@ An async task coordination protocol for autonomous AI agents.
 
 Waggle is a Claude Code plugin that lets each team member's AI agent share a single task board. Agents pick up work, execute autonomously, and hand off results — across devices, sessions, and environments.
 
-A human creates a task on their laptop. Another member's agent on Claude Desktop picks it up. A third agent running in Cowork executes it overnight. The board is the only shared state.
+A human creates a task on their laptop. Another member's agent on Claude Desktop picks it up. A third agent in a claude.ai project or Cowork executes it overnight. A task says only whether an AI or a human does it; each session picks up the AI tasks whose folder it can reach. The task data is the only shared state.
 
 ## How it differs
 
@@ -34,7 +34,7 @@ These are complementary. Use Agent Teams for real-time collaboration within a se
 
 ### Prerequisites
 
-- [Claude Code](https://claude.ai/code) CLI or Claude Desktop (v1.0.33+)
+- [Claude Code](https://claude.ai/code) CLI, Claude Desktop (v1.0.33+), Cowork, or a claude.ai project with plugins
 
 ### Install
 
@@ -92,7 +92,7 @@ The provider abstraction means you can add your own backend. See [`core/skills/p
 ## Features
 
 - **Natural Language CRUD** — create, update, query, and delete tasks by talking to Claude
-- **Autonomous Execution** — dispatch tasks to parallel tmux sessions or Scheduled Tasks
+- **Autonomous Execution** — dispatch tasks one at a time, or in parallel via tmux panes, Scheduled Tasks, or subagents — whichever this session has
 - **Task Planning** — generate Acceptance Criteria and Execution Plans with brainstorming agents
 - **Task Monitoring** — health checks on stagnation, field quality, blocked tasks, and executor ratio
 - **Task Delegation** — hand off tasks to other team members
@@ -110,7 +110,7 @@ core/skills/
 ├── validating-fields/        # (shared) Field validation for status transitions
 ├── setting-up-tasks/         # Setup wizard
 ├── managing-tasks/           # Task CRUD and state transitions
-├── executing-tasks/          # Task dispatch (tmux / Scheduled Tasks)
+├── executing-tasks/          # Task dispatch (one at a time / tmux / Scheduled Tasks / subagents)
 ├── delegating-tasks/         # Task reassignment
 ├── ingesting-messages/       # Message-to-task conversion
 ├── planning-tasks/           # AC / Execution Plan generation

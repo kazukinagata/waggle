@@ -105,7 +105,7 @@ Create with all non-relation fields:
 | Acceptance Criteria | rich_text | — |
 | Status | select | Options: Backlog, Ready, In Progress, In Review, Done, Blocked, Cancelled |
 | Priority | select | Options: Urgent, High, Medium, Low |
-| Executor | select | Options: cli, claude-desktop, cowork, human |
+| Executor | select | Options: ai, human |
 | Requires Review | checkbox | — |
 | Execution Plan | rich_text | — |
 | Working Directory | rich_text | — |
@@ -234,49 +234,28 @@ export NOTION_TOKEN="ntn_xxxxxxxxxxxxx"
 
 This step is optional — the plugin works without it using MCP-only queries, but server-side filtering is significantly faster for large task databases.
 
-## Step 5c: Cache resolved DB IDs (environment-aware)
+## Step 5c: Cache resolved DB IDs
 
-After the Config page is created, persist the resolved DB IDs so subsequent sessions skip the Notion search and hit a fast path. The mechanism differs by `execution_environment`.
+After the Config page is created, cache the resolved DB IDs so later sessions skip the Notion search. The cache is a block kept where the user's AI tooling remembers things (see the `provider-contract` skill, § Config Storage):
 
-### CLI / Claude Desktop
-
-Read `~/.claude/settings.json` (create if it doesn't exist). Merge each ID resolved in Step 4 into the `env` field, preserving any existing env vars:
-
-```json
+```
+<waggle-config>
 {
-  "env": {
-    "WAGGLE_NOTION_TASKS_DB_ID": "<TASKS_DB_ID from Step 4>",
-    "WAGGLE_NOTION_TEAMS_DB_ID": "<TEAMS_DB_ID from Step 4>",
-    "WAGGLE_NOTION_INTAKE_LOG_DB_ID": "<INTAKE_LOG_DB_ID from Step 4>"
-  }
+  "tasksDatabaseId": "<TASKS_DB_ID from Step 4>",
+  "teamsDatabaseId": "<TEAMS_DB_ID from Step 4>",
+  "intakeLogDatabaseId": "<INTAKE_LOG_DB_ID from Step 4>"
 }
+</waggle-config>
 ```
 
-Add `WAGGLE_NOTION_SPRINTS_DB_ID` and `WAGGLE_NOTION_ACTIVE_THREADS_DB_ID` to the same `env` field if those databases exist (they are created later by `setting-up-scrum` and the first `ingesting-messages` run, respectively — at initial setup time only TASKS / TEAMS / INTAKE_LOG exist). Caching all resolved IDs ensures `headless_config` is fully populated on the next session's fast path so downstream skills (e.g. `ingesting-messages`) don't need an additional Config-page fetch.
+Include any other resolved IDs (e.g. `sprintsDatabaseId`, `activeThreadsDatabaseId`) as additional keys if they exist. Caching every resolved ID ensures `headless_config` is fully populated on the next session's fast path so downstream skills (e.g. `ingesting-messages`) don't need an additional Config-page fetch.
 
-Replace the placeholders with the actual IDs from Step 4.
-
-### Cowork
-
-On Cowork the session home is created fresh per session and is permission-denied from other sessions, so env-var writes to `~/.claude/settings.json` are not durable. Instead, output a paste-ready block and ask the user to add it to their Global Instructions (mirroring the `<waggle-custom-intake>` / `<waggle-custom-task-creation>` pattern):
-
-> "On Cowork, each session gets a fresh home directory, so a config file here would not survive. To skip the Notion config search on every session, please add the following to your Global Instructions:"
->
-> ```
-> <waggle-config>
-> {
->   "tasksDatabaseId": "<TASKS_DB_ID from Step 4>",
->   "teamsDatabaseId": "<TEAMS_DB_ID from Step 4>",
->   "intakeLogDatabaseId": "<INTAKE_LOG_DB_ID from Step 4>"
-> }
-> </waggle-config>
-> ```
-
-Include any other resolved IDs (e.g. `sprintsDatabaseId`, `activeThreadsDatabaseId`) as additional keys in the JSON if they exist. Caching every resolved ID — not just `tasksDatabaseId` and `teamsDatabaseId` — ensures `headless_config` is fully populated on the next session's fast path so downstream skills (e.g. `ingesting-messages`) don't need an additional Config-page fetch.
+- If this session has a memory you can write to, save the block there.
+- Otherwise show it and ask the user to paste it into their instructions (claude.ai or Cowork Global Instructions) or `~/.claude/CLAUDE.md`.
 
 ### Subsequent runs
 
-`notion-provider` Config Retrieval reads the env vars (CLI / Claude Desktop) or scans for `<waggle-config>` (Cowork) before falling back to `notion-search`. If a user is upgrading from < 2.6.0 and never had the cache populated (e.g. existing Cowork users), `notion-provider` will resolve via search on the first 2.6.0+ session and prompt to populate the cache then.
+`notion-provider` Config Retrieval looks for `<waggle-config>` in the context and in memory (and reads the `WAGGLE_NOTION_*` env vars that waggle-notion 4.x and earlier wrote) before falling back to `notion-search`. When it has to search, it offers to cache the result then.
 
 ## Step 6: Verify
 

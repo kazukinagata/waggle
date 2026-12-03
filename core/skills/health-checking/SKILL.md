@@ -34,15 +34,15 @@ Skip if `active_provider` and `current_user` are already set in this conversatio
 
 ## Step 1: Run Checks
 
-Run each check below and collect results. Skip checks marked with environment/provider conditions when they don't apply.
+Run each check below and collect results. Skip a check when its **Skip if** condition holds — each one names a tool or provider, never a runtime environment.
 
 ---
 
-### Check 1: Scheduled Task Remnant (Claude Desktop / Cowork only)
+### Check 1: Scheduled Task Remnant
 
-**Skip if** `execution_environment = "cli"`.
+**Skip if** no tool for listing Scheduled Tasks (`list_scheduled_tasks`) is available in this session.
 
-Call `mcp__scheduled-tasks__list_scheduled_tasks` to retrieve all Scheduled Tasks.
+Call the Scheduled Task listing tool to retrieve all Scheduled Tasks.
 
 Look for entries where:
 - `description` contains "waggle" (case-insensitive), AND
@@ -55,66 +55,56 @@ Look for entries where:
 
 ---
 
-### Check 2: Custom Intake Instructions
+### Check 2: Custom Instructions
 
-#### CLI / Claude Desktop (`execution_environment` is `"cli"` or `"claude-desktop"`)
-
-Read `~/.waggle/intake-prompt.md` via Bash: `cat ~/.waggle/intake-prompt.md 2>/dev/null`
-
-| Condition | Result |
-|---|---|
-| File exists | INFO: Display the file contents |
-| File does not exist | INFO: Custom intake messages are not configured |
-
-#### Cowork (`execution_environment = "cowork"`)
-
-Check the system prompt for `<waggle-custom-intake>` and `</waggle-custom-intake>` tags.
+Invoke the `loading-custom-instructions` skill with key `intake`, then with key
+`task-creation`.
 
 | Condition | Result |
 |---|---|
-| Tags found | INFO: Display the content between the tags |
-| Tags not found | INFO: Custom intake messages are not configured |
+| A block was found | INFO: Display its content and say where it was found (instructions, CLAUDE.md, or memory) |
+| No block was found | INFO: Custom intake / task-creation rules are not configured |
+
+Then look for files that waggle 5.x read and no longer does:
+`ls ~/.waggle/intake-prompt.md ~/.waggle/task-creation-prompt.md 2>/dev/null`
+
+| Condition | Result |
+|---|---|
+| No such file | PASS |
+| A file exists | WARN: `~/.waggle/<key>-prompt.md` is no longer read (waggle 6.0.0). Show its content wrapped as a `<waggle-custom-<key>>` block and offer to move it: save it to this session's memory if one is writable, or ask the user to paste it into their instructions or `~/.claude/CLAUDE.md`. Only after the user confirms the block is saved, offer to delete the file |
 
 ---
 
-### Check 3: `~/.waggle/config.json` Migration (CLI / Claude Desktop only)
+### Check 3: `~/.waggle/config.json` Migration
 
-**Skip if** `execution_environment = "cowork"`.
-
-Read `~/.waggle/config.json` via Bash: `cat ~/.waggle/config.json 2>/dev/null`
+**Skip if** `~/.waggle/config.json` does not exist (`cat ~/.waggle/config.json 2>/dev/null` prints nothing).
 
 | Condition | Result |
 |---|---|
-| File does not exist | PASS: No legacy config.json found |
 | File exists | WARN: Legacy config.json detected — proceed to migration flow below |
 
 #### Migration Flow
 
 1. Parse the config.json content and identify the provider and values:
 
-   | Provider | Config Key | Target Env Var |
+   | Provider | Config Key | Target |
    |---|---|---|
-   | Notion | `tasksDatabaseId` | `WAGGLE_NOTION_TASKS_DB_ID` |
-   | Notion | `teamsDatabaseId` | `WAGGLE_NOTION_TEAMS_DB_ID` |
-   | Notion | `intakeLogDatabaseId` | `WAGGLE_NOTION_INTAKE_LOG_DB_ID` |
-   | Notion | `sprintsDatabaseId` | `WAGGLE_NOTION_SPRINTS_DB_ID` |
-   | Notion | `activeThreadsDatabaseId` | `WAGGLE_NOTION_ACTIVE_THREADS_DB_ID` |
-   | SQLite | `dbPath` | `WAGGLE_SQLITE_DB_PATH` |
-   | Turso | `tursoUrl` | `TURSO_URL` |
-   | Turso | `tursoAuthToken` | `TURSO_AUTH_TOKEN` |
+   | Notion | `tasksDatabaseId`, `teamsDatabaseId`, `intakeLogDatabaseId`, `sprintsDatabaseId`, `activeThreadsDatabaseId` | the same keys in a `<waggle-config>` block (see the `provider-contract` skill, § Config Storage) |
+   | SQLite | `dbPath` | env var `WAGGLE_SQLITE_DB_PATH` |
+   | Turso | `tursoUrl` | env var `TURSO_URL` |
+   | Turso | `tursoAuthToken` | env var `TURSO_AUTH_TOKEN` |
 
-2. Display the migration plan to the user:
-   > "Legacy `~/.waggle/config.json` found. I can migrate these values to `~/.claude/settings.json` env and delete the old file."
-   >
-   > Show the key → env var mapping with values.
+2. Display the migration plan to the user, with the values (mask `tursoAuthToken`
+   except its last 4 characters).
 
-3. Ask for confirmation via `AskUserQuestion`:
-   > "Proceed with config.json migration?"
+3. Ask for confirmation: "Proceed with config.json migration?"
 
 4. If approved:
-   - Read `~/.claude/settings.json` (create if it doesn't exist)
-   - Add each env var to the `env` field (preserve existing env vars)
-   - Write the updated `~/.claude/settings.json`
+   - Notion keys: save the `<waggle-config>` block to this session's memory if one is
+     writable; otherwise show it and ask the user to paste it into their instructions.
+   - SQLite / Turso keys: add each env var to the `env` field of `~/.claude/settings.json`
+     (create the file if missing; preserve existing keys). Credentials never go to memory
+     or instructions.
    - Delete `~/.waggle/config.json` via Bash: `rm ~/.waggle/config.json`
    - Report: PASS: Migration complete
 
@@ -123,9 +113,9 @@ Read `~/.waggle/config.json` via Bash: `cat ~/.waggle/config.json 2>/dev/null`
 
 ---
 
-### Check 4: Notion Query Tool (Claude Desktop / Cowork, Notion provider only)
+### Check 4: Notion Query Tool (Notion provider only)
 
-**Skip if** `execution_environment = "cli"` or `active_provider` is not `"notion"`.
+**Skip if** `active_provider` is not `"notion"`. If `NOTION_TOKEN` is set in the shell (`[ -n "$NOTION_TOKEN" ]`), report PASS: queries go through the bundled script, which has no shared quota — then still list any uncapped query tool for information, without probing it.
 
 Waggle queries Notion databases with an **uncapped query tool**: a tool whose unqualified name is exactly
 `notion-query`, taking Notion API `filter` / `sorts` and paging with `page_size` / `start_cursor`. It is
@@ -166,7 +156,7 @@ Output a markdown report summarizing all check results:
 | Check | Result | Details |
 |---|---|---|
 | Scheduled Task Remnant | PASS/FAIL | ... |
-| Custom Intake Instructions | INFO | ... |
+| Custom Instructions | INFO/PASS/WARN | ... |
 | config.json Migration | PASS/WARN | ... |
 | Notion Query Tool | PASS/WARN | ... |
 ```

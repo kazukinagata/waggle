@@ -4,7 +4,9 @@
 # init-db.sh is copied next to a fake turso-exec.sh that answers like the Turso
 # /v2/pipeline API (HTTP 200 with per-statement "ok" or "error" results) from a local
 # SQLite file, so the migration runs without a Turso account. FAKE_FAIL (a regex)
-# makes matching statements return a statement error inside the 200 response.
+# makes matching statements return a statement error inside the 200 response. FAKE_SHORT
+# (a regex) makes a matching SELECT-based statement act on one row only, standing in
+# for rows written while the copy ran.
 #
 # Requires bash, jq, python3. Exit 0 only if every case passes.
 set -u
@@ -17,8 +19,11 @@ cat > "$WORK/turso-exec.sh" <<'PY'
 import json, os, re, sqlite3, sys
 db = sqlite3.connect(os.environ["FAKE_DB"])
 fail = os.environ.get("FAKE_FAIL")
+short = os.environ.get("FAKE_SHORT")
 results = []
 for sql in sys.argv[1:]:
+    if short and re.search(short, sql):
+        sql = sql + " LIMIT 1"
     if fail and re.search(fail, sql):
         results.append({"type": "error", "error": {"message": "SQLite error: injected"}})
         continue
@@ -59,6 +64,77 @@ expect "ALTER returns a statement error -> fails"    nonzero "$WORK/alter-fails.
 old_db "$WORK/probe-fails.db"
 expect "column probe returns a statement error -> fails" nonzero "$WORK/probe-fails.db" "name='group_anchor_id'"
 expect "index creation returns a statement error -> fails" nonzero "$WORK/fresh.db" "idx_tasks_group_anchor"
+
+# --- Executor values (waggle 6.0.0) ---------------------------------------------------
+# A database created by the pre-6.0.0 init-db.sh has a CHECK that rejects 'ai'.
+sq(){ python3 -c "import sqlite3,sys;c=sqlite3.connect(sys.argv[1]);r=c.execute(sys.argv[2]).fetchall();c.commit();print('\n'.join('|'.join('' if v is None else str(v) for v in row) for row in r))" "$1" "$2" 2>&1; }
+accepts(){ python3 -c "import sqlite3,sys;c=sqlite3.connect(sys.argv[1]);c.execute(\"INSERT INTO tasks(id,title,executor) VALUES(?,?,?)\",(sys.argv[2],'t',sys.argv[2]));c.commit()" "$1" "$2" 2>/dev/null; }
+pre6_db(){ python3 - "$1" <<'PYX'
+import sqlite3, sys
+c = sqlite3.connect(sys.argv[1])
+c.executescript("""
+CREATE TABLE tasks (
+  id TEXT PRIMARY KEY, title TEXT NOT NULL, status TEXT, priority TEXT,
+  executor TEXT CHECK(executor IN ('claude-desktop','cli','cowork','human')),
+  working_directory TEXT DEFAULT '', parent_task_id TEXT REFERENCES tasks(id), sprint_id TEXT,
+  attachments TEXT DEFAULT '[]', start_date TEXT, group_anchor_id TEXT REFERENCES tasks(id));
+CREATE TABLE task_dependencies (task_id TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+  blocked_by_id TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE, PRIMARY KEY (task_id, blocked_by_id));
+INSERT INTO tasks(id,title,executor,working_directory) VALUES ('a','A','cli','/w/a'),('b','B','human',''),('c','C','cowork','');
+INSERT INTO tasks(id,title,parent_task_id) VALUES ('d','D','a');
+INSERT INTO task_dependencies VALUES ('b','a');
+""")
+c.commit()
+PYX
+}
+ROWS="SELECT id,title,executor,working_directory,parent_task_id FROM tasks ORDER BY id"
+# migrated <name> <db> <rows-before>: rows kept, ai accepted, no tasks_v6 left.
+migrated(){
+  if [ "$(sq "$2" "$ROWS")" != "$3" ]; then no "$1" "rows changed: $(sq "$2" "$ROWS")"; return; fi
+  if ! accepts "$2" ai; then no "$1" "ai rejected"; return; fi
+  if [ "$(sq "$2" "SELECT COUNT(*) FROM sqlite_master WHERE name='tasks_v6'")" != 0 ]; then no "$1" "tasks_v6 left"; return; fi
+  ok "$1"
+}
+# unchanged <name> <db> <rows-before>: old table and rows as they were, no tasks_v6 left.
+unchanged(){
+  if [ "$(sq "$2" "$ROWS")" != "$3" ]; then no "$1" "rows changed: $(sq "$2" "$ROWS")"; return; fi
+  if accepts "$2" ai; then no "$1" "ai accepted, so the table was replaced"; return; fi
+  if [ "$(sq "$2" "SELECT COUNT(*) FROM sqlite_master WHERE name='tasks_v6'")" != 0 ]; then no "$1" "tasks_v6 left"; return; fi
+  ok "$1"
+}
+
+pre6_db "$WORK/e1.db"; before="$(sq "$WORK/e1.db" "$ROWS")"
+accepts "$WORK/e1.db" ai && no "pre-6.0.0 fixture rejects ai" "accepted" || ok "pre-6.0.0 fixture rejects ai"
+init "$WORK/e1.db" && migrated "pre-6.0.0 database -> rebuilt, rows kept, ai accepted" "$WORK/e1.db" "$before" \
+  || no "pre-6.0.0 database -> rebuilt, rows kept, ai accepted" "init failed"
+[ "$(sq "$WORK/e1.db" "SELECT * FROM task_dependencies")" = "b|a" ] && ok "dependencies survive" || no "dependencies survive" "$(sq "$WORK/e1.db" "SELECT * FROM task_dependencies")"
+[ "$(sq "$WORK/e1.db" "SELECT COUNT(*) FROM sqlite_master WHERE type='index' AND name='idx_tasks_executor'")" = 1 ] && ok "indexes recreated" || no "indexes recreated" "missing"
+accepts "$WORK/e1.db" robot && no "rebuilt database rejects robot" "accepted" || ok "rebuilt database rejects robot"
+sql1="$(sq "$WORK/e1.db" "SELECT sql FROM sqlite_master WHERE name='tasks'")"
+init "$WORK/e1.db" && [ "$(sq "$WORK/e1.db" "SELECT sql FROM sqlite_master WHERE name='tasks'")" = "$sql1" ] \
+  && ok "re-run -> schema unchanged" || no "re-run -> schema unchanged" "changed or failed"
+
+pre6_db "$WORK/e2.db"; before="$(sq "$WORK/e2.db" "$ROWS")"
+init "$WORK/e2.db" "INSERT INTO tasks_v6" && no "copy fails -> init fails" "exit 0" || unchanged "copy fails -> init fails, nothing changed" "$WORK/e2.db" "$before"
+
+pre6_db "$WORK/e2s.db"; before="$(sq "$WORK/e2s.db" "$ROWS")"
+FAKE_DB="$WORK/e2s.db" FAKE_SHORT="^INSERT INTO tasks_v6 SELECT" bash "$WORK/init-db.sh" >/dev/null 2>&1 \
+  && no "copy misses rows -> init fails" "exit 0" || unchanged "copy misses rows -> init fails, nothing changed" "$WORK/e2s.db" "$before"
+
+pre6_db "$WORK/e3.db"; before="$(sq "$WORK/e3.db" "$ROWS")"
+init "$WORK/e3.db" "^DROP TABLE tasks$" && no "drop fails -> init fails" "exit 0" || unchanged "drop fails -> init fails, nothing changed" "$WORK/e3.db" "$before"
+
+pre6_db "$WORK/e4.db"; before="$(sq "$WORK/e4.db" "$ROWS")"
+if init "$WORK/e4.db" "RENAME TO tasks$"; then
+  no "rename fails -> init fails" "exit 0"
+else
+  [ "$(sq "$WORK/e4.db" "SELECT COUNT(*) FROM tasks_v6")" = 4 ] && ok "rename fails -> rows kept in tasks_v6" || no "rename fails -> rows kept in tasks_v6" "$(sq "$WORK/e4.db" "SELECT COUNT(*) FROM tasks_v6")"
+  init "$WORK/e4.db" && migrated "next run finishes the rename" "$WORK/e4.db" "$before" || no "next run finishes the rename" "init failed"
+fi
+
+python3 -c "import sqlite3,sys;c=sqlite3.connect(sys.argv[1]);c.execute(\"CREATE TABLE tasks (id TEXT PRIMARY KEY, title TEXT, status TEXT, priority TEXT, sprint_id TEXT, parent_task_id TEXT, attachments TEXT, start_date TEXT, group_anchor_id TEXT, executor TEXT CHECK(executor IN ('cli','human','robot')))\");c.execute(\"INSERT INTO tasks(id,title,executor) VALUES('r','R','robot')\");c.commit()" "$WORK/e5.db"
+init "$WORK/e5.db" && no "custom Executor check -> init fails" "exit 0" \
+  || { [ "$(sq "$WORK/e5.db" "SELECT id,executor FROM tasks")" = "r|robot" ] && ok "custom Executor check -> init fails, table untouched" || no "custom Executor check -> init fails, table untouched" "changed"; }
 
 echo "---"
 echo "passed: $PASS  failed: $FAIL"

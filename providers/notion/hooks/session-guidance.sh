@@ -20,9 +20,10 @@ set -euo pipefail
 fail(){ echo "{}"; exit 0; }
 trap fail ERR
 
-# The configured Waggle Tasks data source id, when available (env-injected on CLI/Desktop;
-# typically absent on Cowork, where config lives in the system prompt). Named for clarity
-# in the guidance text only — its absence does not change behavior.
+# The configured Waggle Tasks data source id, when available (set when an older
+# waggle-notion cached it in the environment; otherwise absent, since the cache now lives
+# in instructions or memory). Named for clarity in the guidance text only — its absence
+# does not change behavior.
 # Strip to id-safe characters: shell does not re-evaluate metacharacters inside a variable's
 # value, but stripping anything outside [A-Za-z0-9_-] is cheap defense-in-depth and keeps the
 # guidance text clean if the env var is ever misconfigured.

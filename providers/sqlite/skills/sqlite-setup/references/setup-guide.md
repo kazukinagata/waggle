@@ -4,9 +4,9 @@
 
 Verify sqlite3 and jq are available.
 
-**This step can never pass on Cowork.** `sqlite3` is not installed in Cowork's execution
-VM, which is why the SQLite provider is unsupported there. If the environment is Cowork,
-do not run the check — say so and point the user at the Notion or Turso provider.
+Run the check below wherever you are. If `sqlite3` is not found, the SQLite provider cannot
+run in this session (Cowork's execution VM, for one, has no `sqlite3`): say so and point the
+user at the Notion provider.
 
 ```bash
 command -v sqlite3 && echo "sqlite3: OK" || echo "sqlite3: NOT FOUND"

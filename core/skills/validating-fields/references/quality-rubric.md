@@ -39,7 +39,8 @@ All rules are enforced by `scripts/validate-task-fields.sh` (see SKILL.md for th
 | `verdict_unknown_version` | Quality Verdict | The version is one of the two defined (`v2` current, `v1` legacy). Anything else — `v0`, `v3`, `v11` — is rejected at every gate | error |
 | `verdict_recommended` | Quality Verdict | Absent verdict — a fresh `reviewing-quality` PASS should travel in the same update as the Status change | warning |
 | `required_set` | Executor | In Progress only: Executor must be set | error |
-| `required_for_ai` | Working Directory | In Progress only: required for AI executors | error |
+| `unknown_value` | Executor | In Progress only: must be `ai`, `human`, or a legacy runtime name (read as `ai`) | error |
+| `legacy_value` | Executor | A runtime name stored before waggle 6.0.0 (`cli` / `claude-code` / `claude-desktop` / `cowork`); rewrite as `ai` | warning |
 | `recommended` / `recommended_code_task` | Issuer, Assignee, Priority, Branch, Working Directory, Repository | Advisory field hygiene (code-task detection via `config/code-task-keywords.txt`) | warning |
 
 #### Notes on the `verdict_*` rules

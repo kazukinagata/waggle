@@ -21,3 +21,5 @@ jobs:
         run: bash core/skills/monitoring-tasks/tests/run-check-groups.sh
       - name: Run check-relations.sh behavior-pinning tests
         run: bash core/skills/monitoring-tasks/tests/run-check-relations.sh
+      - name: Run analyze-tasks.sh executor-ratio tests
+        run: bash core/skills/monitoring-tasks/tests/run-executor-ratio.sh

@@ -2,7 +2,7 @@
 name: running-daily-tasks
 description: >
   Unified daily routine: ingests messages into tasks, then guides user through
-  task refinement and dispatch. Works in both Terminal CLI and Claude Desktop.
+  task refinement and dispatch.
   Use this skill whenever the user wants to start their day, run a morning
   routine, or process their daily task workflow — even if they just ask
   "what should I do today?".
@@ -13,7 +13,7 @@ user-invocable: true
 
 # Waggle — Daily Routine
 
-Unified daily routine that ingests messages into tasks, then guides the user through task refinement and dispatch. Works in Terminal CLI, Claude Desktop, and Cowork environments.
+Unified daily routine that ingests messages into tasks, then guides the user through task refinement and dispatch.
 
 ---
 
@@ -92,7 +92,7 @@ For each unblocked task:
    - Propose updated AC based on the blocker's Agent Output.
    - Ask: "Move to Ready with this updated AC? [Yes / Edit first / Skip]"
 4. Run `validate-task-fields.sh` for Ready. Transition if valid.
-5. Re-evaluate Executor: "Should this be executed by AI? [cli / cowork / keep human]"
+5. Re-evaluate Executor: "Should this be executed by AI? [ai / keep human]"
 
 ### Group B — Still blocked tasks (batch summary)
 

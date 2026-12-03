@@ -55,9 +55,9 @@ Do NOT infer and commit to values from the task description.
 
 | Field | Reason |
 |---|---|
-| Executor | Execution method varies entirely by executor type (cli / claude-desktop / cowork / human) |
+| Executor | Whether an agent or a person does the task (ai / human) |
 | Priority | Urgency depends on the user's current context |
-| Working Directory | Wrong path directly causes agent execution errors |
+| Working Directory | Decides where an `ai` task can run: empty means anywhere; a path means only where that folder is reachable. Ask whether the work needs a particular folder — do not fill one in by guessing |
 
 ## How to Choose Executor
 
@@ -66,29 +66,21 @@ Present options and recommended reasons to the user and let them decide.
 
 | Executor | Best for |
 |---|---|
-| `cli` | Code implementation, research, documentation, script execution via Terminal CLI |
-| `claude-desktop` | Tasks dispatched as Scheduled Tasks in Claude Desktop |
-| `cowork` | Tasks dispatched as Scheduled Tasks in Cowork (cloud agent environment) |
+| `ai` | Work an agent can do on its own: code implementation, research, documentation, script execution, drafting |
 | `human` | Tasks requiring human judgment, relationships, or direct interaction |
+
+Executor says who, not where. Where an `ai` task runs is decided when it is executed, by whether
+the agent can reach its Working Directory — so do not ask which app or environment will run it.
+Never write the runtime names that earlier versions used (`cli`, `claude-code`, `claude-desktop`,
+`cowork`); they are read as `ai` on existing tasks but are not offered.
 
 When asking, include a description with each option explaining why it is recommended.
 
-**AI suitability info note**: When user switches Executor from human to AI (cli/claude-desktop/cowork), analyze the task Title + Description for task type indicators. If a non-code task is detected (design, marketing, meeting, phone call, etc.), add an informational note (not discouraging): "Note: this is a {category} task. AI can assist with research, drafting, and structured planning. Hands-on execution may still need human action." Proceed with the user's choice — do not block or ask "are you sure?"
-
-## Environment-Specific Recommendations
-
-- When `execution_environment = "cli"`: Recommend `cli` for AI-executed tasks.
-  `claude-desktop` and `cowork` are also selectable, but inform the user that a separate environment is required.
-- When `execution_environment = "claude-desktop"`: Recommend `claude-desktop` for AI-executed tasks.
-  `cli` is also selectable, but inform the user that a separate Terminal CLI environment is required.
-- When `execution_environment = "cowork"`: Recommend `cowork` for AI-executed tasks.
-  `cli` is NOT available (no local terminal). `claude-desktop` is also selectable if the user has a Desktop environment.
+**AI suitability info note**: When user switches Executor from human to `ai`, analyze the task Title + Description for task type indicators. If a non-code task is detected (design, marketing, meeting, phone call, etc.), add an informational note (not discouraging): "Note: this is a {category} task. AI can assist with research, drafting, and structured planning. Hands-on execution may still need human action." Proceed with the user's choice — do not block or ask "are you sure?"
 
 ## Branch (git worktree support)
 
-Not applicable in cowork (no persistent local filesystem).
-
-For tasks with Executor=cli where the target is a git repository:
+Only for `ai` tasks whose Working Directory is a git repository (an empty Working Directory has no branch to choose):
 - Suggest setting the Branch field (not mandatory)
 - Default candidate: `feature/<task-title-slug>`
 - If set, executing-tasks can create an isolated environment via `git worktree add`

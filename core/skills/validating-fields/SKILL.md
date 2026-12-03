@@ -92,7 +92,7 @@ The validation script is **provider-agnostic**. Before calling it, construct a f
   "issuer": true,
   "assigneeCount": 1,
   "priority": "High",
-  "executor": "cli",
+  "executor": "ai",
   "workingDirectory": "/absolute/path",
   "branch": "feature-x",
   "agentOutput": "Execution result",
@@ -167,16 +167,22 @@ qualityVerdict   <- .quality_verdict
 | Target Status | Required (errors) | Recommended (warnings) |
 |---|---|---|
 | **Ready** | Description (non-empty, >=50 chars), AC (non-empty, no reserved placeholder), Execution Plan (non-empty, no reserved placeholder), Quality Verdict (well-formed + PASS *when supplied*) | Issuer (non-empty), Assignee (non-empty), Priority (set), Quality Verdict (fresh PASS present), Working Directory & Repository (for AI code tasks — detected via keyword match) |
-| **In Progress** | All Ready requirements + Executor (set), Working Directory (non-empty for AI executors) | Issuer, Branch (for cli executor) |
+| **In Progress** | All Ready requirements + Executor (set, and `ai` or `human` or a legacy value) | Issuer, Branch (for an `ai` task with a Working Directory), Executor (legacy value — rewrite as `ai`) |
 | **Blocked** | Description (non-empty), AC (non-empty) | Issuer, Error Message |
 | **Done** | Description (non-empty), Agent Output (non-empty for AI executors on new tasks) | Agent Output (legacy tasks — created before the enforcement date — keep warning-only) |
 | **Cancelled** | Description (non-empty) | — |
+
+**Executor values.** `ai` and `human` are the values to write. The runtime names used before
+waggle 6.0.0 (`cli`, `claude-code`, `claude-desktop`, `cowork`) are read as `ai` everywhere in
+this table and produce a `legacy_value` warning; any other value is an `unknown_value` error at
+In Progress. Working Directory is optional for every executor: empty means the task can run
+anywhere.
 
 **Issuer is always a warning**, never an error -- ensures backward compatibility with pre-migration tasks.
 
 ### Agent Output on Done (Legacy Grandfathering)
 
-Agent Output is required for AI executor tasks (cli / claude-code / claude-desktop / cowork) transitioning to Done. The requirement is enforced via a `createdAt` cutoff:
+Agent Output is required for `ai` executor tasks (including the legacy values read as `ai`) transitioning to Done. The requirement is enforced via a `createdAt` cutoff:
 
 - Tasks with `createdAt` on or after the cutoff date: empty Agent Output → hard error (blocks the transition)
 - Tasks with `createdAt` before the cutoff date: empty Agent Output → warning only (does not block)
@@ -214,7 +220,7 @@ For AI-executor tasks transitioning to Ready, the script emits two warnings if t
 - If any of description / AC / execution plan contains a keyword AND the executor is an AI agent AND Working Directory is empty → warn
 - Same logic for Repository
 
-These remain warnings (not errors) at Ready; Working Directory becomes a hard error on In Progress. The warning gives the user an earlier nudge.
+These are warnings only. An empty Working Directory is valid at every status — it means the task can run anywhere — so the warning only asks whether this particular task needs a folder.
 
 To adjust what counts as "code work", edit `config/code-task-keywords.txt` without touching the script.
 

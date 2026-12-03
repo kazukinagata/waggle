@@ -102,9 +102,9 @@ report the state that was written.
 ## Human → Agent Re-assignment
 
 When the user wants to change an Executor=human task to an agent:
-- Ask the user: "Execute '{task title}' with an agent? [cli / claude-desktop / cowork / keep human]"
-- When cli, claude-desktop, or cowork is selected:
-  1. Confirm Working Directory (required)
+- Ask the user: "Execute '{task title}' with an agent? [ai / keep human]"
+- When ai is selected:
+  1. Ask whether the work needs a particular folder. If it does, set Working Directory; if not, leave it empty (the task can then run anywhere)
   2. Confirm Branch (optional)
   3. Update Executor, Working Directory, Branch
 
@@ -185,9 +185,7 @@ For each task, show:
 
 #### Ready
 Group by `Executor`:
-- **cli**: ready for autonomous execution in Terminal CLI
-- **claude-desktop**: ready for Claude Desktop Scheduled Task
-- **cowork**: ready for Cowork Scheduled Task
+- **ai** (including the legacy values cli / claude-code / claude-desktop / cowork): ready for an agent — show the Working Directory, or "anywhere" when it is empty
 - **human**: waiting for manual action
 
 #### Blocked
