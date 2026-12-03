@@ -14,6 +14,9 @@ at a `localhost` the user could not open.
 - **`waggle` 4.3.0 → 5.0.0** (MAJOR — two user-invocable skills are removed):
   - **Removed `viewing-tasks`**: the local view server (`localhost:3456`, Hono + SSE), the Kanban /
     List / Calendar / Gantt pages, and the Cowork Live Artifact dashboard (`waggle-tasks`).
+    **Upgrading with the view server running**: removing the skill does not stop a server started
+    earlier, and it keeps showing its last snapshot as if current. Check what holds the port with
+    `lsof -i :3456` (macOS / Linux); if it is the waggle server (`tsx src/index.ts`), stop that process.
   - **Removed `managing-views`**: custom views (`~/.waggle/views/`) and their Cowork Live Artifacts
     (`waggle-view-<slug>`). Existing files under `~/.waggle/views/` are left where they are; nothing
     reads them any more. Cowork artifacts registered earlier stay in the sidebar until dismissed.
@@ -32,6 +35,7 @@ at a `localhost` the user could not open.
   `viewing-tasks` loads the board through that section, so a 4.x core with these providers opens an
   empty board. Update core and providers together.
 - The section's field table stays, renamed "Task Field Mapping".
+- **sqlite / turso**: the table now lists `created_at` → `createdAt`, which the query already returned.
 
 ## 4.3.0 — Parent Task and Blocked By point one way only — 2026-12-02
 

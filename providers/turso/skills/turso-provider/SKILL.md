@@ -410,6 +410,7 @@ schema, with the input aliases `parentTaskId` / `groupAnchorId` for the single-v
 | sprint_id | `sprintId` |
 | complexity_score | `complexityScore` |
 | backlog_order | `backlogOrder` |
+| created_at | `createdAt` |
 
 ## Identity: Resolve Current User
 
