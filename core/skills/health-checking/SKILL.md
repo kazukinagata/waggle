@@ -105,8 +105,11 @@ Then look for files that waggle 5.x read and no longer does:
    - SQLite / Turso keys: add each env var to the `env` field of `~/.claude/settings.json`
      (create the file if missing; preserve existing keys). Credentials never go to memory
      or instructions.
-   - Delete `~/.waggle/config.json` via Bash: `rm ~/.waggle/config.json`
-   - Report: PASS: Migration complete
+   - Delete `~/.waggle/config.json` only once every value is saved: right away when this
+     session wrote all of them itself (memory and `settings.json`), otherwise after the user
+     confirms they pasted the block. Delete via Bash: `rm ~/.waggle/config.json`
+   - Report: PASS: Migration complete — or, while the user has not confirmed the paste,
+     WARN: config.json kept until the block is saved
 
 5. If declined:
    - Report: WARN: Migration skipped. Manual migration recommended.

@@ -21,7 +21,7 @@ right before it acts whether the tool or place it needs is available.
   - **No environment detection.** `detecting-provider` finds the provider from the session's skill list
     first (`installed_plugins.json` is the fallback; a claude.ai project has none), and no longer returns
     `execution_environment`. `executing-tasks` offers tmux, Scheduled Tasks, and the new **subagent**
-    parallel option each only when its own check passes.
+    parallel option each only when its own check passes. Subagents run one task per checkout at a time.
   - **Config and custom instructions live in memory or instructions.** The Notion database IDs are read
     from a `<waggle-config>` block, and custom intake / task-creation instructions from
     `<waggle-custom-<key>>` blocks, in instructions, `CLAUDE.md`, or memory. `~/.waggle/config.json` and
@@ -42,7 +42,8 @@ right before it acts whether the tool or place it needs is available.
 - **sqlite / turso**: the Executor CHECK allows `ai` as well as the old values. `init-db.sh` rebuilds an
   existing `tasks` table whose CHECK predates 6.0.0, keeping every column and row (SQLite: one
   transaction; Turso: copy, verify the row count, then swap, and finish an interrupted swap on the next
-  run). A table whose CHECK was changed by hand is not touched; the script says what to allow instead.
+  run, and a lock table keeps two runs from swapping at once). A table whose CHECK was changed by hand,
+  or that has triggers or indexes waggle did not create, is not touched; the script says what to allow instead.
   **Run `init-db.sh` once after upgrading**, or writing `ai` fails the CHECK.
 
 ## 5.0.0 — remove the task board and custom views — 2026-12-03

@@ -136,6 +136,21 @@ python3 -c "import sqlite3,sys;c=sqlite3.connect(sys.argv[1]);c.execute(\"CREATE
 init "$WORK/e5.db" && no "custom Executor check -> init fails" "exit 0" \
   || { [ "$(sq "$WORK/e5.db" "SELECT id,executor FROM tasks")" = "r|robot" ] && ok "custom Executor check -> init fails, table untouched" || no "custom Executor check -> init fails, table untouched" "changed"; }
 
+# A trigger waggle did not create would be lost by the rebuild: stop instead.
+pre6_db "$WORK/e6.db"; sq "$WORK/e6.db" "CREATE TRIGGER tasks_audit AFTER UPDATE ON tasks BEGIN SELECT 1; END" >/dev/null
+before="$(sq "$WORK/e6.db" "$ROWS")"
+init "$WORK/e6.db" && no "custom trigger -> init fails" "exit 0" || unchanged "custom trigger -> init fails, nothing changed" "$WORK/e6.db" "$before"
+[ "$(sq "$WORK/e6.db" "SELECT COUNT(*) FROM sqlite_master WHERE type='trigger'")" = 1 ] && ok "custom trigger -> trigger kept" || no "custom trigger -> trigger kept" "dropped"
+
+# Another run holds the migration lock: this run changes nothing and says so.
+pre6_db "$WORK/e7.db"; sq "$WORK/e7.db" "CREATE TABLE waggle_migration_lock (id INTEGER)" >/dev/null
+before="$(sq "$WORK/e7.db" "$ROWS")"
+init "$WORK/e7.db" && no "lock held -> init fails" "exit 0" || unchanged "lock held -> init fails, nothing changed" "$WORK/e7.db" "$before"
+# A finished migration releases the lock.
+[ "$(sq "$WORK/e1.db" "SELECT COUNT(*) FROM sqlite_master WHERE name='waggle_migration_lock'")" = 0 ] && ok "lock released after migration" || no "lock released after migration" "still there"
+pre6_db "$WORK/e8.db"; init "$WORK/e8.db" "INSERT INTO tasks_v6"
+[ "$(sq "$WORK/e8.db" "SELECT COUNT(*) FROM sqlite_master WHERE name='waggle_migration_lock'")" = 0 ] && ok "lock released after a failed copy" || no "lock released after a failed copy" "still there"
+
 echo "---"
 echo "passed: $PASS  failed: $FAIL"
 [ "$FAIL" -eq 0 ]

@@ -10,6 +10,7 @@
 #    init-db.sh fails with a message, instead of guessing.
 # 5. A table with no Executor check is left alone.
 # 6. A failure inside the rebuild leaves the old table and its rows in place.
+# 7. A table with a trigger or index waggle did not create is not rebuilt (it would be lost).
 #
 # Requires bash, sqlite3. Exit 0 only if every case passes.
 set -u
@@ -103,6 +104,18 @@ else
 fi
 [ "$(q "$BRK" "SELECT id,executor FROM tasks ORDER BY id;" | tr '\n' ' ')" = "a|cli b|robot " ] \
   && ok "failed rebuild -> tasks and rows kept" || no "failed rebuild -> tasks and rows kept" "$(q "$BRK" "SELECT id,executor FROM tasks ORDER BY id;")"
+
+# --- 7. a trigger waggle did not create is not dropped silently ---------------------------
+TRG="$WORK/trigger.db"
+sqlite3 "$TRG" "CREATE TABLE tasks (id TEXT PRIMARY KEY, title TEXT NOT NULL, status TEXT, priority TEXT, executor TEXT CHECK(executor IN ('claude-desktop','cli','cowork','human')), sprint_id TEXT); CREATE TABLE audit (id TEXT); CREATE TRIGGER tasks_audit AFTER UPDATE ON tasks BEGIN INSERT INTO audit VALUES (new.id); END; INSERT INTO tasks(id,title,executor) VALUES ('a','A','cli');"
+if bash "$INIT" "$TRG" >/dev/null 2>"$WORK/err"; then
+  no "custom trigger -> init fails" "init succeeded"
+else
+  grep -q "triggers or indexes waggle did not create" "$WORK/err" && ok "custom trigger -> init fails with a message" || no "custom trigger -> init fails with a message" "$(cat "$WORK/err")"
+fi
+[ "$(q "$TRG" "SELECT COUNT(*) FROM sqlite_master WHERE type='trigger' AND name='tasks_audit';")" = 1 ] \
+  && [ "$(q "$TRG" "SELECT id,executor FROM tasks;")" = "a|cli" ] \
+  && ok "custom trigger -> trigger and rows kept" || no "custom trigger -> trigger and rows kept" "changed"
 
 echo "---- $PASS passed, $FAIL failed ----"
 [ "$FAIL" -eq 0 ]

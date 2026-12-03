@@ -15,6 +15,14 @@ folders are reachable to them.
 Ask the user how many of the listed tasks to run at once (default: all of them, at most 5).
 Keep the rest for a later run.
 
+Subagents share this session's filesystem, so two tasks that work in the same checkout would
+overwrite each other's edits and branch switches. Before launching, group the chosen tasks by
+checkout in one Bash call: for a task with a Working Directory, its checkout is
+`git -C "<Working Directory>" rev-parse --show-toplevel 2>/dev/null`, or the folder itself
+when that prints nothing; every task without a Working Directory shares this session's
+current folder. Run at most one task per checkout at a time: launch the first task of each
+group now, and the next task of a group only after the previous one in that group has returned.
+
 ## Step 2: Dispatch Prompt Generation
 
 For each chosen task, build the prompt from the Dispatch Prompt Template (see `dispatch-prompt.md`
@@ -40,8 +48,9 @@ For each chosen task:
 
 ## Step 4: Launch Subagents
 
-Launch one `task-agent` subagent per claimed task, all in the same turn so that they run
-concurrently, each with its task's dispatch prompt. After a launch succeeds, write
+Launch one `task-agent` subagent per checkout group (Step 1) in the same turn, so that the
+groups run concurrently, each with its task's dispatch prompt. Launch a group's next task when
+its previous one returns. After a launch succeeds, write
 `subagent:<task-title-slug>` to the task's Session Reference (slug rules as in
 `desktop-parallel.md`). If a launch fails, write the failure to Error Message and set Status →
 "Blocked" for that task; the others continue.

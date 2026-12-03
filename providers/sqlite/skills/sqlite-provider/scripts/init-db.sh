@@ -121,6 +121,12 @@ if [ "$(sqlite3 "$DB_PATH" "SELECT COUNT(*) FROM sqlite_master WHERE type='table
     echo "Error: the tasks table's Executor check is not the one waggle created, so it was not rebuilt. Allow 'ai' in it by hand: $NEW_CHECK" >&2
     exit 1
   fi
+  # The rebuild recreates only waggle's own indexes, so a trigger or another index on
+  # tasks would be lost silently. Stop instead.
+  if [ "$(sqlite3 "$DB_PATH" "SELECT COUNT(*) FROM sqlite_master WHERE tbl_name='tasks' AND (type='trigger' OR (type='index' AND sql IS NOT NULL AND name NOT IN ('idx_tasks_status','idx_tasks_priority','idx_tasks_executor','idx_tasks_sprint','idx_tasks_group_anchor')));")" != "0" ]; then
+    echo "Error: the tasks table has triggers or indexes waggle did not create, and rebuilding it would drop them, so it was not rebuilt. Allow 'ai' in its Executor check by hand: $NEW_CHECK" >&2
+    exit 1
+  fi
   sqlite3 "$DB_PATH" "DROP TABLE IF EXISTS tasks_v6;"
   NEW_SQL="$(sqlite3 "$DB_PATH" "SELECT replace(replace(sql, 'CREATE TABLE tasks', 'CREATE TABLE tasks_v6'), $OLD_LIT, $NEW_LIT) FROM sqlite_master WHERE type='table' AND name='tasks';")"
   # One transaction; -bail stops at the first error and the open transaction is
