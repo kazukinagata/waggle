@@ -112,7 +112,6 @@ Requirements:
 - Support filtering by: Status, Priority, Executor, Assignee.
 - Support sorting by: Priority, Due Date.
 - Document the query mechanism (API script, SQL query, MCP tool).
-- Include a "Fetch All Tasks" variant with no filter for view server data push.
 - Include a "Displaying Task Lists" variant that extracts only display-relevant fields.
 
 ### 5. Identity Resolution
@@ -125,15 +124,21 @@ Requirements:
 - **Org Members**: List all workspace/org members as `{ id, name, email }[]`. Provide a fallback (empty array) if unavailable.
 - **Self-Task Detection**: Describe how to check if a task is assigned to the current user.
 
-### 6. View Server Data Push
+### 6. Task Field Mapping
 
-Push task data to the local view server after any task mutation.
+Map each stored field to its key in the flat task JSON that core skills build as
+provider-neutral input (e.g. `monitoring-tasks`, `validating-fields`).
 
 Requirements:
-- Fetch all tasks from the data source.
-- Transform into the `TasksResponse` shape: `{ "tasks": [...], "updatedAt": "<ISO timestamp>" }`.
-- POST to `http://localhost:3456/api/data`.
-- Silently skip if the view server is not running (check health endpoint first).
+- A "Task Field Mapping" section with one row per stored field that appears in the task JSON,
+  and its key. Query-only fields (`branch`, `sourceMessageId`; see task-schema § Query-Only
+  Fields) are not listed.
+- When the stored value has a different shape from the canonical one (e.g. Issuer stored as a
+  plain string), the row says how to convert it.
+- The keys are the canonical field keys from `references/task-schema.md`, except for the
+  single-value relations, which use the input aliases `parentTaskId` and `groupAnchorId`
+  instead of `parentTask` and `groupAnchor` (see task-schema § JSON keys). `blockedBy` keeps
+  its canonical name.
 
 ### 7. On Completion Template
 
@@ -335,7 +340,7 @@ Use this checklist to verify a provider plugin meets all requirements before rel
 - [ ] CRUD Operations — Create, Read, Update, Delete documented
 - [ ] Query Tasks — filter/sort with `{ "results": [...] }` output format
 - [ ] Identity Resolution — current user, teams, org members, self-task detection
-- [ ] View Server Data Push — TasksResponse shape, POST to localhost:3456
+- [ ] Task Field Mapping — every stored field mapped to its canonical key
 - [ ] On Completion Template — task ID placeholder, absolute paths, no `${CLAUDE_PLUGIN_ROOT}`
 - [ ] Error Handling — retryable vs terminal classification
 
@@ -365,4 +370,3 @@ Use this checklist to verify a provider plugin meets all requirements before rel
 ### Data Format
 - [ ] Query output matches `{ "results": [Task, ...] }` format
 - [ ] Task objects include `id` and all populated field values
-- [ ] View server data matches `TasksResponse` shape

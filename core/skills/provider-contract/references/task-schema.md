@@ -73,7 +73,7 @@ does not carry a reverse list. A group's members are the tasks whose `groupAncho
 
 ### JSON keys
 
-The canonical key is `groupAnchor` (like `parentTask`). The view server, saved views and validation inputs use
+The canonical key is `groupAnchor` (like `parentTask`). Validation and monitoring inputs use
 `groupAnchorId` (like `parentTaskId`). Both hold the anchor's task ID or `null`.
 
 ## Extended Fields (12 fields — optional)
@@ -110,9 +110,9 @@ The field carries **references** to bytes hosted elsewhere — never the bytes t
 
 ## Query-Only Fields
 
-The following fields are used in query results but are NOT pushed to the view server:
+The following fields are used in query results but are not part of the canonical task JSON that other skills consume:
 
-- `branch` — Git branch name. Used during dispatch but not displayed in views.
+- `branch` — Git branch name. Used during dispatch.
 - `sourceMessageId` — Messaging tool message unique ID. Used for cross-member dedup.
 
 ## Canonical Task JSON Shape
@@ -161,14 +161,14 @@ Different providers store Issuer in different native shapes:
 - **Notion**: a `created_by` property value, which the API returns as `{ "id": "<uuid>", "name": "<full name>", "type": "person", "person": { "email": "..." } }`.
 - **SQLite / Turso**: a single `TEXT` column holding a user ID string (typically `$USER` or a `WAGGLE_USER_ID` override).
 
-To keep downstream consumers (view server, monitoring scripts, validators) provider-agnostic, **each provider normalizes Issuer into the same `{ id, name }` shape at the boundary**:
+To keep downstream consumers (monitoring scripts, validators) provider-agnostic, **each provider normalizes Issuer into the same `{ id, name }` shape at the boundary**:
 
 | Provider | Native value | Normalized canonical value |
 |---|---|---|
 | Notion | `{id, name, person.email, ...}` | `{ id, name }` (other fields dropped) |
 | SQLite / Turso | `"alice"` (plain string) | `{ id: "alice", name: "alice" }` (id and name both set to the string; `email` is omitted) |
 
-This means consumers of the canonical JSON can always assume `issuer.id` exists and is a string. If they need a human-readable label, they can use `issuer.name`. Provider implementations are responsible for performing this normalization in their query/get paths (e.g., the SQLite provider's view-server mapping `jq` expression wraps the bare `issuer` text into the object shape).
+This means consumers of the canonical JSON can always assume `issuer.id` exists and is a string. If they need a human-readable label, they can use `issuer.name`. Provider implementations are responsible for performing this normalization in their query/get paths.
 
 ## Provider Mapping
 

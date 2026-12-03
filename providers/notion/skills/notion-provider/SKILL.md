@@ -927,7 +927,7 @@ For single-task detail views (update, status change), use the full page object.
 
 ### Fetch All Tasks
 
-To retrieve all tasks (e.g. for view server data push), use the detected query path with no filter:
+To retrieve all tasks, use the detected query path with no filter:
 
 - **Path 1 (CLI)**: the query-script block from "Path 1" above with `"<tasksDatabaseId>"`
   as the only argument (no filter/sort args). Keep the resolver lines — they are part of
@@ -992,27 +992,13 @@ On completion, perform the following:
 4. If the Notion update fails, ignore the error and complete execution
 ```
 
-## Pushing Data to View Server
+## Task Field Mapping
 
-After any task operation (create, update, delete), push fresh data to the local view server:
+How each stored field maps to its key in the flat task JSON that core skills build as
+provider-neutral input (e.g. `monitoring-tasks`). Keys follow the `provider-contract` skill's task
+schema, with the input aliases `parentTaskId` / `groupAnchorId` for the single-value relations.
 
-1. Use **Fetch All Tasks** (above) to retrieve all tasks from the tasks database
-2. Format the response as a `TasksResponse` JSON object:
-   ```json
-   { "tasks": [...], "updatedAt": "<ISO timestamp>" }
-   ```
-3. POST to `http://localhost:3456/api/data` with `Content-Type: application/json`
-
-```bash
-# Silently skip if server is not running
-curl -s http://localhost:3456/api/health -o /dev/null 2>/dev/null && \
-  curl -s -X POST http://localhost:3456/api/data \
-    -H "Content-Type: application/json" -d '<json>' -o /dev/null 2>/dev/null || true
-```
-
-### View Server Field Mapping
-
-| Notion Property | TasksResponse Field |
+| Notion Property | Task JSON Key |
 |---|---|
 | `id` (page ID) | `id` |
 | Title | `title` |
@@ -1038,8 +1024,8 @@ curl -s http://localhost:3456/api/health -o /dev/null 2>/dev/null && \
 | Parent Task | `parentTaskId` |
 | Group Anchor | `groupAnchorId` (first ID or null; when the relation holds more than one ID, monitoring reports it) |
 | Assignee | `assignee` |
-| Attachments | `attachments` (normalize each `files[]` entry to `{url, name}`: `url` from `file.url`/`external.url`, `name` from the entry name. Provider-hosted URLs may already be expired in a pushed snapshot.) |
-| Issuer | `issuer` |
+| Attachments | `attachments` (normalize each `files[]` entry to `{url, name}`: `url` from `file.url`/`external.url`, `name` from the entry name. Provider-hosted URLs expire, so a stored copy of them goes stale.) |
+| Issuer | `issuer` — keep only `{ "id": created_by.id, "name": created_by.name }`; drop the rest of the user object (including the email) |
 | Acknowledged At | `acknowledgedAt` |
 | Created At | `createdAt` |
 | `url` (page URL) | `url` |

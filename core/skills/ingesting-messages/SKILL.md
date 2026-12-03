@@ -30,8 +30,8 @@ Reads incoming messages from messaging tools addressed to the current user and a
 
 This skill runs as a multi-step pipeline, but the user only needs its outcomes. Do not
 narrate step transitions ("Now I'll...", "X done, next Y") and do not relay protocol
-internals — provider detection, config/schema checks, cache state, validation plumbing,
-view-server pushes. Surfacing them buries what actually matters.
+internals — provider detection, config/schema checks, cache state, validation plumbing.
+Surfacing them buries what actually matters.
 
 Emit user-facing text only when it changes something for the user:
 
@@ -683,7 +683,7 @@ Create tasks directly via `notion-create-pages` for each message (do not go thro
 
 ---
 
-## Step 4: Log Update + View Server Push
+## Step 4: Log Update
 
 1. For each processed message, create a record in the Intake Log DB via `notion-create-pages`:
    - Message ID: the message unique ID (e.g. `channel_id:ts`)
@@ -705,13 +705,6 @@ Create tasks directly via `notion-create-pages` for each message (do not go thro
 2. **Auto-close stale threads**: For each Active Thread where `Last Checked` is more than 7 days ago AND no new messages were found in this run: update Status to `closed`.
 3. **FIFO cleanup**: If the number of Active Threads with Status=`active` exceeds 200, close the oldest threads (by Last Checked) until the count is at or below 200.
 
-3. Push data to view server:
-```bash
-# Silently skip if server is not running
-curl -s http://localhost:3456/api/health -o /dev/null 2>/dev/null && \
-  curl -s -X POST http://localhost:3456/api/data \
-    -H "Content-Type: application/json" -d '<tasks_json>' -o /dev/null 2>/dev/null || true
-```
 
 ---
 

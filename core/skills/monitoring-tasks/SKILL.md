@@ -21,8 +21,8 @@ You are performing a health check on tasks in the configured data source. This s
 
 This skill runs as a multi-step pipeline, but the user only needs its outcomes. Do not
 narrate step transitions ("Now I'll...", "X done, next Y") and do not relay protocol
-internals — provider detection, config/schema checks, cache state, validation plumbing,
-view-server pushes. Surfacing them buries what actually matters.
+internals — provider detection, config/schema checks, cache state, validation plumbing.
+Surfacing them buries what actually matters.
 
 Emit user-facing text only when it changes something for the user:
 
@@ -154,7 +154,7 @@ A verdict counts as a PASS only when the **whole cache line is well-formed** —
 ### Group health (only when Query C ran)
 
 Normalize Query A and Query C into the provider-neutral input below and run the check.
-The provider SKILL.md's view-server field mapping gives each provider's names for these
+The provider SKILL.md's Task Field Mapping gives each provider's names for these
 fields; for Notion, `groupAnchorIds` is every element of the `Group Anchor` relation.
 
 ```json

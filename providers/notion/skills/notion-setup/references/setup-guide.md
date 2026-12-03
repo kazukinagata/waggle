@@ -289,4 +289,3 @@ If yes, create a test task using `notion-create-pages` with the Tasks database a
 
 Tell the user setup is complete and they can start using:
 - Natural language task management (`managing-tasks` skill)
-- Visual views (`viewing-tasks` skill)

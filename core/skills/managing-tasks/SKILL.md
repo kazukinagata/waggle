@@ -29,8 +29,8 @@ You are managing tasks in the configured data source. Use the provider-specific 
 
 This skill runs as a multi-step pipeline, but the user only needs its outcomes. Do not
 narrate step transitions ("Now I'll...", "X done, next Y") and do not relay protocol
-internals — provider detection, config/schema checks, cache state, validation plumbing,
-view-server pushes. Surfacing them buries what actually matters.
+internals — provider detection, config/schema checks, cache state, validation plumbing.
+Surfacing them buries what actually matters.
 
 Emit user-facing text only when it changes something for the user:
 
@@ -107,7 +107,6 @@ When the user wants to change an Executor=human task to an agent:
   1. Confirm Working Directory (required)
   2. Confirm Branch (optional)
   3. Update Executor, Working Directory, Branch
-  4. Push data to the View Server
 
 ## Bulk Operations
 
@@ -154,7 +153,6 @@ After updating task T's status:
      b. If ALL tasks in S have status "Done" → update P.status = "Done", log in P.context
   4. Else if T.status != "Done" AND P.status == "Done":
      → update P.status = "In Progress", log in P.context
-  5. Push updated data to view server
 ```
 
 These auto-transitions are system-initiated and bypass normal validation (no user confirmation needed).
@@ -162,10 +160,6 @@ These auto-transitions are system-initiated and bypass normal validation (no use
 ## Auto-Acknowledge on Task Interaction
 
 When the user updates a specific task (status change, field edit, etc.) and the task's `Assignee` includes `current_user.id`: if `Acknowledged At` exists in the schema and is null, set it to the current ISO 8601 timestamp as part of the update. Silent operation — no user prompt.
-
-## After Any Task Operation
-
-After creating, updating, or deleting tasks, push fresh data to the view server as described in the active provider's SKILL.md (Pushing Data to View Server section).
 
 ## My Tasks View
 

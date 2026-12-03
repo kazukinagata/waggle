@@ -4,6 +4,39 @@ All notable changes to the Waggle project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 5.0.0 — remove the task board and custom views — 2026-12-03
+
+Waggle no longer draws boards. Whoever uses waggle can pick the tool that suits them and build the UI
+they want from the task data, which is quicker today than maintaining one built-in dashboard per
+environment. The built-in board also did not reach every environment: in a cloud session it pointed
+at a `localhost` the user could not open.
+
+- **`waggle` 4.3.0 → 5.0.0** (MAJOR — two user-invocable skills are removed):
+  - **Removed `viewing-tasks`**: the local view server (`localhost:3456`, Hono + SSE), the Kanban /
+    List / Calendar / Gantt pages, and the Cowork Live Artifact dashboard (`waggle-tasks`).
+    **Upgrading with the view server running**: removing the skill does not stop a server started
+    earlier, and it keeps showing its last snapshot as if current. Check what holds the port with
+    `lsof -i :3456` (macOS / Linux); if it is the waggle server (`tsx src/index.ts`), stop that process.
+  - **Removed `managing-views`**: custom views (`~/.waggle/views/`) and their Cowork Live Artifacts
+    (`waggle-view-<slug>`). Existing files under `~/.waggle/views/` are left where they are; nothing
+    reads them any more. Cowork artifacts registered earlier stay in the sidebar until dismissed.
+  - **`managing-tasks`, `delegating-tasks`, `ingesting-messages`**: no longer push task data to the view
+    server after a change.
+  - **`troubleshooting`**: the "Views not updating" check is gone.
+  - **Spec**: `provider-contract` replaces the required "View Server Data Push" section with "Task
+    Field Mapping" — the same table of stored fields to the keys of the flat task JSON (canonical keys,
+    with the `parentTaskId` / `groupAnchorId` input aliases), which `monitoring-tasks` uses to
+    normalize tasks. The `TasksResponse` shape and the "Fetch All Tasks for view server push"
+    requirement are dropped.
+
+## waggle-notion 4.0.0 / waggle-sqlite 3.0.0 / waggle-turso 3.0.0 — no view server push — 2026-12-03
+
+- **Requires `waggle` 5.0.0 or later.** "Pushing Data to View Server" is removed, and waggle 4.x's
+  `viewing-tasks` loads the board through that section, so a 4.x core with these providers opens an
+  empty board. Update core and providers together.
+- The section's field table stays, renamed "Task Field Mapping".
+- **sqlite / turso**: the table now lists `created_at` → `createdAt`, which the query already returned.
+
 ## 4.3.0 — Parent Task and Blocked By point one way only — 2026-12-02
 
 A Notion workspace had `Parent Task` and `Blocked By` changed to two-way relations synced to themselves: linking
