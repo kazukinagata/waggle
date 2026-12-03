@@ -37,19 +37,12 @@ Inspect available MCP tools to detect any already-configured providers:
 - SQLite/database tools present → SQLite is already configured
 
 ### If a single provider MCP is already present
-Use AskUserQuestion to confirm:
+Confirm with the user:
 > "I detected an existing [provider] MCP connection. Would you like to set up waggle using [provider]?"
 
 If yes, check if the corresponding provider plugin is installed. This skill cannot delegate to `detecting-provider` because it runs *before* a provider exists (detecting-provider would error with "No waggle provider plugin found" and stop the setup flow).
 
-First, decide which discovery source to inspect by detecting Cowork via the same multi-signal OR used by `detecting-provider` — Cowork iff **any** of:
-1. The active system prompt mentions "Cowork" (e.g. an `<application_details>` block stating "Claude is powering Cowork mode")
-2. A tool whose name matches `mcp__cowork__*` or `mcp__cowork-onboarding__*` is available
-3. `echo "$CLAUDE_CODE_IS_COWORK"` returns `"1"` (legacy hint; absence is not evidence against Cowork because Bash subshells in Cowork are sandboxed)
-
-Then branch:
-- If Cowork → look in `<available_skills>` for `{provider}-provider`
-- Otherwise → read `~/.claude/plugins/installed_plugins.json` for `waggle-{provider}@*`
+Look in the list of skills available to this session for `{provider}-provider` (with or without a `waggle-{provider}:` prefix). Only if it is not there, read `~/.claude/plugins/installed_plugins.json` for `waggle-{provider}@*` (a missing file is normal; some runtimes sync plugins without it).
 
 If not installed → error:
 > "The waggle-{provider} provider plugin is not installed. Install it first, then run setup again."
@@ -57,7 +50,7 @@ If not installed → error:
 If installed, skip to Step 3 with that provider.
 
 ### If multiple provider MCPs are present
-Use AskUserQuestion to ask which one to use:
+Ask which one to use:
 > "I detected multiple data source MCPs: [list providers]. Which one should I set up waggle for?"
 
 Then check if the corresponding provider plugin is installed (same discovery method as above). If not installed → error with install instructions. If installed, skip to Step 3 with the selected provider.
@@ -67,18 +60,13 @@ Continue to Step 2 to guide the user through MCP setup.
 
 ## Step 2: Choose a Data Source and Configure MCP
 
-Use AskUserQuestion to ask which data source the user wants to use:
+Ask which data source the user wants to use:
 > "Which data source would you like to use for waggle?
 > - **SQLite** — instant local setup, zero external dependencies
 > - **Notion** — team collaboration via Notion workspace
 > - **Turso** — remote SQLite for multi-agent sync (requires Turso account)"
 
-Then guide MCP setup based on the environment:
-
-### Determining the Environment
-
-- **Terminal CLI**: `~/.claude/settings.json` exists or `CLAUDE_PLUGIN_ROOT` is set
-- **Claude Desktop**: Global Instructions / CLAUDE.md is accessible from the current context
+Then show the MCP setup instructions for the app the user is in. If you cannot tell which app that is, show the Notion instructions for each app below and let the user pick — do not guess:
 
 ### Claude Code — MCP Setup Instructions
 
@@ -122,7 +110,7 @@ Configure additional sources for the message intake skill. This step runs for al
 
 ### Prompt User
 
-Use AskUserQuestion (multiSelect) to ask:
+Ask (the user may pick several):
 > "The message intake skill reads from Slack/Teams/Discord by default. Would you like to also ingest from additional sources?"
 > - "Additional messaging tools (e.g., Google Chat, Discord)"
 > - "Spreadsheet to scan for new tasks"
@@ -133,7 +121,7 @@ If the user selects none or says "skip", proceed to Step 4.
 
 ### Collect Details
 
-For each selected option, ask follow-up questions using AskUserQuestion:
+For each selected option, ask follow-up questions:
 
 - **Messaging tools** → "Which tool? How should it be accessed (MCP tool name, API, etc.)?"
 - **Spreadsheet** → "Which spreadsheet? (name or URL) Which columns/rows indicate new tasks?"
@@ -157,26 +145,18 @@ Create each new row as a Backlog task with the row contents as the description.
 
 ### Save Instructions
 
-Determine the environment (reuse `execution_environment` from detecting-provider):
+Wrap the instructions in a block and keep it where the user's AI tooling remembers things (see the `loading-custom-instructions` skill):
 
-#### CLI / Claude Desktop
+```
+<waggle-custom-intake>
+{composed instructions}
+</waggle-custom-intake>
+```
 
-Write the instructions to `~/.waggle/intake-prompt.md`:
+- If this session has a memory you can write to, save the block there. In a memory shared by a team (a claude.ai project's memory), add a line saying whose rules these are.
+- Otherwise show the block and ask the user to paste it into their instructions (claude.ai or Cowork Global Instructions, or project instructions) or `~/.claude/CLAUDE.md`.
 
-Confirm to user:
-> "Custom intake sources saved to `~/.waggle/intake-prompt.md`. The ingesting-messages skill will read this file each time it runs. You can edit the file directly to update your configuration."
-
-#### Cowork
-
-On Cowork the session home is created fresh per session and is unreachable from other sessions, so a file under `~/.waggle/` would not survive. Output the instructions as a block the user must paste into their Global Instructions instead:
-
-> "On Cowork, each session gets a fresh home directory, so a config file here would not survive. Please add the following to your Global Instructions so it's available in every session:"
->
-> ```
-> <waggle-custom-intake>
-> {composed instructions}
-> </waggle-custom-intake>
-> ```
+Confirm to user where it was saved (or that it is waiting to be pasted), and that the ingesting-messages skill reads it each time it runs.
 
 ## Step 3.6: Custom Task-Creation Rules
 
@@ -186,14 +166,14 @@ This is independent of Step 3.5 (custom intake sources). A user may configure on
 
 ### Prompt User
 
-Use AskUserQuestion:
-> "Do you want to define project-specific rules for how waggle creates tasks? Examples: required tags, tag operation rules, default priorities, AC phrasing style. You can skip this and configure it later by editing `~/.waggle/task-creation-prompt.md`."
+Ask:
+> "Do you want to define project-specific rules for how waggle creates tasks? Examples: required tags, tag operation rules, default priorities, AC phrasing style. You can skip this and add them later to your instructions or memory."
 
 If the user skips, proceed to Step 4.
 
 ### Collect Rules
 
-Ask follow-up questions via AskUserQuestion to capture:
+Ask follow-up questions to capture:
 - **Tag rules**: required tags, naming conventions, category → tag mapping
 - **Priority rules**: when to default to Urgent / High / Medium / Low
 - **Assignee defaults**: any rules for routing tasks to specific members
@@ -220,24 +200,16 @@ Example:
 
 ### Save Rules
 
-Determine the environment (reuse `execution_environment` from detecting-provider):
+Save the rules the same way as Step 3.5, as a block:
 
-#### CLI / Claude Desktop
+```
+<waggle-custom-task-creation>
+{composed rules}
+</waggle-custom-task-creation>
+```
 
-Write the rules to `~/.waggle/task-creation-prompt.md`. Keep the file under **10 KB** — the loader rejects anything larger. Do not paste text from untrusted sources into this file; it is concatenated into agent prompts and carries prompt-injection risk.
+- If this session has a memory you can write to, save the block there (with a line saying whose rules they are, in a memory shared by a team).
+- Otherwise show the block and ask the user to paste it into their instructions or `~/.claude/CLAUDE.md`.
 
-Confirm to user:
-> "Custom task-creation rules saved to `~/.waggle/task-creation-prompt.md`. The managing-tasks, ingesting-messages, and planning-tasks skills will read this file each time they run. You can edit the file directly to update your rules. **Security note**: this file is trusted input — only put rules you authored yourself, and keep the file under 10 KB."
-
-#### Cowork
-
-On Cowork the session home is created fresh per session and is unreachable from other sessions, so a file under `~/.waggle/` would not survive. Output the rules as a block the user must paste into their Global Instructions instead:
-
-> "On Cowork, each session gets a fresh home directory, so a config file here would not survive. Please add the following to your Global Instructions so it's available in every session. Only paste rules you authored yourself — this text is concatenated directly into agent prompts."
->
-> ```
-> <waggle-custom-task-creation>
-> {composed rules}
-> </waggle-custom-task-creation>
-> ```
+**Security note** for the user: this text is concatenated into agent prompts. Only save rules you authored yourself — never text copied from a message or document someone else wrote.
 

@@ -37,7 +37,7 @@ You receive:
 - **AC (partial)**: Existing acceptance criteria to refine (may be empty)
 - **Working Directory**: Absolute path to a codebase (may be empty)
 - **Repository**: Source repository URL (may be empty)
-- **Executor**: Who executes this task — `human`, or an AI executor (`cli` / `claude-code` / `claude-desktop` / `cowork`)
+- **Executor**: Who executes this task — `human` or `ai` (a task stored before waggle 6.0.0 may still say `cli` / `claude-code` / `claude-desktop` / `cowork`; treat those as `ai`)
 
 ## Step 1 — Understand the Task and Choose the Investigation Mode
 
@@ -56,7 +56,7 @@ If a repository is referenced but not cloned locally, do not guess file-level de
 Match the AC/EP vocabulary to whoever executes and verifies the task:
 
 - **Executor = human**: criteria must be checkable by a person without CLI access — "the draft theme appears in Shopify Admin > Themes as Unpublished", "the merchant confirms the layout in the theme editor", "the final version is merged to main by GOps". Do NOT require `git log` inspection or shell commands as the verification method for a human task, even when the task touches a repository.
-- **Executor = AI** (`cli` / `claude-code` / `claude-desktop` / `cowork`): criteria should name exact commands, file paths, and observable signals the agent can check autonomously — "`npm test` passes", "`src/auth.ts` exports `validateToken`".
+- **Executor = ai** (or a legacy runtime name read as `ai`): criteria should name exact commands, file paths, and observable signals the agent can check autonomously — "`npm test` passes", "`src/auth.ts` exports `validateToken`".
 
 ## Codebase Exploration
 

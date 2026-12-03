@@ -13,16 +13,27 @@ Every waggle-compatible task board MUST support these fields. Providers MUST aut
 | Acceptance Criteria | rich_text | `acceptanceCriteria` | Verifiable completion conditions |
 | Status | enum | `status` | One of: `Backlog`, `Ready`, `In Progress`, `In Review`, `Done`, `Blocked`, `Cancelled` |
 | Priority | enum | `priority` | One of: `Urgent`, `High`, `Medium`, `Low` |
-| Executor | enum | `executor` | One of: `cli`, `claude-desktop`, `cowork`, `human` (extensible) |
+| Executor | enum | `executor` | `ai` or `human`. Legacy values `cli`, `claude-code`, `claude-desktop`, `cowork` are read as `ai` (see below) |
 | Blocked By | relation[] | `blockedBy` | Array of task IDs that must be Done before this task is actionable |
 | Requires Review | boolean | `requiresReview` | If true, task must pass In Review before Done |
 | Execution Plan | rich_text | `executionPlan` | Step-by-step plan written before dispatch. Write-once |
-| Working Directory | text | `workingDirectory` | Absolute path for agent execution (workspace-relative in cowork) |
+| Working Directory | text | `workingDirectory` | Absolute path the agent works in. Optional: empty means the task needs no particular folder and can run anywhere |
 | Session Reference | text | `sessionReference` | Runtime session identifier (tmux session name, Scheduled Task ID) |
 | Dispatched At | datetime | `dispatchedAt` | ISO 8601 timestamp when the task was dispatched |
 | Agent Output | rich_text | `agentOutput` | Execution result written by the agent on completion |
 | Error Message | rich_text | `errorMessage` | Written on failure only |
 | Issuer | provider-managed | `issuer` | Who created/initiated this task. **Auto-populated by the provider on create (Notion: `created_by` column type; SQLite/Turso: `TEXT` with caller-substituted `${current_user.id}` in the provider's Create Task template). Read-only after creation. Skills MUST NOT include Issuer in create payloads.** See waggle-protocol § Issuer Auto-Populate Contract. v2.8.1+ |
+
+### Executor Values
+
+`Executor` says who does the task, not where: `ai` (an agent may pick it up) or `human`.
+Where an `ai` task runs is decided right before it starts, by whether the agent can reach its
+Working Directory (an empty Working Directory can run anywhere).
+
+Earlier versions stored the runtime instead — `cli`, `claude-code`, `claude-desktop`,
+`cowork`. Readers MUST treat each of those as `ai`, and queries for agent tasks MUST match
+them too, so stored data keeps working until it is rewritten. Writers MUST write only `ai` or
+`human`.
 
 ## Hierarchy Fields (1 field — required for subtask support)
 
@@ -125,7 +136,7 @@ The following fields are used in query results but are not part of the canonical
   "acceptanceCriteria": "1. User can log in with email/password\n2. Invalid credentials show error",
   "status": "Ready",
   "priority": "High",
-  "executor": "cli",
+  "executor": "ai",
   "blockedBy": [],
   "requiresReview": true,
   "executionPlan": "1. Create LoginPage component\n2. Add form validation\n3. Connect to auth API",

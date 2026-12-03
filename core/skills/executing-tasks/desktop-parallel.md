@@ -1,6 +1,6 @@
-# Scheduled Task Parallel Flow (Claude Desktop / Cowork)
+# Scheduled Task Parallel Flow
 
-Loaded when the user chooses "Scheduled Task parallel creation" in executing-tasks. Used by both Claude Desktop and Cowork environments.
+Loaded when the user chooses "Scheduled Task parallel creation" in executing-tasks. Offered only when a scheduled-task creation tool is available in the session.
 
 ## Step 1: Dispatch Prompt Generation
 
@@ -8,7 +8,7 @@ For each task, use the Dispatch Prompt Template (see `dispatch-prompt.md` in thi
 
 ## Step 2: Ask Execution Time
 
-Use AskUserQuestion to ask the user when to execute the tasks:
+Ask the user when to execute the tasks:
 > "What time should the tasks start? (e.g. 14:30)"
 
 Convert the answer to an ISO 8601 timestamp with the user's timezone offset for today's date (or tomorrow if the time has already passed). Example: `2026-04-01T14:30:00+09:00`. All tasks share the same `fireAt` time.
@@ -21,7 +21,7 @@ For each task:
 
 ## Step 4: Scheduled Task Creation
 
-For each task, call `mcp__scheduled-tasks__create_scheduled_task`:
+For each task, call the scheduled-task creation tool (`create_scheduled_task`):
 - `taskId`: `<task-title-slug>-<page-id-4char>` (see Slug Generation Rules below)
 - `prompt`: the constructed dispatch prompt
 - `description`: `Waggle: <task-title>`

@@ -35,7 +35,7 @@ On completion, perform the following:
 4. If the Notion update fails, ignore the error and complete execution
 ```
 
-This example works because `notion-update-page` is an MCP tool available in all environments (CLI, Desktop, Cowork). No script paths are needed.
+This example works because `notion-update-page` is an MCP tool, available wherever the Notion connector is connected. No script paths are needed.
 
 ## SQL-Based Provider Example (Turso / SQLite)
 

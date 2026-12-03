@@ -16,7 +16,7 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 # Examples:
 #   query-tasks.sh ~/.waggle/tasks.db
 #   query-tasks.sh ~/.waggle/tasks.db "status = 'Ready'"
-#   query-tasks.sh ~/.waggle/tasks.db "status = 'Ready' AND executor = 'cli'" "priority ASC"
+#   query-tasks.sh ~/.waggle/tasks.db "status = 'Ready' AND executor = 'ai'" "priority ASC"
 
 set -euo pipefail
 

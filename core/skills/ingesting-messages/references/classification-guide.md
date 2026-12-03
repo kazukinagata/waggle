@@ -48,7 +48,7 @@ When in doubt, the material is an exemplar. A missing requirement surfaces as a 
 | Category | Criteria | Action |
 |---|---|---|
 | **A: Hearing Needed** | Insufficient info, question format, ambiguous request, seeking approval | Main task (Status=Blocked) + Blocker task (Status=Ready, executor=human, Assignee=requester) |
-| **B: Self-Action** | AI-processable implementation, research, documentation, clear work request | Task (Status=Ready, executor=claude-desktop or cli, Assignee=self) |
+| **B: Self-Action** | AI-processable implementation, research, documentation, clear work request | Task (Status=Ready, executor=ai, Assignee=self) |
 | **C: Delegate** | Clearly intended for another team member (name explicitly mentioned, etc.) | Task (Status=Backlog, executor=human, Assignee=assignee) |
 
 **When classification is unclear**: Treat as Category A (safe default).
@@ -127,6 +127,6 @@ After classifying all messages, display the results and ask the user to confirm:
 
 The Thread column shows "yes" if thread context was used for classification, blank otherwise. The Attachments column shows: blank if no images, `{N} image (read)` if all images were read successfully, `{N} image (unread)` if any image could not be read or was skipped (global cap), `{N} image ({S} read, {F} unread)` for mixed results.
 
-Use `AskUserQuestion`: "Review the classification. Change any categories?"
+Ask the user: "Review the classification. Change any categories?"
 - **"Looks good"** — proceed to Step 2.5 with current categories
 - **"Change categories"** — for each message, ask which category (A / B / C) to assign. Update the classification before proceeding.

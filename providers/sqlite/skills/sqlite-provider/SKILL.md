@@ -68,6 +68,12 @@ fi
 bash "$SKILL_DIR/$SCRIPT" "<dbPath>"
 ```
 
+Also run the init script when a write of Executor `ai` fails with `CHECK constraint failed`:
+the `tasks` table predates waggle 6.0.0, whose Executor values are `ai` / `human`. The init
+script rebuilds the table with the new allowed values, keeping every row; then retry the write.
+Write only `ai` or `human` to Executor. The older values (`cli`, `claude-code`,
+`claude-desktop`, `cowork`) remain allowed so existing rows stay valid, and are read as `ai`.
+
 Also run the init script when the `tasks` table predates a column that a later version
 added. For Group Anchor (v2.5.0+), probe before the first grouping read or write:
 
@@ -80,6 +86,8 @@ checks again. If it exits non-zero, report that the column could not be added an
 Group Anchor as unavailable (warn once and skip grouping; other operations continue).
 
 `init-db.sh` also migrates column additions on an already-initialized database (`CREATE TABLE IF NOT EXISTS` does not alter an existing table). It runs an idempotent, `pragma_table_info`-guarded `ALTER TABLE ... ADD COLUMN` for newer columns such as `attachments` (the `Attachments` extended field), so re-running it on any existing DB is safe and a no-op once present.
+
+On a `tasks` table created before waggle 6.0.0, `init-db.sh` also rebuilds the table once so that its Executor check allows `ai`, keeping every column and row. It runs in one transaction, so a failure changes nothing. It refuses, and says what to change by hand, when the table's Executor check was edited by hand or the table has triggers, indexes, or views that waggle did not create.
 
 ## CRUD Operations
 
@@ -177,8 +185,7 @@ resolver lines never change; only the arguments do.
 |---|---|
 | All tasks (no filter) | *(omit both trailing arguments)* |
 | Ready tasks | `t.status = 'Ready'` |
-| By executor and status (single executor) | `t.status = 'Ready' AND t.executor = 'cowork'` |
-| By executor and status (multiple executors — for cli/claude-desktop environments) | `t.status = 'Ready' AND t.executor IN ('cli','claude-desktop','cowork')` |
+| Ready agent tasks (Executor `ai`, or a value stored before waggle 6.0.0 and read as `ai`) | `t.status = 'Ready' AND t.executor IN ('ai','cli','claude-code','claude-desktop','cowork')` |
 | Assigned to current user | `t.assignee LIKE '%<user_id>%'` |
 | Owned by user via Assignee OR Issuer fallback (v2.8.1+) | `(t.assignee LIKE '%<user_id>%' OR (t.issuer = '<user_id>' AND (t.assignee IS NULL OR t.assignee = '' OR t.assignee = '[]')))` |
 | In Progress tasks (for concurrency check) | `t.status = 'In Progress' AND t.assignee LIKE '%<user_id>%'` |

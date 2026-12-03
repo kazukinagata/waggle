@@ -104,14 +104,18 @@ The provider layer (`providers/{name}/skills/`) encapsulates all data-source-spe
 
 ### Task Execution
 
-Tasks can be executed in three modes based on execution environment:
-- **cli (Terminal)**: Single task in current session, or parallel via tmux panes
-- **claude-desktop (Claude Desktop)**: Single task in current session, or parallel via Scheduled Tasks
-- **cowork (Cowork)**: Single task in current session, or parallel via Scheduled Tasks
+A task does not say where it runs. `executing-tasks` checks, right before dispatch, what this session can do:
+- **Working Directory**: empty means the task can run anywhere; set means it is picked up only by a session where `test -d` finds that folder (unreachable tasks are listed, never marked Blocked)
+- **One at a time** in the current session — always offered
+- **tmux panes** — when `tmux` is installed and the shell is in tmux or attached to the user's own terminal
+- **Scheduled Tasks** — when a scheduled-task creation tool is available
+- **Subagents** — when the subagent tool is available
+
+Skills never branch on a runtime name (CLI, Desktop, Cowork, claude.ai). They choose by whether the tool or place they need is available. See `provider-contract` § Choosing by Capability, Not by Environment.
 
 ### Task Schema
 
-Tasks have 15 Core fields (auto-repaired if missing) and 12 Extended fields (graceful degradation). Key fields: Status (Backlog/Ready/In Progress/In Review/Done/Blocked/Cancelled), Executor (cli/claude-code/claude-desktop/cowork/human), Priority, Blocked By (dependency relation), Issuer (task creator/owner). CLI and Claude Desktop environments can execute tasks for any AI executor type (cli/claude-code/claude-desktop/cowork), while Cowork can only execute cowork tasks due to VM constraints.
+Tasks have 15 Core fields (auto-repaired if missing) and 12 Extended fields (graceful degradation). Key fields: Status (Backlog/Ready/In Progress/In Review/Done/Blocked/Cancelled), Executor (`ai` / `human`; the pre-6.0.0 values cli/claude-code/claude-desktop/cowork are read as `ai`), Working Directory (optional), Priority, Blocked By (dependency relation), Issuer (task creator/owner).
 
 ## Development Commands
 

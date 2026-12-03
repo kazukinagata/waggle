@@ -25,7 +25,7 @@ BASE='{
   "issuer": true,
   "assigneeCount": 1,
   "priority": "P2",
-  "executor": "cli",
+  "executor": "ai",
   "workingDirectory": "/work/repo",
   "createdAt": "2026-05-01T00:00:00.000Z",
   "qualityVerdict": ""
@@ -43,6 +43,20 @@ run() {
   if [ "$valid" != "$expect" ]; then no "$name" "valid=$valid expected=$expect; $out"; return; fi
   if [ -n "$rule" ] && ! jq -e --arg r "$rule" ".${kind}[]|select(.rule==\$r)" <<<"$out" >/dev/null; then
     no "$name" "missing $kind rule '$rule'; $out"; return
+  fi
+  ok "$name"
+}
+
+# absent <name> <target> <json-override> <rule> [kind] — the rule must NOT fire.
+absent() {
+  local name="$1" target="$2" override="$3" rule="$4" kind="${5:-warnings}"
+  local f out
+  f="$(mktemp)"
+  jq -nc --argjson base "$BASE" --argjson o "$override" '$base * $o' >"$f"
+  out="$(bash "$SCRIPT" "$target" "$f")"; rm -f "$f"
+  if ! jq -e . <<<"$out" >/dev/null 2>&1; then no "$name" "non-JSON: $out"; return; fi
+  if jq -e --arg r "$rule" ".${kind}[]|select(.rule==\$r)" <<<"$out" >/dev/null; then
+    no "$name" "unexpected $kind rule '$rule'; $out"; return
   fi
   ok "$name"
 }
@@ -199,8 +213,27 @@ run "Ready + v1 PASS with a trailing key=v2 -> still invalid" Ready \
 # ---------------------------------------------------------------------------
 run "In Progress + baseline -> valid" "In Progress" '{}' true
 run "In Progress + no executor -> invalid" "In Progress" '{"executor":null}' false required_set
-run "In Progress + AI executor w/o WD -> invalid" "In Progress" '{"workingDirectory":""}' false required_for_ai
+# An empty Working Directory means "can run anywhere" (6.0.0), so it is valid for ai.
+run "In Progress + ai executor w/o WD -> valid" "In Progress" '{"workingDirectory":""}' true
 run "In Progress + human executor w/o WD -> valid" "In Progress" '{"executor":"human","workingDirectory":""}' true
+run "In Progress + unknown executor -> invalid" "In Progress" '{"executor":"robot"}' false unknown_value
+run "In Progress + runtime name typo -> invalid" "In Progress" '{"executor":"Cowork"}' false unknown_value
+
+# ---------------------------------------------------------------------------
+# Executor values: ai / human, legacy runtime names read as ai
+# ---------------------------------------------------------------------------
+for legacy in cli claude-code claude-desktop cowork; do
+  run "In Progress + legacy executor $legacy -> valid (legacy warning)" "In Progress" \
+    "{\"executor\":\"$legacy\"}" true legacy_value warnings
+  run "Done + legacy executor $legacy + empty output (new task) -> invalid" Done \
+    "{\"executor\":\"$legacy\",\"agentOutput\":\"\"}" false required_for_ai_done
+done
+absent "In Progress + ai executor -> no legacy warning" "In Progress" '{}' legacy_value
+absent "In Progress + human executor -> no legacy warning" "In Progress" '{"executor":"human"}' legacy_value
+run "In Progress + ai with WD, no branch -> branch warning" "In Progress" '{}' true recommended warnings
+absent "In Progress + ai without WD -> no branch warning" "In Progress" '{"workingDirectory":""}' recommended
+run "Ready + ai code task w/o WD -> WD warning" Ready '{"workingDirectory":""}' true recommended_code_task warnings
+absent "Ready + human code task w/o WD -> no WD warning" Ready '{"executor":"human","workingDirectory":""}' recommended_code_task
 
 # ---------------------------------------------------------------------------
 # Done: Agent Output (with createdAt grandfathering)

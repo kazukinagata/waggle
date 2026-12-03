@@ -36,7 +36,7 @@ Execution Plan: <text, multi-line>
 Context: <text, possibly empty; may contain a Confirmation Log block — see the Fidelity axis>
 Working Directory: <absolute path or empty>
 Repository: <URL or empty>
-Executor: <cli | claude-code | claude-desktop | cowork | human>
+Executor: <ai | human>
 ```
 
 ## Your Process

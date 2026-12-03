@@ -21,7 +21,6 @@ Invoke the `detecting-provider` skill.
 
 This produces:
 - `active_provider` — the detected provider name (notion, sqlite, turso)
-- `execution_environment` — cli, claude-desktop, or cowork
 - `headless_config` — database IDs and constants from the provider
 
 ## Step 2: Identity Resolution

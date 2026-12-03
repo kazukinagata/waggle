@@ -102,7 +102,7 @@ Source: slack DM from @alice at 2026-04-10 09:15
 1. Create the blocker task first:
    - Title: `[Hearing] Confirm with {requester_name}: {question summary}`
    - Status: `Ready`
-   - Executor: If messaging MCP available (e.g. Slack tools) → `cowork` (agent can send follow-up messages). If no messaging MCP → `human` (requires manual contact).
+   - Executor: If messaging MCP available (e.g. Slack tools) → `ai` (an agent can send follow-up messages). If no messaging MCP → `human` (requires manual contact).
    - Assignee: `[requester]` (invoke the `looking-up-members` skill to resolve).
      If requester cannot be identified: `[current_user]` (fallback, not empty). Record "Original sender: {sender}" in Context.
    - Acceptance Criteria: `"Confirm with {requester_name} about {topic_summary}. Record response in Agent Output. Update Status to Done when confirmed."`
@@ -111,7 +111,7 @@ Source: slack DM from @alice at 2026-04-10 09:15
 2. Create the main task:
    - Status: `Blocked`
    - Blocked By: `[blocker_task_id]` *(relation field — set via `update-relations.sh` after task creation, not in `notion-create-pages` properties)*
-   - Executor: Determine from message content — if the required action (after hearing) is clearly code/research/docs, infer executor (cli or cowork based on execution_environment). If unclear or requires human judgment → `human` (default, re-evaluated when unblocked).
+   - Executor: Determine from message content — if the required action (after hearing) is clearly code/research/docs → `ai`. If unclear or requires human judgment → `human` (default, re-evaluated when unblocked).
    - Assignee: `[current_user]`
    - Acceptance Criteria: Derive from message content. Fallback: `"[DRAFT-AC] Determine required action from {requester_name}'s response and complete it (update after hearing)."` — use the protocol's reserved `[DRAFT-AC]` string, not a free-form `[DRAFT — ...]` variant: only the reserved strings are recognized by the Layer 1 check and by monitoring's debt list, so a near-miss spelling silently escapes both.
 
@@ -123,10 +123,7 @@ Source: slack DM from @alice at 2026-04-10 09:15
   - no valid `Quality Verdict` can travel in the same create payload (e.g. the user edited the draft after review and it was not re-reviewed).
 
   Backlog is a valid resting place. Creating at Ready in any of these cases produces a task that immediately fails its own gate, which is worse than an honest Backlog.
-- Executor: Determine from environment and context:
-  - `execution_environment = "cowork"`: Default for AI-executed tasks is `cowork`
-  - `execution_environment = "claude-desktop"`: Default for AI-executed tasks is `claude-desktop`
-  - `execution_environment = "cli"`: Code work → `cli`, external integrations → `claude-desktop`
+- Executor: `ai` for work an agent can do on its own (the category's definition); `human` when the message asks for something only a person can do.
 - Assignee: `[current_user]`
 - Working Directory: Empty (user sets later)
 

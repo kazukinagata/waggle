@@ -126,7 +126,7 @@ If the analysis script is not available (no bash, no jq), compute the metrics ma
 
 3. **Blocked**: List all Blocked tasks (from Query B) with assignee names, priority, and age. Sort by age descending.
 
-4. **Executor Ratio**: Count tasks by executor value (human, cli, claude-desktop, cowork, unset) across three slices: all tasks, Done only, non-Done only.
+4. **Executor Ratio**: Count tasks by executor (ai, human, unset, other) across three slices: all tasks, Done only, non-Done only. The runtime names used before waggle 6.0.0 (cli, claude-code, claude-desktop, cowork) count as ai.
 
 5. **Acknowledgment Status**: Find tasks where `Acknowledged At` is null AND `Assignee` is non-empty AND `Issuer` person IDs do not overlap with `Assignee` person IDs (i.e., assigned by someone else and not yet seen). List with title, assignee name, issuer name, and days since task creation.
 
@@ -254,7 +254,7 @@ Table: Title | Assignee | Priority | Age (days)
 ## 4. Executor Ratio
 Table: Executor | All | Done | Active (non-Done)
   (show both counts and percentages)
-  Compute AI ratio = (cli + claude-code + claude-desktop + cowork) / total
+  Compute AI ratio = ai / total
 
 ## 5. Acknowledgment Status
 Table: Title | Assignee | Issuer | Unacknowledged Days | Status

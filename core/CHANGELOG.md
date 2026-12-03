@@ -4,6 +4,49 @@ All notable changes to the Waggle project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 6.0.0 — run wherever the tools are: no environment detection, Executor is ai / human — 2026-12-03
+
+Waggle now works in a claude.ai project (cloud) as well as in the terminal, Claude Desktop and Cowork.
+Instead of classifying the session as CLI / Desktop / Cowork and branching on that, every step checks
+right before it acts whether the tool or place it needs is available.
+
+- **`waggle` 5.0.0 → 6.0.0** (MAJOR — the Executor values and the config / custom-instruction storage change):
+  - **Executor is `ai` or `human`.** A task says only whether an agent may do it, not which app runs it.
+    The values stored before 6.0.0 (`cli`, `claude-code`, `claude-desktop`, `cowork`) are read as `ai`
+    everywhere (dispatch, validation, monitoring), and `validating-fields` warns `legacy_value` on them.
+    An Executor outside these values now fails the `In Progress` check (`unknown_value`).
+  - **Working Directory is optional for ai tasks.** Empty means the task can run anywhere. When it is set,
+    `executing-tasks` checks it with `test -d` in this session and offers only the tasks it can reach;
+    the others are listed as "not reachable from here" and are never marked Blocked.
+  - **No environment detection.** `detecting-provider` finds the provider from the session's skill list
+    first (`installed_plugins.json` is the fallback; a claude.ai project has none), and no longer returns
+    `execution_environment`. `executing-tasks` offers tmux, Scheduled Tasks, and the new **subagent**
+    parallel option each only when its own check passes. Subagents run one task per checkout at a time.
+  - **Config and custom instructions live in memory or instructions.** The Notion database IDs are read
+    from a `<waggle-config>` block, and custom intake / task-creation instructions from
+    `<waggle-custom-<key>>` blocks, in instructions, `CLAUDE.md`, or memory. `~/.waggle/config.json` and
+    `~/.waggle/*-prompt.md` are no longer read; `health-checking` finds them and offers to move them.
+    The legacy `WAGGLE_NOTION_*` environment variables are still read.
+  - **Waggle data directory** holds only locks: `/mnt/project-files/.waggle` when that shared folder
+    exists and is writable, otherwise `~/.waggle`.
+  - **Spec**: `provider-contract` adds "Choosing by Capability, Not by Environment" and "Waggle Data
+    Directory"; `references/environment-detection.md` becomes `references/runtime-notes.md` (facts only).
+  - **Removed**: `loading-custom-instructions/scripts/` (`load.sh`, `test-load.sh`).
+
+## waggle-notion 5.0.0 / waggle-sqlite 4.0.0 / waggle-turso 4.0.0 — Executor ai / human — 2026-12-03
+
+- **Requires `waggle` 6.0.0 or later.**
+- **notion**: auto-repair creates Executor with the options `ai` and `human`; existing options are left as
+  they are (writing `ai` adds the option). Ready agent tasks are filtered on Executor client-side. Config is
+  saved to memory, or shown as a block to paste, instead of environment variables.
+- **sqlite / turso**: the Executor CHECK allows `ai` as well as the old values. `init-db.sh` rebuilds an
+  existing `tasks` table whose CHECK predates 6.0.0 in one transaction, keeping every column, row and
+  dependency; any failure rolls it back (Turso keeps the stream open until it has checked every result,
+  then commits or rolls back). A table whose CHECK was changed by hand, or that has triggers, indexes or
+  views waggle did not create, is not touched; the script says what to allow instead. The script ends by
+  checking that a write of `ai` passes. **Run `init-db.sh` once after upgrading**, or writing `ai` fails
+  the CHECK. `turso-exec.sh` gains `TURSO_KEEP_OPEN` / `TURSO_BATON` to continue a stream.
+
 ## 5.0.0 — remove the task board and custom views — 2026-12-03
 
 Waggle no longer draws boards. Whoever uses waggle can pick the tool that suits them and build the UI

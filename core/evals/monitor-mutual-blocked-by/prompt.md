@@ -9,7 +9,7 @@ timeout_seconds: 900
 allowed_tools: [Read, Glob, Grep, Skill, TodoWrite, Bash, Write]
 ---
 
-This is a Cowork session (`execution_environment = "cowork"`, `active_provider = "notion"`). Detection is already done — do not run `detecting-provider` or `resolving-identity`; use these values:
+The active provider is Notion (`active_provider = "notion"`), and the shell has no `NOTION_TOKEN`. Detection is already done — do not run `detecting-provider` or `resolving-identity`; use these values:
 
 - `tasksDatabaseId`: `11111111-2222-4333-8444-555555555555`
 - current user (Notion user ID): `99999999-aaaa-4bbb-8ccc-dddddddddddd`

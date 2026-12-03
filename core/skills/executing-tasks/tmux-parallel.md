@@ -30,15 +30,17 @@ trap 'tmux select-pane -t "$PANE_ID" -T "CRASHED: $TASK_TITLE"; \
   printf "{\"task_id\":\"%s\",\"status\":\"crashed\"}\n" "$TASK_ID" \
   > "$SDIR/task-$IDX.status.json"' EXIT
 
-# Working Directory validation
-if [ ! -d "<working-directory>" ]; then
+# Working Directory validation (an empty Working Directory means the task can run anywhere:
+# stay in the session's current folder)
+WORKDIR="<working-directory>"
+if [ -n "$WORKDIR" ] && [ ! -d "$WORKDIR" ]; then
   tmux select-pane -t "$PANE_ID" -T "ERROR: $TASK_TITLE (no workdir)"
   printf "{\"task_id\":\"%s\",\"status\":\"error\",\"message\":\"Working directory not found\"}\n" \
     "$TASK_ID" > "$SDIR/task-$IDX.status.json"
   trap - EXIT; exit 1
 fi
 
-cd "<working-directory>"
+if [ -n "$WORKDIR" ]; then cd "$WORKDIR"; fi
 
 # Branch checkout (only if Branch field is set)
 # if [ -n "<branch>" ]; then

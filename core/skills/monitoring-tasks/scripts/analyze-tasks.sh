@@ -210,14 +210,16 @@ def pct($field; $total):
 ) as $blocked_list |
 
 # === Dimension 4: Executor Ratio ===
+# Executor says who does the task (ai / human). The runtime names used before
+# waggle 6.0.0 (cli / claude-code / claude-desktop / cowork) count as ai; any
+# other value is counted as "other" so it is visible instead of silently dropped.
+def is_ai: . == "ai" or . == "cli" or . == "claude-code" or . == "claude-desktop" or . == "cowork";
 def executor_counts:
   {
+    ai: map(select(.executor | is_ai)) | length,
     human: map(select(.executor == "human")) | length,
-    cli: map(select(.executor == "cli")) | length,
-    "claude-code": map(select(.executor == "claude-code")) | length,
-    "claude-desktop": map(select(.executor == "claude-desktop")) | length,
-    cowork: map(select(.executor == "cowork")) | length,
-    unset: map(select(.executor == "N/A")) | length
+    unset: map(select(.executor == "N/A")) | length,
+    other: map(select((.executor | is_ai | not) and .executor != "human" and .executor != "N/A")) | length
   };
 
 # === Dimension 5: Acknowledgment Status ===

@@ -53,6 +53,11 @@ RESULT=$(jq --arg target "$TARGET_STATUS" --arg code_keywords "$CODE_KEYWORDS_PA
   (.assigneeCount // 0) as $assignee_count |
   (.priority // null) as $priority |
   (.executor // null) as $executor |
+  # Executor says who does the task: "ai" or "human". Values from before 6.0.0 named
+  # a runtime (cli / claude-code / claude-desktop / cowork); they are read as "ai" so
+  # stored data keeps working until it is rewritten.
+  ($executor == "ai" or $executor == "cli" or $executor == "claude-code" or $executor == "claude-desktop" or $executor == "cowork") as $is_ai |
+  ($executor == "cli" or $executor == "claude-code" or $executor == "claude-desktop" or $executor == "cowork") as $is_legacy_executor |
   (.workingDirectory // "") as $workdir |
   (.branch // "") as $branch |
   (.agentOutput // "") as $agent_output |
@@ -148,9 +153,8 @@ RESULT=$(jq --arg target "$TARGET_STATUS" --arg code_keywords "$CODE_KEYWORDS_PA
       (if $executor == null
        then $errors + [{"field":"Executor","rule":"required_set","message":"Executor must be set before dispatch."}]
        else $errors end) as $errors |
-      # Working Directory for AI executors
-      (if ($executor == "cli" or $executor == "claude-code" or $executor == "claude-desktop" or $executor == "cowork") and ($workdir | length) == 0
-       then $errors + [{"field":"Working Directory","rule":"required_for_ai","message":"Working Directory is required for AI executor (\($executor))."}]
+      (if $executor != null and ($is_ai | not) and $executor != "human"
+       then $errors + [{"field":"Executor","rule":"unknown_value","message":"Executor must be \"ai\" or \"human\" (got \"\($executor)\")."}]
        else $errors end) as $errors |
       $errors
      else $errors end) as $errors |
@@ -170,23 +174,27 @@ RESULT=$(jq --arg target "$TARGET_STATUS" --arg code_keywords "$CODE_KEYWORDS_PA
     (if ($verdict | test("\\S")) | not
      then $warnings + [{"field":"Quality Verdict","rule":"verdict_recommended","message":"No Quality Verdict supplied for \($target). A fresh reviewing-quality PASS should be produced and written in the same update as the Status change."}]
      else $warnings end) as $warnings |
-    (if $target == "In Progress" and $executor == "cli" and ($branch | length) == 0
+    (if $is_legacy_executor
+     then $warnings + [{"field":"Executor","rule":"legacy_value","message":"Executor \"\($executor)\" is a value from before waggle 6.0.0 and is read as \"ai\". Write \"ai\" when you next update this task."}]
+     else $warnings end) as $warnings |
+    (if $target == "In Progress" and $is_ai and ($workdir | length) > 0 and ($branch | length) == 0
      then $warnings + [{"field":"Branch","rule":"recommended","message":"Branch is not set. Task will run on current branch."}]
      else $warnings end) as $warnings |
     # Working Directory warning for AI code tasks at Ready.
     # We heuristically check whether description, AC, or plan mention any
     # code-related keyword from config/code-task-keywords.txt. This is a
-    # best-effort early signal — it becomes a hard error on In Progress.
+    # best-effort nudge only: an empty Working Directory is valid and means the
+    # task can run anywhere.
     (if $target == "Ready"
-        and ($executor == "cli" or $executor == "claude-desktop" or $executor == "claude-code" or $executor == "cowork")
+        and $is_ai
         and ($workdir | length) == 0
         and ($code_keywords | length) > 0
         and (($desc + " " + $ac + " " + $plan) | test("\\b(" + $code_keywords + ")\\b"; "i"))
-     then $warnings + [{"field":"Working Directory","rule":"recommended_code_task","message":"Working Directory is not set. AI code tasks need a working directory before dispatch — consider setting it now."}]
+     then $warnings + [{"field":"Working Directory","rule":"recommended_code_task","message":"Working Directory is not set. This looks like code work; without a Working Directory the task will run wherever it is picked up — set it if the work needs a particular folder."}]
      else $warnings end) as $warnings |
     # Repository recommendation for AI code tasks at Ready.
     (if $target == "Ready"
-        and ($executor == "cli" or $executor == "claude-desktop" or $executor == "claude-code" or $executor == "cowork")
+        and $is_ai
         and ($repository | length) == 0
         and ($code_keywords | length) > 0
         and (($desc + " " + $ac + " " + $plan) | test("\\b(" + $code_keywords + ")\\b"; "i"))
@@ -208,7 +216,7 @@ RESULT=$(jq --arg target "$TARGET_STATUS" --arg code_keywords "$CODE_KEYWORDS_PA
 
   elif $target == "Done" then
     # Helper: is this an AI executor task with empty Agent Output?
-    (($executor == "cli" or $executor == "claude-desktop" or $executor == "claude-code" or $executor == "cowork") and ($agent_output | length) == 0) as $ai_missing_output |
+    ($is_ai and ($agent_output | length) == 0) as $ai_missing_output |
     # Legacy tasks keep it as a warning; new tasks get a hard error.
     (if $ai_missing_output and $is_legacy_task
      then $warnings + [{"field":"Agent Output","rule":"legacy_recommended","message":"Agent Output is empty for AI executor (legacy task — created before \($agent_output_required_from), not enforced)."}]

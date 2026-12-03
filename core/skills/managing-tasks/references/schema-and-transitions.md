@@ -12,7 +12,7 @@
 | Status | select | Backlog / Ready / In Progress / In Review / Done / Blocked / Cancelled |
 | Blocked By | relation | Self-relation (dependency). Empty or all blockers Done = actionable |
 | Priority | select | Urgent / High / Medium / Low |
-| Executor | select | cli / claude-desktop / cowork / human |
+| Executor | select | ai / human (legacy cli / claude-code / claude-desktop / cowork are read as ai) |
 | Requires Review | checkbox | On → must pass In Review. Off → can go directly to Done |
 | Execution Plan | rich_text | Orchestrator's plan written before dispatch. write-once |
 | Working Directory | rich_text | Absolute path to the working directory |
