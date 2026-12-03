@@ -168,6 +168,14 @@ FAKE_DB="$WORK/e12.db" FAKE_FK=1 FAKE_FAIL="^PRAGMA foreign_keys=OFF" bash "$WOR
 [ "$(sq "$WORK/e1.db" "SELECT COUNT(*) FROM sqlite_master WHERE name='waggle_deps_backup'")" = 0 ] && ok "no dependency backup left after a migration" || no "no dependency backup left after a migration" "still there"
 [ "$(sq "$WORK/e12.db" "SELECT COUNT(*) FROM sqlite_master WHERE name='waggle_deps_backup'")" = 0 ] && ok "dependency backup removed" || no "dependency backup removed" "still there"
 
+# The restore fails after a cascading DROP: the backup is kept, and the next run puts the rows back.
+pre6_db "$WORK/e13.db"; sq "$WORK/e13.db" "DELETE FROM tasks WHERE id='d'" >/dev/null
+FAKE_DB="$WORK/e13.db" FAKE_FK=1 FAKE_FAIL="^PRAGMA foreign_keys=OFF|^INSERT OR IGNORE INTO task_dependencies" bash "$WORK/init-db.sh" >/dev/null 2>&1
+[ "$(sq "$WORK/e13.db" "SELECT * FROM waggle_deps_backup")" = "b|a" ] && ok "restore fails -> backup kept" || no "restore fails -> backup kept" "$(sq "$WORK/e13.db" "SELECT * FROM waggle_deps_backup")"
+init "$WORK/e13.db"
+[ "$(sq "$WORK/e13.db" "SELECT * FROM task_dependencies")" = "b|a" ] && [ "$(sq "$WORK/e13.db" "SELECT COUNT(*) FROM sqlite_master WHERE name='waggle_deps_backup'")" = 0 ] \
+  && ok "restore fails -> next run restores and drops the backup" || no "restore fails -> next run restores and drops the backup" "$(sq "$WORK/e13.db" "SELECT * FROM task_dependencies")"
+
 # Another run holds the migration lock: this run changes nothing and says so.
 pre6_db "$WORK/e7.db"; sq "$WORK/e7.db" "CREATE TABLE waggle_migration_lock (id INTEGER)" >/dev/null
 before="$(sq "$WORK/e7.db" "$ROWS")"

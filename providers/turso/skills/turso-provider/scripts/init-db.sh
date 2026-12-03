@@ -43,15 +43,29 @@ esac
 # restore_deps: put back task_dependencies rows saved before the swap (a DROP TABLE tasks
 # with foreign keys on would have cascade-deleted them), then drop the backup.
 restore_deps() {
-  [ "$(value "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='waggle_deps_backup'")" = "1" ] || return 0
-  "$SCRIPT_DIR/turso-exec.sh" "INSERT OR IGNORE INTO task_dependencies SELECT * FROM waggle_deps_backup" "DROP TABLE waggle_deps_backup" | all_ok \
-    || { echo "Error: could not restore task_dependencies from waggle_deps_backup. The backup is kept; copy its rows back by hand." >&2; return 1; }
+  local has
+  has=$(value "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='waggle_deps_backup'")
+  case "$has" in
+    0) return 0 ;;
+    1) ;;
+    *) echo "Error: could not check for a task_dependencies backup (got: $has)." >&2; return 1 ;;
+  esac
+  # Drop the backup only after its rows are back: the pipeline would run a DROP even
+  # after a failed INSERT in the same request.
+  "$SCRIPT_DIR/turso-exec.sh" "INSERT OR IGNORE INTO task_dependencies SELECT * FROM waggle_deps_backup" | all_ok \
+    || { echo "Error: could not restore task_dependencies from waggle_deps_backup. The backup is kept; run init-db.sh again, or copy its rows back by hand." >&2; return 1; }
+  "$SCRIPT_DIR/turso-exec.sh" "DROP TABLE waggle_deps_backup" | all_ok \
+    || echo "Warning: task_dependencies is restored, but the backup table waggle_deps_backup could not be dropped. Drop it by hand." >&2
 }
 if [ "$has_tasks" = "0" ] && [ "$has_copy" = "1" ]; then
   if ! "$SCRIPT_DIR/turso-exec.sh" "ALTER TABLE tasks_v6 RENAME TO tasks" | all_ok; then
     echo "Error: the tasks table is in tasks_v6 after an interrupted rebuild, and renaming it back failed. Rename tasks_v6 to tasks by hand." >&2
     exit 1
   fi
+fi
+# A run that stopped after the swap but before putting the dependencies back left them in
+# waggle_deps_backup: restore them now, whatever the rest of this run does.
+if [ "$has_tasks" = "1" ] || [ "$has_copy" = "1" ]; then
   restore_deps || exit 1
 fi
 

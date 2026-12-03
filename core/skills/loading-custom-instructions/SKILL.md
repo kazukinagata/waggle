@@ -74,11 +74,12 @@ The lookup reads the agent's own context, so it is done by the agent, not by a s
 2. If none is in context and this session has a memory you can search (a memory
    directory or a memory search tool), search it for `waggle-custom-<key>` and read the
    entry that holds the block.
-3. If exactly one non-empty block is found, set `custom_<key>_instructions` to the text
-   between the tags (trim surrounding whitespace).
-4. If several blocks for the same key are found, use the one that names the current user
-   (e.g. a heading or line saying whose rules they are) when exactly one does; otherwise
-   ask the user which to use. A shared project memory can hold rules for several people.
+3. Drop the blocks that name another person as their owner (a heading or line saying whose
+   rules they are): a shared project memory can hold one member's personal rules, which do
+   not apply to the others. A block that names no one applies to everyone.
+4. If exactly one non-empty block is left, set `custom_<key>_instructions` to the text
+   between the tags (trim surrounding whitespace). If several are left, use the one that
+   names the current user when exactly one does; otherwise ask the user which to use.
 5. If none is found or the block is empty, set `custom_<key>_instructions = null`.
 
 ## Usage Scope (IMPORTANT)

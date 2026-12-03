@@ -129,12 +129,12 @@ method only when its check passes right now:
 | Option | Offer when | Description |
 |--------|------------|-------------|
 | One at a time (Recommended) | always | Select one task and execute in the current session |
-| tmux parallel execution | `command -v tmux` succeeds **and** the shell is inside a tmux session (`$TMUX` set) or attached to the user's own terminal (`$TERM_PROGRAM` set) | Execute multiple tasks simultaneously in tmux panes the user can watch |
+| tmux parallel execution | `command -v tmux` and `command -v claude` succeed **and** the shell is inside a tmux session (`$TMUX` set) or attached to the user's own terminal (`$TERM_PROGRAM` set) | Execute multiple tasks simultaneously in tmux panes the user can watch |
 | Scheduled Task parallel creation | a scheduled-task creation tool (`create_scheduled_task`) is available | Register each task as a one-time Scheduled Task (fireAt) for parallel execution |
 | Subagent parallel execution | the subagent tool is available | Run several tasks at once as subagents of this session; this session records their results |
 
 Run the shell checks in one Bash call, for example
-`command -v tmux >/dev/null && { [ -n "${TMUX:-}" ] || [ -n "${TERM_PROGRAM:-}" ]; } && echo tmux-ok`.
+`command -v tmux >/dev/null && command -v claude >/dev/null && { [ -n "${TMUX:-}" ] || [ -n "${TERM_PROGRAM:-}" ]; } && echo tmux-ok`.
 tmux merely being installed is not enough: in a sandbox or a remote container the panes
 would be invisible to the user (see the `provider-contract` skill's runtime notes).
 
