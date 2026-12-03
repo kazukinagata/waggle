@@ -328,7 +328,7 @@ schema, with the input aliases `parentTaskId` / `groupAnchorId` for the single-v
 | team | `team` |
 | assignee | `assignee` (JSON array) |
 | attachments | `attachments` (JSON array of `{url, name, mime_type?, size?}`; `supportsFileHosting=false` — externally-hosted URLs only) |
-| issuer | `issuer` (single user ID string; auto-populated by Create Task template, v2.8.1+) |
+| issuer | `issuer` — stored as a single user ID string (auto-populated by Create Task template, v2.8.1+); whoever builds the task JSON wraps it as `{ "id": <value>, "name": <value> }` |
 | (empty string) | `url` |
 | sprint_id | `sprintId` |
 | complexity_score | `complexityScore` |

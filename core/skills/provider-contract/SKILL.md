@@ -130,7 +130,11 @@ Map each stored field to its key in the flat task JSON that core skills build as
 provider-neutral input (e.g. `monitoring-tasks`, `validating-fields`).
 
 Requirements:
-- A "Task Field Mapping" section with one row per stored field and its key.
+- A "Task Field Mapping" section with one row per stored field that appears in the task JSON,
+  and its key. Query-only fields (`branch`, `sourceMessageId`; see task-schema § Query-Only
+  Fields) are not listed.
+- When the stored value has a different shape from the canonical one (e.g. Issuer stored as a
+  plain string), the row says how to convert it.
 - The keys are the canonical field keys from `references/task-schema.md`, except for the
   single-value relations, which use the input aliases `parentTaskId` and `groupAnchorId`
   instead of `parentTask` and `groupAnchor` (see task-schema § JSON keys). `blockedBy` keeps
