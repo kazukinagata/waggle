@@ -994,11 +994,11 @@ On completion, perform the following:
 
 ## Task Field Mapping
 
-How each stored field maps to the canonical task JSON keys (see the `provider-contract` skill's
-task schema). Skills that normalize tasks into provider-neutral input (e.g. `monitoring-tasks`)
-use this table.
+How each stored field maps to its key in the flat task JSON that core skills build as
+provider-neutral input (e.g. `monitoring-tasks`). Keys follow the `provider-contract` skill's task
+schema, with the input aliases `parentTaskId` / `groupAnchorId` for the single-value relations.
 
-| Notion Property | Canonical Field |
+| Notion Property | Task JSON Key |
 |---|---|
 | `id` (page ID) | `id` |
 | Title | `title` |

@@ -21,13 +21,17 @@ at a `localhost` the user could not open.
     server after a change.
   - **`troubleshooting`**: the "Views not updating" check is gone.
   - **Spec**: `provider-contract` replaces the required "View Server Data Push" section with "Task
-    Field Mapping" — the same table of stored fields to canonical JSON keys, which `monitoring-tasks`
-    uses to normalize tasks. The `TasksResponse` shape and the "Fetch All Tasks for view server push"
+    Field Mapping" — the same table of stored fields to the keys of the flat task JSON (canonical keys,
+    with the `parentTaskId` / `groupAnchorId` input aliases), which `monitoring-tasks` uses to
+    normalize tasks. The `TasksResponse` shape and the "Fetch All Tasks for view server push"
     requirement are dropped.
 
-## waggle-notion 3.11.1 / waggle-sqlite 2.5.1 / waggle-turso 2.5.1 — no view server push — 2026-12-03
+## waggle-notion 4.0.0 / waggle-sqlite 3.0.0 / waggle-turso 3.0.0 — no view server push — 2026-12-03
 
-- "Pushing Data to View Server" is removed. Its field table stays, renamed "Task Field Mapping".
+- **Requires `waggle` 5.0.0 or later.** "Pushing Data to View Server" is removed, and waggle 4.x's
+  `viewing-tasks` loads the board through that section, so a 4.x core with these providers opens an
+  empty board. Update core and providers together.
+- The section's field table stays, renamed "Task Field Mapping".
 
 ## 4.3.0 — Parent Task and Blocked By point one way only — 2026-12-02
 

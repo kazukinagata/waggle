@@ -126,13 +126,15 @@ Requirements:
 
 ### 6. Task Field Mapping
 
-Map each stored field to its canonical task JSON key, so core skills can normalize tasks into
-provider-neutral input (e.g. `monitoring-tasks`).
+Map each stored field to its key in the flat task JSON that core skills build as
+provider-neutral input (e.g. `monitoring-tasks`, `validating-fields`).
 
 Requirements:
-- A "Task Field Mapping" section with one row per stored field and its canonical key (see
-  `references/task-schema.md`).
-- Relation fields map to ID keys (`blockedBy`, `parentTaskId`, `groupAnchorId`).
+- A "Task Field Mapping" section with one row per stored field and its key.
+- The keys are the canonical field keys from `references/task-schema.md`, except for the
+  single-value relations, which use the input aliases `parentTaskId` and `groupAnchorId`
+  instead of `parentTask` and `groupAnchor` (see task-schema § JSON keys). `blockedBy` keeps
+  its canonical name.
 
 ### 7. On Completion Template
 
