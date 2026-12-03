@@ -3,7 +3,7 @@
 Loaded when the user chooses "Subagent parallel execution" in executing-tasks. Offered only when
 the subagent tool is available in the session.
 
-Parallelism stays inside the current session, as one `task-agent` subagent per task. This is the
+Parallelism stays inside the current session, as one subagent per task. This is the
 method that works where the user cannot watch tmux panes and there are no Scheduled Tasks (a
 claude.ai project, for one). The orchestrator — this session — owns every write to the data
 store; the subagents only do the work and report back. Every task here passed the Working
@@ -17,10 +17,10 @@ Keep the rest for a later run.
 
 Subagents share this session's filesystem, so two tasks that work in the same checkout would
 overwrite each other's edits and branch switches. Before launching, group the chosen tasks by
-checkout in one Bash call: for a task with a Working Directory, its checkout is
-`git -C "<Working Directory>" rev-parse --show-toplevel 2>/dev/null`, or the folder itself
-when that prints nothing; every task without a Working Directory shares this session's
-current folder. Run at most one task per checkout at a time: launch the first task of each
+checkout in one Bash call. A task's folder is its Working Directory, or this session's current
+folder (`pwd`) when it has none; its checkout is
+`git -C "<folder>" rev-parse --show-toplevel 2>/dev/null`, or the folder itself when that
+prints nothing. Run at most one task per checkout at a time: launch the first task of each
 group now, and the next task of a group only after the previous one in that group has returned.
 
 ## Step 2: Dispatch Prompt Generation
@@ -48,9 +48,14 @@ For each chosen task:
 
 ## Step 4: Launch Subagents
 
-Launch one `task-agent` subagent per checkout group (Step 1) in the same turn, so that the
+Launch one subagent per checkout group (Step 1) in the same turn, so that the
 groups run concurrently, each with its task's dispatch prompt. Launch a group's next task when
-its previous one returns. After a launch succeeds, write
+its previous one returns.
+
+Use a subagent type that can edit files and run commands without asking for approval first
+(the general-purpose one), not `task-agent`: `task-agent` starts in plan mode and waits for a plan
+approval that this flow has no step for. The task's Execution Plan was approved when it became
+Ready, and the dispatch prompt carries it. After a launch succeeds, write
 `subagent:<task-title-slug>` to the task's Session Reference (slug rules as in
 `desktop-parallel.md`). If a launch fails, write the failure to Error Message and set Status →
 "Blocked" for that task; the others continue.

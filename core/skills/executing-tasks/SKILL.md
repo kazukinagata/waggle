@@ -58,7 +58,6 @@ Subtasks are eligible for execution regardless of their parent task's status. Th
 ### Phase 1: Fetch & Concurrency Check
 
 1. Query Ready tasks using the active provider's "Querying Tasks" section:
-   - **Auto-Acknowledge**: After fetching, for each task where `Acknowledged At` exists in the schema and is null, update it to the current ISO 8601 timestamp (silent, no user prompt).
    - Filter: Status = "Ready" AND Executor is an agent executor AND Assignee = `current_user.id`.
      An agent executor is `ai`, or one of the runtime names stored before waggle 6.0.0
      (`cli`, `claude-code`, `claude-desktop`, `cowork`), which are read as `ai`. Use the
@@ -84,6 +83,10 @@ its Working Directory, checked now:
     update the task and check again.
 
 Never mark an unreachable task Blocked: another session that can reach the folder may pick it up.
+
+**Auto-Acknowledge** (only the tasks kept above): for each kept task where `Acknowledged At`
+exists in the schema and is null, update it to the current ISO 8601 timestamp (silent, no user
+prompt). Unreachable tasks are not touched.
 
 ### Dispatch Readiness Check (hard gate)
 

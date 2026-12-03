@@ -20,6 +20,16 @@ all_ok() {
   jq -e '[.results[] | select(.response.type? != "close")] | all(.type == "ok")' >/dev/null
 }
 
+# Serialize runs. Two runs at once could interleave the Executor values rebuild (below) with
+# the recovery and CREATE TABLE IF NOT EXISTS steps of the other, and drop or strand the
+# table. The lock is a table whose creation fails while another run holds it, held from
+# here to the end of the script.
+if ! "$SCRIPT_DIR/turso-exec.sh" "CREATE TABLE waggle_migration_lock (id INTEGER)" | all_ok; then
+  echo "Error: another init-db.sh is running on this database (table waggle_migration_lock exists). Run this again when it has finished. If no other run is going, an earlier run stopped partway: run DROP TABLE waggle_migration_lock, then run this again." >&2
+  exit 1
+fi
+trap '"$SCRIPT_DIR/turso-exec.sh" "DROP TABLE IF EXISTS waggle_migration_lock" > /dev/null || true' EXIT
+
 # Finish an Executor values rebuild (below) that stopped after dropping the old table
 # and before renaming the copy. This must run before CREATE TABLE IF NOT EXISTS tasks,
 # which would otherwise create an empty tasks table next to the copy.
@@ -174,23 +184,10 @@ case "$need" in
       exit 1
     fi
     # The rebuild recreates only waggle's own indexes, so a trigger or another index on
-    # tasks would be lost silently. Stop instead.
-    if [ "$(value "SELECT COUNT(*) FROM sqlite_master WHERE tbl_name='tasks' AND (type='trigger' OR (type='index' AND sql IS NOT NULL AND name NOT IN ('idx_tasks_status','idx_tasks_priority','idx_tasks_executor','idx_tasks_sprint','idx_tasks_group_anchor')))")" != "0" ]; then
-      echo "Error: the tasks table has triggers or indexes waggle did not create, and rebuilding it would drop them, so it was not rebuilt. Allow 'ai' in its Executor check by hand: $NEW_CHECK" >&2
+    # tasks would be lost silently, and a view reading tasks makes the rename fail. Stop instead.
+    if [ "$(value "SELECT COUNT(*) FROM sqlite_master WHERE (tbl_name='tasks' AND (type='trigger' OR (type='index' AND sql IS NOT NULL AND name NOT IN ('idx_tasks_status','idx_tasks_priority','idx_tasks_executor','idx_tasks_sprint','idx_tasks_group_anchor')))) OR (type IN ('view','trigger') AND tbl_name <> 'tasks' AND instr(lower(sql), 'tasks') > 0)")" != "0" ]; then
+      echo "Error: the tasks table has triggers or indexes waggle did not create, or views or triggers that read it, and rebuilding it would drop or break them, so it was not rebuilt. Allow 'ai' in its Executor check by hand: $NEW_CHECK" >&2
       exit 1
-    fi
-    # Serialize: two runs swapping at once could drop the table the other just renamed in.
-    # The lock is a table whose creation fails while another run holds it.
-    if ! "$SCRIPT_DIR/turso-exec.sh" "CREATE TABLE waggle_migration_lock (id INTEGER)" | all_ok; then
-      echo "Error: another init-db.sh is rebuilding the tasks table (table waggle_migration_lock exists). Run this again when it has finished. If no other run is going, an earlier run stopped partway: run DROP TABLE waggle_migration_lock, then run this again." >&2
-      exit 1
-    fi
-    unlock() { "$SCRIPT_DIR/turso-exec.sh" "DROP TABLE IF EXISTS waggle_migration_lock" > /dev/null || true; }
-    trap unlock EXIT
-    # Re-check under the lock: a run that finished just before may have rebuilt it already.
-    if [ "$(value "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='tasks' AND instr(sql, $OLD_LIT) > 0")" != "1" ]; then
-      echo "Turso database initialized."
-      exit 0
     fi
     "$SCRIPT_DIR/turso-exec.sh" "DROP TABLE IF EXISTS tasks_v6" | all_ok \
       || { echo "Error: could not clear a leftover tasks_v6 table; nothing was changed." >&2; exit 1; }

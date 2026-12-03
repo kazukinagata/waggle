@@ -122,9 +122,9 @@ if [ "$(sqlite3 "$DB_PATH" "SELECT COUNT(*) FROM sqlite_master WHERE type='table
     exit 1
   fi
   # The rebuild recreates only waggle's own indexes, so a trigger or another index on
-  # tasks would be lost silently. Stop instead.
-  if [ "$(sqlite3 "$DB_PATH" "SELECT COUNT(*) FROM sqlite_master WHERE tbl_name='tasks' AND (type='trigger' OR (type='index' AND sql IS NOT NULL AND name NOT IN ('idx_tasks_status','idx_tasks_priority','idx_tasks_executor','idx_tasks_sprint','idx_tasks_group_anchor')));")" != "0" ]; then
-    echo "Error: the tasks table has triggers or indexes waggle did not create, and rebuilding it would drop them, so it was not rebuilt. Allow 'ai' in its Executor check by hand: $NEW_CHECK" >&2
+  # tasks would be lost silently, and a view reading tasks makes the rename fail. Stop instead.
+  if [ "$(sqlite3 "$DB_PATH" "SELECT COUNT(*) FROM sqlite_master WHERE (tbl_name='tasks' AND (type='trigger' OR (type='index' AND sql IS NOT NULL AND name NOT IN ('idx_tasks_status','idx_tasks_priority','idx_tasks_executor','idx_tasks_sprint','idx_tasks_group_anchor')))) OR (type IN ('view','trigger') AND tbl_name <> 'tasks' AND instr(lower(sql), 'tasks') > 0);")" != "0" ]; then
+    echo "Error: the tasks table has triggers or indexes waggle did not create, or views or triggers that read it, and rebuilding it would drop or break them, so it was not rebuilt. Allow 'ai' in its Executor check by hand: $NEW_CHECK" >&2
     exit 1
   fi
   sqlite3 "$DB_PATH" "DROP TABLE IF EXISTS tasks_v6;"

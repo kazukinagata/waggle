@@ -142,6 +142,16 @@ before="$(sq "$WORK/e6.db" "$ROWS")"
 init "$WORK/e6.db" && no "custom trigger -> init fails" "exit 0" || unchanged "custom trigger -> init fails, nothing changed" "$WORK/e6.db" "$before"
 [ "$(sq "$WORK/e6.db" "SELECT COUNT(*) FROM sqlite_master WHERE type='trigger'")" = 1 ] && ok "custom trigger -> trigger kept" || no "custom trigger -> trigger kept" "dropped"
 
+pre6_db "$WORK/e9.db"; sq "$WORK/e9.db" "CREATE VIEW ready AS SELECT id FROM tasks" >/dev/null
+before="$(sq "$WORK/e9.db" "$ROWS")"
+init "$WORK/e9.db" && no "view on tasks -> init fails" "exit 0" || unchanged "view on tasks -> init fails, nothing changed" "$WORK/e9.db" "$before"
+
+# A held lock also keeps the interrupted-rebuild recovery from running alongside another run.
+pre6_db "$WORK/e10.db"; sq "$WORK/e10.db" "ALTER TABLE tasks RENAME TO tasks_v6" >/dev/null; sq "$WORK/e10.db" "CREATE TABLE waggle_migration_lock (id INTEGER)" >/dev/null
+init "$WORK/e10.db" && no "lock held -> recovery waits" "exit 0" \
+  || { [ "$(sq "$WORK/e10.db" "SELECT COUNT(*) FROM sqlite_master WHERE name='tasks'")" = 0 ] && ok "lock held -> recovery waits" || no "lock held -> recovery waits" "tasks created or renamed"; }
+[ "$(sq "$WORK/e1.db" "SELECT COUNT(*) FROM sqlite_master WHERE name='waggle_migration_lock'")" = 0 ] && [ "$(sq "$WORK/fresh.db" "SELECT COUNT(*) FROM sqlite_master WHERE name='waggle_migration_lock'")" = 0 ] && ok "no lock left after plain runs" || no "no lock left after plain runs" "lock left"
+
 # Another run holds the migration lock: this run changes nothing and says so.
 pre6_db "$WORK/e7.db"; sq "$WORK/e7.db" "CREATE TABLE waggle_migration_lock (id INTEGER)" >/dev/null
 before="$(sq "$WORK/e7.db" "$ROWS")"

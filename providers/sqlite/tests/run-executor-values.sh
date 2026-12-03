@@ -11,6 +11,7 @@
 # 5. A table with no Executor check is left alone.
 # 6. A failure inside the rebuild leaves the old table and its rows in place.
 # 7. A table with a trigger or index waggle did not create is not rebuilt (it would be lost).
+# 8. Nor is one that a view reads (the rename would fail).
 #
 # Requires bash, sqlite3. Exit 0 only if every case passes.
 set -u
@@ -116,6 +117,17 @@ fi
 [ "$(q "$TRG" "SELECT COUNT(*) FROM sqlite_master WHERE type='trigger' AND name='tasks_audit';")" = 1 ] \
   && [ "$(q "$TRG" "SELECT id,executor FROM tasks;")" = "a|cli" ] \
   && ok "custom trigger -> trigger and rows kept" || no "custom trigger -> trigger and rows kept" "changed"
+
+# --- 8. a view that reads tasks stops the rebuild with a message ------------------------
+VW="$WORK/view.db"
+sqlite3 "$VW" "CREATE TABLE tasks (id TEXT PRIMARY KEY, title TEXT NOT NULL, status TEXT, priority TEXT, executor TEXT CHECK(executor IN ('claude-desktop','cli','cowork','human')), sprint_id TEXT); CREATE VIEW ready AS SELECT id FROM tasks WHERE status='Ready'; INSERT INTO tasks(id,title,executor) VALUES ('a','A','cli');"
+if bash "$INIT" "$VW" >/dev/null 2>"$WORK/err"; then
+  no "view on tasks -> init fails" "init succeeded"
+else
+  grep -q "views or triggers that read it" "$WORK/err" && ok "view on tasks -> init fails with a message" || no "view on tasks -> init fails with a message" "$(cat "$WORK/err")"
+fi
+[ "$(q "$VW" "SELECT COUNT(*) FROM ready;")" = 0 ] && [ "$(q "$VW" "SELECT id,executor FROM tasks;")" = "a|cli" ] \
+  && ok "view on tasks -> view and rows kept" || no "view on tasks -> view and rows kept" "changed"
 
 echo "---- $PASS passed, $FAIL failed ----"
 [ "$FAIL" -eq 0 ]
