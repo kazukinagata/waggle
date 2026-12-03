@@ -60,8 +60,8 @@ Use a subagent type that can edit files and run commands without asking for appr
 approval that this flow has no step for. The task's Execution Plan was approved when it became
 Ready, and the dispatch prompt carries it. After a launch succeeds, write
 `subagent:<task-title-slug>` to the task's Session Reference (slug rules as in
-`desktop-parallel.md`). If a launch fails, write the failure to Error Message and set Status →
-"Blocked" for that task; the others continue.
+`desktop-parallel.md`). If a launch fails, keep the claim and run that task in this session after the
+others have returned, as the main flow's sequential fallback does; the others continue.
 
 ## Step 5: Record Results
 

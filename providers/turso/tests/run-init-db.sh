@@ -7,6 +7,8 @@
 # makes matching statements return a statement error inside the 200 response. FAKE_SHORT
 # (a regex) makes a matching SELECT-based statement act on one row only, standing in
 # for rows written while the copy ran. FAKE_FK=1 turns foreign keys on for each connection.
+# FAKE_AFTER (a regex) runs FAKE_AFTER_SQL right after a matching statement, standing in for
+# another session's write.
 #
 # Requires bash, jq, python3. Exit 0 only if every case passes.
 set -u
@@ -26,6 +28,7 @@ results = []
 for sql in sys.argv[1:]:
     if short and re.search(short, sql):
         sql = sql + " LIMIT 1"
+    after = os.environ.get("FAKE_AFTER")
     if fail and re.search(fail, sql):
         results.append({"type": "error", "error": {"message": "SQLite error: injected"}})
         continue
@@ -33,6 +36,8 @@ for sql in sys.argv[1:]:
         cur = db.execute(sql)
         rows = [[{"type": "text", "value": str(v)} for v in r] for r in cur.fetchall()]
         db.commit()
+        if after and re.search(after, sql):
+            db.execute(os.environ["FAKE_AFTER_SQL"]); db.commit()
         results.append({"type": "ok", "response": {"type": "execute", "result": {"cols": [], "rows": rows}}})
     except Exception as e:
         results.append({"type": "error", "error": {"message": str(e)}})
@@ -175,6 +180,13 @@ FAKE_DB="$WORK/e13.db" FAKE_FK=1 FAKE_FAIL="^PRAGMA foreign_keys=OFF|^INSERT OR 
 init "$WORK/e13.db"
 [ "$(sq "$WORK/e13.db" "SELECT * FROM task_dependencies")" = "b|a" ] && [ "$(sq "$WORK/e13.db" "SELECT COUNT(*) FROM sqlite_master WHERE name='waggle_deps_backup'")" = 0 ] \
   && ok "restore fails -> next run restores and drops the backup" || no "restore fails -> next run restores and drops the backup" "$(sq "$WORK/e13.db" "SELECT * FROM task_dependencies")"
+
+# Another session edits a task after the copy: the swap is refused, the edit is kept.
+pre6_db "$WORK/e14.db"
+FAKE_DB="$WORK/e14.db" FAKE_AFTER="^INSERT INTO tasks_v6 SELECT" FAKE_AFTER_SQL="UPDATE tasks SET title='edited' WHERE id='a'" bash "$WORK/init-db.sh" >/dev/null 2>&1 \
+  && no "edit during copy -> init fails" "exit 0" \
+  || { [ "$(sq "$WORK/e14.db" "SELECT title FROM tasks WHERE id='a'")" = edited ] && [ "$(sq "$WORK/e14.db" "SELECT COUNT(*) FROM sqlite_master WHERE name='tasks_v6'")" = 0 ] \
+       && ok "edit during copy -> init fails, edit kept" || no "edit during copy -> init fails, edit kept" "$(sq "$WORK/e14.db" "SELECT title FROM tasks WHERE id='a'")"; }
 
 # Another run holds the migration lock: this run changes nothing and says so.
 pre6_db "$WORK/e7.db"; sq "$WORK/e7.db" "CREATE TABLE waggle_migration_lock (id INTEGER)" >/dev/null

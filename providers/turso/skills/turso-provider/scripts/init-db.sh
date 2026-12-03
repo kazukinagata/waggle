@@ -225,7 +225,15 @@ case "$need" in
       echo "Error: could not copy the tasks table for the new Executor values; nothing was changed." >&2
       exit 1
     fi
+    # Compare whole rows, not only the count: an edit that landed after the copy would
+    # otherwise be lost silently. This leaves one round trip between the check and the swap.
     n_old=$(value "SELECT COUNT(*) FROM tasks"); n_new=$(value "SELECT COUNT(*) FROM tasks_v6")
+    n_diff=$(value "SELECT (SELECT COUNT(*) FROM (SELECT * FROM tasks EXCEPT SELECT * FROM tasks_v6)) + (SELECT COUNT(*) FROM (SELECT * FROM tasks_v6 EXCEPT SELECT * FROM tasks))")
+    if [ "$n_diff" != "0" ]; then
+      "$SCRIPT_DIR/turso-exec.sh" "DROP TABLE IF EXISTS tasks_v6" > /dev/null || true
+      echo "Error: tasks changed while it was being copied ($n_diff rows differ), so it was not replaced; nothing was changed. Run this again while no agent is writing tasks." >&2
+      exit 1
+    fi
     if [ "$n_old" = "error" ] || [ "$n_old" != "$n_new" ]; then
       "$SCRIPT_DIR/turso-exec.sh" "DROP TABLE IF EXISTS tasks_v6" > /dev/null || true
       echo "Error: the copy of the tasks table has $n_new rows, the table has $n_old; nothing was changed." >&2
