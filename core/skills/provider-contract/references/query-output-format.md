@@ -74,4 +74,4 @@ Each Task object in the `results` array contains:
 - Extended fields that have no value SHOULD be omitted or set to `null`.
 - The `blockedBy` array contains task IDs (strings), not full task objects.
 - Provider-specific metadata (e.g., Notion page URLs, database-specific IDs) MAY be included as additional fields but MUST NOT conflict with canonical field names.
-- Query-only fields (`branch`, `sourceMessageId`) MAY appear in query results but are excluded from view server data push.
+- Query-only fields (`branch`, `sourceMessageId`) MAY appear in query results but are not part of the canonical task JSON.

@@ -112,7 +112,6 @@ Requirements:
 - Support filtering by: Status, Priority, Executor, Assignee.
 - Support sorting by: Priority, Due Date.
 - Document the query mechanism (API script, SQL query, MCP tool).
-- Include a "Fetch All Tasks" variant with no filter for view server data push.
 - Include a "Displaying Task Lists" variant that extracts only display-relevant fields.
 
 ### 5. Identity Resolution
@@ -125,15 +124,15 @@ Requirements:
 - **Org Members**: List all workspace/org members as `{ id, name, email }[]`. Provide a fallback (empty array) if unavailable.
 - **Self-Task Detection**: Describe how to check if a task is assigned to the current user.
 
-### 6. View Server Data Push
+### 6. Task Field Mapping
 
-Push task data to the local view server after any task mutation.
+Map each stored field to its canonical task JSON key, so core skills can normalize tasks into
+provider-neutral input (e.g. `monitoring-tasks`).
 
 Requirements:
-- Fetch all tasks from the data source.
-- Transform into the `TasksResponse` shape: `{ "tasks": [...], "updatedAt": "<ISO timestamp>" }`.
-- POST to `http://localhost:3456/api/data`.
-- Silently skip if the view server is not running (check health endpoint first).
+- A "Task Field Mapping" section with one row per stored field and its canonical key (see
+  `references/task-schema.md`).
+- Relation fields map to ID keys (`blockedBy`, `parentTaskId`, `groupAnchorId`).
 
 ### 7. On Completion Template
 
@@ -335,7 +334,7 @@ Use this checklist to verify a provider plugin meets all requirements before rel
 - [ ] CRUD Operations — Create, Read, Update, Delete documented
 - [ ] Query Tasks — filter/sort with `{ "results": [...] }` output format
 - [ ] Identity Resolution — current user, teams, org members, self-task detection
-- [ ] View Server Data Push — TasksResponse shape, POST to localhost:3456
+- [ ] Task Field Mapping — every stored field mapped to its canonical key
 - [ ] On Completion Template — task ID placeholder, absolute paths, no `${CLAUDE_PLUGIN_ROOT}`
 - [ ] Error Handling — retryable vs terminal classification
 
@@ -365,4 +364,3 @@ Use this checklist to verify a provider plugin meets all requirements before rel
 ### Data Format
 - [ ] Query output matches `{ "results": [Task, ...] }` format
 - [ ] Task objects include `id` and all populated field values
-- [ ] View server data matches `TasksResponse` shape

@@ -370,36 +370,13 @@ On completion:
 2. On error: bash "<absolute_path_to_turso_exec_sh>" "UPDATE tasks SET error_message='<error>', status='Blocked', updated_at=strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE id='<task_id>';"
 ```
 
-## Pushing Data to View Server
+## Task Field Mapping
 
-```bash
-SCRIPT=scripts/query-tasks.sh; SKILL_DIR="${CLAUDE_SKILL_DIR}"
-if [ ! -d "$SKILL_DIR" ]; then _S="${PWD%%/mnt/*}"; _R="$_S/mnt/.remote-plugins"
-  case "$SKILL_DIR" in */plugin_*) _P="plugin_${SKILL_DIR#*/plugin_}"; SKILL_DIR="$_R/$_P"
-    if [ ! -f "$SKILL_DIR/$SCRIPT" ]; then _M=$(find "$_R/${_P%%/*}" -path "*/$SCRIPT" 2>/dev/null)
-      [ "$(printf %s "$_M" | grep -c .)" = 1 ] && SKILL_DIR="${_M%/$SCRIPT}"; fi ;;
-  esac
-fi
-[ -f "$SKILL_DIR/$SCRIPT" ] || { echo "waggle: skill directory unresolved; $SCRIPT not found. Operation not performed." >&2; exit 1; }
-TASKS_JSON=$(bash "$SKILL_DIR/$SCRIPT" | jq -c '{tasks: [.results[] | {
-  id, title, description, acceptanceCriteria: .acceptance_criteria, status, blockedBy: .blocked_by,
-  priority, executor, requiresReview: .requires_review, executionPlan: .execution_plan,
-  workingDirectory: .working_directory, sessionReference: .session_reference,
-  dispatchedAt: .dispatched_at, agentOutput: .agent_output, errorMessage: .error_message,
-  context, artifacts, repository, startDate: .start_date, dueDate: .due_date, tags, parentTaskId: .parent_task_id,
-  groupAnchorId: .group_anchor_id,
-  project, team, assignee, attachments, issuer, url: "", sprintId: .sprint_id, sprintName: null,
-  complexityScore: .complexity_score, backlogOrder: .backlog_order
-}], updatedAt: (now | strftime("%Y-%m-%dT%H:%M:%SZ"))}')
+How each stored field maps to the canonical task JSON keys (see the `provider-contract` skill's
+task schema). Skills that normalize tasks into provider-neutral input (e.g. `monitoring-tasks`)
+use this table.
 
-curl -s http://localhost:3456/api/health -o /dev/null 2>/dev/null && \
-  curl -s -X POST http://localhost:3456/api/data \
-    -H "Content-Type: application/json" -d "$TASKS_JSON" -o /dev/null 2>/dev/null || true
-```
-
-### View Server Field Mapping
-
-| Turso Column | TasksResponse Field |
+| Turso Column | Canonical Field |
 |---|---|
 | id | `id` |
 | title | `title` |

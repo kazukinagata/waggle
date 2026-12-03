@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-**Waggle** is an async task coordination protocol for autonomous AI agents, implemented as a Claude Code plugin. It provides natural language CRUD operations, real-time HTML views (Kanban, List, Calendar, Gantt), and autonomous task execution via tmux parallel sessions or Scheduled Tasks. It supports any schema-definable data source through a provider abstraction (currently Notion).
+**Waggle** is an async task coordination protocol for autonomous AI agents, implemented as a Claude Code plugin. It provides natural language CRUD operations and autonomous task execution via tmux parallel sessions or Scheduled Tasks. It supports any schema-definable data source through a provider abstraction (currently Notion).
 
 ## Architecture
 
@@ -28,12 +28,10 @@ core/                          # the `waggle` plugin
     ├── troubleshooting/       # Diagnoses common issues, schema mismatches, post-upgrade problems
     ├── managing-tasks/        # Task CRUD + personal task dashboard
     ├── executing-tasks/       # Task dispatch orchestration (single, tmux parallel, Scheduled Tasks)
-    ├── viewing-tasks/         # Local view server management
     ├── delegating-tasks/      # Reassign tasks to other org members
     ├── ingesting-messages/    # Auto-convert Slack/Teams DMs into tasks
     ├── planning-tasks/        # AC/Execution Plan generation with brainstorming agents
     ├── running-daily-tasks/   # Unified daily routine
-    ├── managing-views/        # Custom view management
     ├── monitoring-tasks/      # Task health check and quality metrics
     └── validating-fields/     # (shared) Deterministic field validation for status transitions
 
@@ -102,11 +100,7 @@ User-invocable skill
 
 ### Provider Abstraction
 
-The provider layer (`providers/{name}/skills/`) encapsulates all data-source-specific operations: schema validation, auto-repair, CRUD via MCP tools, identity resolution, and view server data push. Currently Notion is implemented; SQLite and Turso are planned.
-
-### View Server
-
-A Hono-based TypeScript server at `core/skills/viewing-tasks/server/` serves interactive HTML views on `http://localhost:3456`. It receives task data via POST `/api/data` and pushes real-time updates to clients via SSE at `/api/events`.
+The provider layer (`providers/{name}/skills/`) encapsulates all data-source-specific operations: schema validation, auto-repair, CRUD via MCP tools, identity resolution, and the mapping of stored fields to canonical task JSON keys. Currently Notion is implemented; SQLite and Turso are planned.
 
 ### Task Execution
 
@@ -120,18 +114,6 @@ Tasks can be executed in three modes based on execution environment:
 Tasks have 15 Core fields (auto-repaired if missing) and 12 Extended fields (graceful degradation). Key fields: Status (Backlog/Ready/In Progress/In Review/Done/Blocked/Cancelled), Executor (cli/claude-code/claude-desktop/cowork/human), Priority, Blocked By (dependency relation), Issuer (task creator/owner). CLI and Claude Desktop environments can execute tasks for any AI executor type (cli/claude-code/claude-desktop/cowork), while Cowork can only execute cowork tasks due to VM constraints.
 
 ## Development Commands
-
-### View Server
-
-```bash
-cd core/skills/viewing-tasks/server
-
-npm ci               # Install dependencies (uses lockfile)
-npm run dev          # Start with hot-reload (tsx watch)
-npm run build        # TypeScript compilation
-npm test             # Run tests (vitest)
-npm run test:watch   # Interactive watch mode
-```
 
 ### Notion Provider Caveats
 

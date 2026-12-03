@@ -18,8 +18,8 @@ Delegates a task to another organization member. Changes Assignee to the recipie
 
 This skill runs as a multi-step pipeline, but the user only needs its outcomes. Do not
 narrate step transitions ("Now I'll...", "X done, next Y") and do not relay protocol
-internals — provider detection, config/schema checks, cache state, validation plumbing,
-view-server pushes. Surfacing them buries what actually matters.
+internals — provider detection, config/schema checks, cache state, validation plumbing.
+Surfacing them buries what actually matters.
 
 Emit user-facing text only when it changes something for the user:
 
@@ -91,13 +91,9 @@ A task delegated before v4.0.0 carries a bare `Delegated from ...` line. Move it
 
 (Optional) Confirm with the user and reset Status to `Backlog` (suggests re-triage).
 
-## Step 5: Push to View Server
+## Step 5: Opt-in Slack Notification
 
-After updating the task, push fresh data to the view server as described in the active provider's SKILL.md (Pushing Data to View Server section).
-
-## Step 5b: Opt-in Slack Notification
-
-After pushing to the view server, offer to notify the recipient via Slack DM.
+After updating the task, offer to notify the recipient via Slack DM.
 
 **Skip this step if**: the recipient is the current user (self-delegation).
 

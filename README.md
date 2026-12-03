@@ -64,7 +64,6 @@ Choose your provider:
 "add a task to research competitor pricing"
 "what's my next task?"
 "execute tasks"
-"show kanban"
 "delegate API task to Alice"
 ```
 
@@ -93,12 +92,10 @@ The provider abstraction means you can add your own backend. See [`core/skills/p
 ## Features
 
 - **Natural Language CRUD** — create, update, query, and delete tasks by talking to Claude
-- **Real-time Views** — Kanban, List, Calendar, and Gantt views at `http://localhost:3456`
 - **Autonomous Execution** — dispatch tasks to parallel tmux sessions or Scheduled Tasks
 - **Task Planning** — generate Acceptance Criteria and Execution Plans with brainstorming agents
 - **Task Monitoring** — health checks on stagnation, field quality, blocked tasks, and executor ratio
 - **Task Delegation** — hand off tasks to other team members
-- **Custom Views** — create user-defined HTML visualizations beyond the built-in views
 - **Pre-creation Checklist** — validation gate ensures task quality before creation
 - **Message Intake** — auto-convert Slack/Teams/Discord DMs into categorized tasks
 - **Daily Routine** — unified message intake + task refinement + dispatch
@@ -114,8 +111,6 @@ core/skills/
 ├── setting-up-tasks/         # Setup wizard
 ├── managing-tasks/           # Task CRUD and state transitions
 ├── executing-tasks/          # Task dispatch (tmux / Scheduled Tasks)
-├── viewing-tasks/            # Local view server (Hono + SSE)
-├── managing-views/           # Custom view management
 ├── delegating-tasks/         # Task reassignment
 ├── ingesting-messages/       # Message-to-task conversion
 ├── planning-tasks/           # AC / Execution Plan generation

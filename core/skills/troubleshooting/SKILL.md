@@ -2,7 +2,7 @@
 name: troubleshooting
 description: >
   Diagnoses common Waggle issues: schema mismatches, missing fields,
-  stale views, broken ingestion, and version incompatibilities.
+  broken ingestion, and version incompatibilities.
   Use when something isn't working as expected — errors, missing data,
   unexpected behavior, or after upgrading Waggle.
   Triggers on: "troubleshoot", "debug", "not working", "error",
@@ -18,8 +18,8 @@ Diagnoses common issues and guides the user through resolution.
 
 This skill runs as a multi-step pipeline, but the user only needs its outcomes. Do not
 narrate step transitions ("Now I'll...", "X done, next Y") and do not relay protocol
-internals — provider detection, config/schema checks, cache state, validation plumbing,
-view-server pushes. Surfacing them buries what actually matters.
+internals — provider detection, config/schema checks, cache state, validation plumbing.
+Surfacing them buries what actually matters.
 
 Emit user-facing text only when it changes something for the user:
 
@@ -66,11 +66,6 @@ For each mismatch, propose the appropriate auto-repair DDL or manual fix.
 ## Step 4: Common Issues Checklist
 
 Run through these checks based on the user's reported symptom:
-
-### Views not updating
-1. Check view server is running: `curl -s http://localhost:3456/api/health`
-2. If running, the issue is likely stale cached data — push fresh data via the provider's "Pushing Data to View Server" flow
-3. If not running, start it via the `viewing-tasks` skill
 
 ### Ingesting not picking up messages
 1. Verify messaging MCP tools are available (Slack/Teams/Discord)
