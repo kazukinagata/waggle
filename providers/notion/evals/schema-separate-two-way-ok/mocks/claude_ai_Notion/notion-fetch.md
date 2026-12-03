@@ -55,7 +55,17 @@
     },
     "Executor": {
       "name": "Executor",
-      "type": "select"
+      "type": "select",
+      "options": [
+        {
+          "name": "ai",
+          "color": "blue"
+        },
+        {
+          "name": "human",
+          "color": "gray"
+        }
+      ]
     },
     "Requires Review": {
       "name": "Requires Review",

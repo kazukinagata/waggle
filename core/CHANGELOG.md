@@ -4,6 +4,15 @@ All notable changes to the Waggle project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## waggle-notion 5.0.1 — add the `ai` Executor option to existing Tasks databases — 2026-12-03
+
+- **`waggle-notion` 5.0.0 → 5.0.1** (PATCH): 5.0.0 said that writing `ai` to a page creates the option. It does not:
+  Notion rejects a select value that is not an option ("Invalid select value ... the data source must be updated
+  to add it"), so on a Tasks database created before 5.0.0 every new AI task failed to save. Schema validation now
+  adds `ai` with one `ALTER COLUMN "Executor" SET SELECT` that lists every existing option, and does not run it
+  when the fetched schema does not list the options. Pages keep their old values (read as `ai`).
+- New eval `schema-executor-adds-ai`; the other `schema-*` mocks now list the Executor options.
+
 ## 6.0.0 — run wherever the tools are: no environment detection, Executor is ai / human — 2026-12-03
 
 Waggle now works in a claude.ai project (cloud) as well as in the terminal, Claude Desktop and Cowork.
