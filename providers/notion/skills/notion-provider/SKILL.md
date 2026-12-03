@@ -1025,7 +1025,7 @@ schema, with the input aliases `parentTaskId` / `groupAnchorId` for the single-v
 | Group Anchor | `groupAnchorId` (first ID or null; when the relation holds more than one ID, monitoring reports it) |
 | Assignee | `assignee` |
 | Attachments | `attachments` (normalize each `files[]` entry to `{url, name}`: `url` from `file.url`/`external.url`, `name` from the entry name. Provider-hosted URLs expire, so a stored copy of them goes stale.) |
-| Issuer | `issuer` |
+| Issuer | `issuer` — keep only `{ "id": created_by.id, "name": created_by.name }`; drop the rest of the user object (including the email) |
 | Acknowledged At | `acknowledgedAt` |
 | Created At | `createdAt` |
 | `url` (page URL) | `url` |
