@@ -13,6 +13,7 @@
 # 7. A table with a trigger or index waggle did not create is not rebuilt (it would be lost).
 # 8. Nor is one that a view reads (the rename would fail).
 # 9. A tasks table whose stored CREATE quotes its name (it was renamed once) is rebuilt.
+# 10. An Executor check written another way is found, and init never reports success while 'ai' is rejected.
 #
 # Requires bash, sqlite3. Exit 0 only if every case passes.
 set -u
@@ -135,6 +136,17 @@ RN="$WORK/renamed.db"
 sqlite3 "$RN" "CREATE TABLE t0 (id TEXT PRIMARY KEY, title TEXT NOT NULL, status TEXT, priority TEXT, executor TEXT CHECK(executor IN ('claude-desktop','cli','cowork','human')), sprint_id TEXT); ALTER TABLE t0 RENAME TO tasks; INSERT INTO tasks(id,title,executor) VALUES ('a','A','cli');"
 bash "$INIT" "$RN" >/dev/null 2>"$WORK/err" && accepts "$RN" ai && [ "$(q "$RN" "SELECT id,executor FROM tasks WHERE id='a';")" = "a|cli" ] \
   && ok "renamed tasks table -> rebuilt, rows kept" || no "renamed tasks table -> rebuilt, rows kept" "$(cat "$WORK/err")"
+
+# --- 10. Executor checks written another way ----------------------------------------------
+SP="$WORK/spaced.db"
+sqlite3 "$SP" "CREATE TABLE tasks (id TEXT PRIMARY KEY, title TEXT NOT NULL, status TEXT, priority TEXT, executor TEXT CHECK (executor IN ('cli','human')), sprint_id TEXT);"
+bash "$INIT" "$SP" >/dev/null 2>"$WORK/err" && no "spaced custom check -> init fails" "init succeeded" \
+  || { grep -q "not the one waggle created" "$WORK/err" && ok "spaced custom check -> init fails with a message" || no "spaced custom check -> init fails with a message" "$(cat "$WORK/err")"; }
+EQ="$WORK/equals.db"
+sqlite3 "$EQ" "CREATE TABLE tasks (id TEXT PRIMARY KEY, title TEXT NOT NULL, status TEXT, priority TEXT, executor TEXT CHECK(executor = 'cli' OR executor = 'human'), sprint_id TEXT);"
+bash "$INIT" "$EQ" >/dev/null 2>"$WORK/err" && no "check without IN that rejects ai -> init fails" "init succeeded" \
+  || { grep -q "still rejects Executor 'ai'" "$WORK/err" && ok "check without IN that rejects ai -> init fails with a message" || no "check without IN that rejects ai -> init fails with a message" "$(cat "$WORK/err")"; }
+[ "$(q "$EQ" "SELECT COUNT(*) FROM tasks;")" = 0 ] && ok "probe row rolled back" || no "probe row rolled back" "left a row"
 
 echo "---- $PASS passed, $FAIL failed ----"
 [ "$FAIL" -eq 0 ]

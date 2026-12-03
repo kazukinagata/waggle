@@ -19,7 +19,7 @@ cp "$SRC" "$WORK/init-db.sh"
 cat > "$WORK/turso-exec.sh" <<'PY'
 #!/usr/bin/env python3
 import json, os, re, sqlite3, sys
-db = sqlite3.connect(os.environ["FAKE_DB"])
+db = sqlite3.connect(os.environ["FAKE_DB"], isolation_level=None)  # autocommit; BEGIN/ROLLBACK as sent
 if os.environ.get("FAKE_FK"):
     db.execute("PRAGMA foreign_keys=ON")
 fail = os.environ.get("FAKE_FAIL")
@@ -35,9 +35,8 @@ for sql in sys.argv[1:]:
     try:
         cur = db.execute(sql)
         rows = [[{"type": "text", "value": str(v)} for v in r] for r in cur.fetchall()]
-        db.commit()
         if after and re.search(after, sql):
-            db.execute(os.environ["FAKE_AFTER_SQL"]); db.commit()
+            db.execute(os.environ["FAKE_AFTER_SQL"])
         results.append({"type": "ok", "response": {"type": "execute", "result": {"cols": [], "rows": rows}}})
     except Exception as e:
         results.append({"type": "error", "error": {"message": str(e)}})
@@ -187,6 +186,14 @@ FAKE_DB="$WORK/e14.db" FAKE_AFTER="^INSERT INTO tasks_v6 SELECT" FAKE_AFTER_SQL=
   && no "edit during copy -> init fails" "exit 0" \
   || { [ "$(sq "$WORK/e14.db" "SELECT title FROM tasks WHERE id='a'")" = edited ] && [ "$(sq "$WORK/e14.db" "SELECT COUNT(*) FROM sqlite_master WHERE name='tasks_v6'")" = 0 ] \
        && ok "edit during copy -> init fails, edit kept" || no "edit during copy -> init fails, edit kept" "$(sq "$WORK/e14.db" "SELECT title FROM tasks WHERE id='a'")"; }
+
+# Executor checks written another way: found despite spacing, and never a success while 'ai' is rejected.
+python3 -c "import sqlite3,sys;c=sqlite3.connect(sys.argv[1]);c.execute(\"CREATE TABLE tasks (id TEXT PRIMARY KEY, title TEXT, status TEXT, priority TEXT, sprint_id TEXT, parent_task_id TEXT, attachments TEXT, start_date TEXT, group_anchor_id TEXT, executor TEXT CHECK (executor IN ('cli','human')))\");c.commit()" "$WORK/e15.db"
+FAKE_DB="$WORK/e15.db" bash "$WORK/init-db.sh" >/dev/null 2>"$WORK/err15" && no "spaced custom check -> init fails" "exit 0" \
+  || { grep -q "not the one waggle created" "$WORK/err15" && ok "spaced custom check -> init fails, found as a custom check" || no "spaced custom check -> init fails, found as a custom check" "$(cat "$WORK/err15")"; }
+python3 -c "import sqlite3,sys;c=sqlite3.connect(sys.argv[1]);c.execute(\"CREATE TABLE tasks (id TEXT PRIMARY KEY, title TEXT, status TEXT, priority TEXT, sprint_id TEXT, parent_task_id TEXT, attachments TEXT, start_date TEXT, group_anchor_id TEXT, executor TEXT CHECK(executor = 'cli' OR executor = 'human'))\");c.commit()" "$WORK/e16.db"
+init "$WORK/e16.db" && no "check without IN that rejects ai -> init fails" "exit 0" \
+  || { [ "$(sq "$WORK/e16.db" "SELECT COUNT(*) FROM tasks")" = 0 ] && ok "check without IN that rejects ai -> init fails, probe rolled back" || no "check without IN that rejects ai -> init fails, probe rolled back" "row left"; }
 
 # Another run holds the migration lock: this run changes nothing and says so.
 pre6_db "$WORK/e7.db"; sq "$WORK/e7.db" "CREATE TABLE waggle_migration_lock (id INTEGER)" >/dev/null

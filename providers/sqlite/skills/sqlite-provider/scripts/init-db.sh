@@ -116,7 +116,11 @@ NEW_CHECK="executor IN ('ai','human','cli','claude-code','claude-desktop','cowor
 OLD_LIT="'$(printf %s "$OLD_CHECK" | sed "s/'/''/g")'"
 NEW_LIT="'$(printf %s "$NEW_CHECK" | sed "s/'/''/g")'"
 # A table with no Executor check at all already accepts 'ai' and is left alone.
-if [ "$(sqlite3 "$DB_PATH" "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='tasks' AND instr(sql, 'CHECK(executor IN (') > 0 AND instr(sql, $NEW_LIT) = 0;")" = "1" ]; then
+# The check is found with spaces and case ignored, so CHECK (executor IN (...)) written by
+# hand is found too.
+NORM_SQL="replace(replace(replace(replace(lower(sql),' ',''),char(9),''),char(10),''),char(13),'')"
+NEW_NORM="'$(printf %s "$NEW_CHECK" | tr -d ' ' | tr '[:upper:]' '[:lower:]' | sed "s/'/''/g")'"
+if [ "$(sqlite3 "$DB_PATH" "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='tasks' AND instr($NORM_SQL, 'executorin(') > 0 AND instr($NORM_SQL, $NEW_NORM) = 0;")" = "1" ]; then
   if [ "$(sqlite3 "$DB_PATH" "SELECT instr(sql, $OLD_LIT) > 0 FROM sqlite_master WHERE type='table' AND name='tasks';")" != "1" ]; then
     echo "Error: the tasks table's Executor check is not the one waggle created, so it was not rebuilt. Allow 'ai' in it by hand: $NEW_CHECK" >&2
     exit 1
@@ -145,6 +149,13 @@ SQL
     exit 1
   fi
   sqlite3 "$DB_PATH" "CREATE INDEX IF NOT EXISTS idx_tasks_status ON tasks(status); CREATE INDEX IF NOT EXISTS idx_tasks_priority ON tasks(priority); CREATE INDEX IF NOT EXISTS idx_tasks_executor ON tasks(executor); CREATE INDEX IF NOT EXISTS idx_tasks_sprint ON tasks(sprint_id); CREATE INDEX IF NOT EXISTS idx_tasks_group_anchor ON tasks(group_anchor_id);"
+fi
+
+# Whatever path the Executor check took, a write of 'ai' must now pass it.
+if [ "$(sqlite3 "$DB_PATH" "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='tasks' AND (instr($NORM_SQL, 'executorin(') > 0 OR instr($NORM_SQL, 'executor=') > 0 OR instr($NORM_SQL, 'executor<>') > 0);")" = "1" ] \
+   && ! err=$(sqlite3 -bail "$DB_PATH" "BEGIN; INSERT INTO tasks(id,title,executor) VALUES('waggle-probe-ai','probe','ai'); ROLLBACK;" 2>&1); then
+  echo "Error: the tasks table still rejects Executor 'ai' ($err). Allow 'ai' in its Executor check by hand: $NEW_CHECK" >&2
+  exit 1
 fi
 
 echo "Database initialized at $DB_PATH"

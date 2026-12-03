@@ -203,7 +203,11 @@ OLD_CHECK="executor IN ('claude-desktop','cli','cowork','human')"
 NEW_CHECK="executor IN ('ai','human','cli','claude-code','claude-desktop','cowork')"
 OLD_LIT="'$(printf %s "$OLD_CHECK" | sed "s/'/''/g")'"
 NEW_LIT="'$(printf %s "$NEW_CHECK" | sed "s/'/''/g")'"
-need=$(value "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='tasks' AND instr(sql, 'CHECK(executor IN (') > 0 AND instr(sql, $NEW_LIT) = 0")
+# The check is found with spaces and case ignored, so CHECK (executor IN (...)) written by
+# hand is found too.
+NORM_SQL="replace(replace(replace(replace(lower(sql),' ',''),char(9),''),char(10),''),char(13),'')"
+NEW_NORM="'$(printf %s "$NEW_CHECK" | tr -d ' ' | tr '[:upper:]' '[:lower:]' | sed "s/'/''/g")'"
+need=$(value "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='tasks' AND instr($NORM_SQL, 'executorin(') > 0 AND instr($NORM_SQL, $NEW_NORM) = 0")
 case "$need" in
   0) ;;
   1)
@@ -274,5 +278,15 @@ case "$need" in
     exit 1
     ;;
 esac
+
+# Whatever path the Executor check took, a write of 'ai' must now pass it. The probe row is
+# rolled back in the same request.
+if [ "$(value "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='tasks' AND (instr($NORM_SQL, 'executorin(') > 0 OR instr($NORM_SQL, 'executor=') > 0 OR instr($NORM_SQL, 'executor<>') > 0)")" = "1" ]; then
+  probe=$("$SCRIPT_DIR/turso-exec.sh" "BEGIN" "INSERT INTO tasks(id,title,executor) VALUES('waggle-probe-ai','probe','ai')" "ROLLBACK" | jq -r '.results[1].type')
+  if [ "$probe" != "ok" ]; then
+    echo "Error: the tasks table still rejects Executor 'ai'. Allow 'ai' in its Executor check by hand: $NEW_CHECK" >&2
+    exit 1
+  fi
+fi
 
 echo "Turso database initialized."

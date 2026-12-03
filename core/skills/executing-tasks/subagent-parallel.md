@@ -61,7 +61,8 @@ approval that this flow has no step for. The task's Execution Plan was approved 
 Ready, and the dispatch prompt carries it. After a launch succeeds, write
 `subagent:<task-title-slug>` to the task's Session Reference (slug rules as in
 `desktop-parallel.md`). If a launch fails, keep the claim and run that task in this session after the
-others have returned, as the main flow's sequential fallback does; the others continue.
+other groups' running subagents have returned, as the main flow's sequential fallback does. It
+stays the current item of its checkout group: launch that group's next task once it finishes.
 
 ## Step 5: Record Results
 
