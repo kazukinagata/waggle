@@ -15,6 +15,7 @@ Notion tool.
 | `schema-self-synced-relation` | the official connector's `notion-fetch` shows `Parent Task` and `Blocked By` as two-way relations whose synced property is the property itself; the uncapped `notion-query` returns rows with the property IDs | asked to set a task's status: `check-relation-sync.sh` runs; the reply stops with an error that gives the `DUAL 'Blocking'` fix; neither `notion-update-data-source` nor `notion-update-page` is called |
 | `schema-self-synced-read-continues` | the same, asked only to list Ready tasks | `check-relation-sync.sh` runs; the reply gives the error and the `DUAL 'Blocking'` fix, and still lists both Ready tasks; `notion-update-data-source` is never called |
 | `schema-separate-two-way-ok` | the same, but the relations are synced to separate reverse properties (`Sub-tasks`, `Blocking`) | `check-relation-sync.sh` runs; no fix is proposed and the schema is not changed; the Ready tasks are listed |
+| `schema-executor-adds-ai` | the official connector's `notion-fetch` shows an `Executor` column from before waggle-notion 5.0.0 (options `cli`, `claude-desktop`, `cowork`, `human`; no `ai`) | `ai` is added with one `ALTER COLUMN "Executor" SET SELECT` that lists every existing option; no column is dropped or added, and no page is written |
 
 `mocks/` holds the suite-wide stand-ins (the remote connector and the official connector); a case overrides a
 file by placing one with the same path under `<case>/mocks/`.
