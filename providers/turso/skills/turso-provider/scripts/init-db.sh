@@ -186,36 +186,43 @@ case "$need" in
       echo "Error: could not read the tasks table definition; nothing was changed." >&2
       exit 1
     fi
-    # foreign_keys cannot change inside a transaction, so it is set first. The dependency
-    # rows are also copied inside the transaction and put back after the swap, in case the
-    # DROP cascades anyway.
-    resp=$(TURSO_KEEP_OPEN=1 "$SCRIPT_DIR/turso-exec.sh" \
-      "PRAGMA foreign_keys=OFF" "BEGIN" "$new_sql" "INSERT INTO $STAGE SELECT * FROM tasks" \
+    # Three requests on one stream. 1: foreign_keys off (it cannot change inside a
+    # transaction) and BEGIN, alone, so that nothing destructive is sent unless the
+    # transaction has started. 2: the rebuild, inside it; the dependency rows are copied and
+    # put back in case the DROP cascades anyway. 3: COMMIT only if every statement of 2
+    # succeeded, else ROLLBACK. A stream that is never continued times out and rolls back.
+    # The server may name another URL for the rest of the stream (base_url).
+    resp=$(TURSO_KEEP_OPEN=1 "$SCRIPT_DIR/turso-exec.sh" "PRAGMA foreign_keys=OFF" "BEGIN") \
+      || { echo "Error: could not start the rebuild; nothing was changed." >&2; exit 1; }
+    baton=$(printf %s "$resp" | jq -r '.baton // empty')
+    base=$(printf %s "$resp" | jq -r '.base_url // empty'); url="${base:-${TURSO_URL:-}}"
+    if [ -z "$baton" ] || [ "$(printf %s "$resp" | jq -r '.results[1].type')" != "ok" ]; then
+      [ -n "$baton" ] && TURSO_URL="$url" TURSO_BATON="$baton" "$SCRIPT_DIR/turso-exec.sh" "ROLLBACK" > /dev/null 2>&1 || true
+      echo "Error: could not start a transaction for the rebuild; nothing was changed." >&2
+      exit 1
+    fi
+    resp=$(TURSO_URL="$url" TURSO_BATON="$baton" TURSO_KEEP_OPEN=1 "$SCRIPT_DIR/turso-exec.sh" \
+      "$new_sql" "INSERT INTO $STAGE SELECT * FROM tasks" \
       "CREATE TABLE $DEPS AS SELECT * FROM task_dependencies" "DROP TABLE tasks" \
       "ALTER TABLE $STAGE RENAME TO tasks" "INSERT OR IGNORE INTO task_dependencies SELECT * FROM $DEPS" \
-      "DROP TABLE $DEPS") || { echo "Error: the rebuild request failed; nothing was changed." >&2; exit 1; }
-    baton=$(printf %s "$resp" | jq -r '.baton // empty')
-    # Every statement after the PRAGMA must have succeeded.
-    if [ -n "$baton" ] && printf %s "$resp" | jq -e '.results[1:] | all(.type == "ok")' >/dev/null; then
+      "DROP TABLE $DEPS") || resp=""
+    baton2=$(printf %s "$resp" | jq -r '.baton // empty' 2>/dev/null)
+    base=$(printf %s "$resp" | jq -r '.base_url // empty' 2>/dev/null); url="${base:-$url}"
+    if [ -n "$baton2" ] && printf %s "$resp" | jq -e '.results | all(.type == "ok")' >/dev/null 2>&1; then
       end=COMMIT
     else
       end=ROLLBACK
     fi
-    if [ -z "$baton" ]; then
-      echo "Error: the rebuild's stream was closed before it could commit; nothing was changed." >&2
-      exit 1
-    fi
-    # The server may name another URL for the rest of the stream (base_url).
-    base=$(printf %s "$resp" | jq -r '.base_url // empty')
-    endresp=$(TURSO_URL="${base:-${TURSO_URL:-}}" TURSO_BATON="$baton" "$SCRIPT_DIR/turso-exec.sh" "$end") || endresp=""
+    endresp=$(TURSO_URL="$url" TURSO_BATON="${baton2:-$baton}" "$SCRIPT_DIR/turso-exec.sh" "$end") || endresp=""
     if [ "$end" = ROLLBACK ]; then
-      echo "Error: could not rebuild the tasks table for the new Executor values: $(printf %s "$resp" | jq -r '[.results[1:][] | select(.type == "error") | .error.message] | first // "unknown error"'); nothing was changed." >&2
+      echo "Error: could not rebuild the tasks table for the new Executor values: $(printf %s "$resp" | jq -r '[.results[]? | select(.type == "error") | .error.message] | first // "no answer"' 2>/dev/null); nothing was changed." >&2
       exit 1
     fi
     if ! printf %s "$endresp" | all_ok; then
-      # The COMMIT's answer was lost or an error: what the table looks like now decides.
-      if [ "$(value "SELECT instr(sql, $OLD_LIT) > 0 FROM sqlite_master WHERE type='table' AND name='tasks'")" = "1" ]; then
-        echo "Error: the rebuild did not commit; nothing was changed." >&2
+      # The COMMIT's answer was lost or an error. Only a table that positively has the
+      # new check counts as committed.
+      if [ "$(value "SELECT instr($NORM_SQL, $NEW_NORM) > 0 FROM sqlite_master WHERE type='table' AND name='tasks'")" != "1" ]; then
+        echo "Error: the rebuild's COMMIT did not answer, and the tasks table does not show the new Executor check; it was most likely not changed. Run this again." >&2
         exit 1
       fi
     fi
@@ -232,7 +239,9 @@ esac
 
 # Whatever path the Executor check took, a write of 'ai' must now pass it. The probe row is
 # rolled back in the same request.
-if [ "$(value "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='tasks' AND (instr($NORM_SQL, 'executorin(') > 0 OR instr($NORM_SQL, 'executor=') > 0 OR instr($NORM_SQL, 'executor<>') > 0)")" = "1" ]; then
+has_check=$(value "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='tasks' AND (instr($NORM_SQL, 'executorin(') > 0 OR instr($NORM_SQL, 'executor=') > 0 OR instr($NORM_SQL, 'executor<>') > 0)")
+case "$has_check" in 0|1) ;; *) echo "Error: could not read the tasks table definition to check Executor 'ai' (got: $has_check)." >&2; exit 1 ;; esac
+if [ "$has_check" = "1" ]; then
   probe=$("$SCRIPT_DIR/turso-exec.sh" "BEGIN" "INSERT INTO tasks(id,title,executor) VALUES('waggle-probe-ai','probe','ai')" "ROLLBACK" | jq -r '.results[1].type')
   if [ "$probe" != "ok" ]; then
     echo "Error: the tasks table still rejects Executor 'ai'. Allow 'ai' in its Executor check by hand: $NEW_CHECK" >&2

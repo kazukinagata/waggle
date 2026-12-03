@@ -137,7 +137,7 @@ init "$WORK/e1.db" && [ "$(sq "$WORK/e1.db" "SELECT sql FROM sqlite_master WHERE
 
 # A failure at any step of the rebuild rolls the whole transaction back.
 n=0
-for step in "^CREATE TABLE waggle_tasks_rebuild" "^INSERT INTO waggle_tasks_rebuild" "^CREATE TABLE waggle_deps_rebuild" "^DROP TABLE tasks$" "RENAME TO tasks$" "^INSERT OR IGNORE INTO task_dependencies" "^DROP TABLE waggle_deps_rebuild" "^COMMIT$"; do
+for step in "^BEGIN$" "^CREATE TABLE waggle_tasks_rebuild" "^INSERT INTO waggle_tasks_rebuild" "^CREATE TABLE waggle_deps_rebuild" "^DROP TABLE tasks$" "RENAME TO tasks$" "^INSERT OR IGNORE INTO task_dependencies" "^DROP TABLE waggle_deps_rebuild" "^COMMIT$"; do
   n=$((n+1)); db="$WORK/f$n.db"; pre6_db "$db"; before="$(sq "$db" "$ROWS")"
   init "$db" "$step" && no "fails at $step -> init fails" "exit 0" || unchanged "fails at $step -> init fails, nothing changed" "$db" "$before"
   [ "$(sq "$db" "SELECT * FROM task_dependencies")" = "b|a" ] || no "fails at $step -> dependencies kept" "$(sq "$db" "SELECT * FROM task_dependencies")"
