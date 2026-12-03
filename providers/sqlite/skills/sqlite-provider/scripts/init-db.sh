@@ -131,17 +131,23 @@ if [ "$(sqlite3 "$DB_PATH" "SELECT COUNT(*) FROM sqlite_master WHERE type='table
     echo "Error: the tasks table has triggers or indexes waggle did not create, or views or triggers that read it, and rebuilding it would drop or break them, so it was not rebuilt. Allow 'ai' in its Executor check by hand: $NEW_CHECK" >&2
     exit 1
   fi
-  sqlite3 "$DB_PATH" "DROP TABLE IF EXISTS tasks_v6;"
-  NEW_SQL="$(sqlite3 "$DB_PATH" "SELECT replace('CREATE TABLE tasks_v6 ' || substr(sql, instr(sql, '(')), $OLD_LIT, $NEW_LIT) FROM sqlite_master WHERE type='table' AND name='tasks';")"
+  # The staging name is reserved for this rebuild, and the transaction never leaves it
+  # behind, so an existing table of that name belongs to someone else: stop.
+  STAGE=waggle_tasks_rebuild
+  if [ "$(sqlite3 "$DB_PATH" "SELECT COUNT(*) FROM sqlite_master WHERE name='$STAGE';")" != "0" ]; then
+    echo "Error: the database already has a table named $STAGE, which the rebuild needs; nothing was changed. Rename it, then run this again." >&2
+    exit 1
+  fi
+  NEW_SQL="$(sqlite3 "$DB_PATH" "SELECT replace('CREATE TABLE $STAGE ' || substr(sql, instr(sql, '(')), $OLD_LIT, $NEW_LIT) FROM sqlite_master WHERE type='table' AND name='tasks';")"
   # One transaction; -bail stops at the first error and the open transaction is
   # rolled back when sqlite3 exits, so the old table is never dropped without its copy.
   if ! sqlite3 -bail "$DB_PATH" <<SQL
 PRAGMA foreign_keys=OFF;
 BEGIN;
 $NEW_SQL;
-INSERT INTO tasks_v6 SELECT * FROM tasks;
+INSERT INTO $STAGE SELECT * FROM tasks;
 DROP TABLE tasks;
-ALTER TABLE tasks_v6 RENAME TO tasks;
+ALTER TABLE $STAGE RENAME TO tasks;
 COMMIT;
 SQL
   then

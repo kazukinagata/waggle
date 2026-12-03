@@ -20,55 +20,6 @@ all_ok() {
   jq -e '[.results[] | select(.response.type? != "close")] | all(.type == "ok")' >/dev/null
 }
 
-# Serialize runs. Two runs at once could interleave the Executor values rebuild (below) with
-# the recovery and CREATE TABLE IF NOT EXISTS steps of the other, and drop or strand the
-# table. The lock is a table whose creation fails while another run holds it, held from
-# here to the end of the script.
-if ! "$SCRIPT_DIR/turso-exec.sh" "CREATE TABLE waggle_migration_lock (id INTEGER)" | all_ok; then
-  echo "Error: another init-db.sh is running on this database (table waggle_migration_lock exists). Run this again when it has finished. If no other run is going, an earlier run stopped partway: run DROP TABLE waggle_migration_lock, then run this again." >&2
-  exit 1
-fi
-trap '"$SCRIPT_DIR/turso-exec.sh" "DROP TABLE IF EXISTS waggle_migration_lock" > /dev/null || true' EXIT
-
-# Finish an Executor values rebuild (below) that stopped after dropping the old table
-# and before renaming the copy. This must run before CREATE TABLE IF NOT EXISTS tasks,
-# which would otherwise create an empty tasks table next to the copy.
-# Both probes must answer: on an error, creating tasks below would bury the copy.
-has_tasks=$(value "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='tasks'")
-has_copy=$(value "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='tasks_v6'")
-case "$has_tasks:$has_copy" in
-  [01]:[01]) ;;
-  *) echo "Error: could not read the database's tables (got: $has_tasks / $has_copy); nothing was changed." >&2; exit 1 ;;
-esac
-# restore_deps: put back task_dependencies rows saved before the swap (a DROP TABLE tasks
-# with foreign keys on would have cascade-deleted them), then drop the backup.
-restore_deps() {
-  local has
-  has=$(value "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='waggle_deps_backup'")
-  case "$has" in
-    0) return 0 ;;
-    1) ;;
-    *) echo "Error: could not check for a task_dependencies backup (got: $has)." >&2; return 1 ;;
-  esac
-  # Drop the backup only after its rows are back: the pipeline would run a DROP even
-  # after a failed INSERT in the same request.
-  "$SCRIPT_DIR/turso-exec.sh" "INSERT OR IGNORE INTO task_dependencies SELECT * FROM waggle_deps_backup" | all_ok \
-    || { echo "Error: could not restore task_dependencies from waggle_deps_backup. The backup is kept; run init-db.sh again, or copy its rows back by hand." >&2; return 1; }
-  "$SCRIPT_DIR/turso-exec.sh" "DROP TABLE waggle_deps_backup" | all_ok \
-    || echo "Warning: task_dependencies is restored, but the backup table waggle_deps_backup could not be dropped. Drop it by hand." >&2
-}
-if [ "$has_tasks" = "0" ] && [ "$has_copy" = "1" ]; then
-  if ! "$SCRIPT_DIR/turso-exec.sh" "ALTER TABLE tasks_v6 RENAME TO tasks" | all_ok; then
-    echo "Error: the tasks table is in tasks_v6 after an interrupted rebuild, and renaming it back failed. Rename tasks_v6 to tasks by hand." >&2
-    exit 1
-  fi
-fi
-# A run that stopped after the swap but before putting the dependencies back left them in
-# waggle_deps_backup: restore them now, whatever the rest of this run does.
-if [ "$has_tasks" = "1" ] || [ "$has_copy" = "1" ]; then
-  restore_deps || exit 1
-fi
-
 "$SCRIPT_DIR/turso-exec.sh" \
   "CREATE TABLE IF NOT EXISTS tasks (
     id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
@@ -194,11 +145,12 @@ fi
 # changed — columns, their order, and every row are copied as they are. The old runtime
 # values stay allowed, because existing rows keep them until they are rewritten.
 #
-# The HTTP pipeline gives no transaction that stops at the first error, so the rebuild
-# is staged and checked: copy, compare row counts, and only then drop and rename. If it
-# stops after the drop, the rows are in tasks_v6 and the next run finishes the rename
-# (top of this script). Run it while no agent is writing tasks: a write that lands
-# between the copy and the drop is lost.
+#
+# The rebuild runs in one transaction on one stream: the statements are sent with the
+# stream kept open, their results are read, and only then is COMMIT (or ROLLBACK) sent on
+# the same stream. A stream that is never continued times out and rolls back. Other
+# writers wait while the transaction holds the write lock, so no edit lands between the
+# copy and the swap.
 OLD_CHECK="executor IN ('claude-desktop','cli','cowork','human')"
 NEW_CHECK="executor IN ('ai','human','cli','claude-code','claude-desktop','cowork')"
 OLD_LIT="'$(printf %s "$OLD_CHECK" | sed "s/'/''/g")'"
@@ -221,53 +173,52 @@ case "$need" in
       echo "Error: the tasks table has triggers or indexes waggle did not create, or views or triggers that read it, and rebuilding it would drop or break them, so it was not rebuilt. Allow 'ai' in its Executor check by hand: $NEW_CHECK" >&2
       exit 1
     fi
-    "$SCRIPT_DIR/turso-exec.sh" "DROP TABLE IF EXISTS tasks_v6" | all_ok \
-      || { echo "Error: could not clear a leftover tasks_v6 table; nothing was changed." >&2; exit 1; }
-    new_sql=$(value "SELECT replace('CREATE TABLE tasks_v6 ' || substr(sql, instr(sql, '(')), $OLD_LIT, $NEW_LIT) FROM sqlite_master WHERE type='table' AND name='tasks'")
-    if [ "$new_sql" = "error" ] || ! "$SCRIPT_DIR/turso-exec.sh" "$new_sql" "INSERT INTO tasks_v6 SELECT * FROM tasks" | all_ok; then
-      "$SCRIPT_DIR/turso-exec.sh" "DROP TABLE IF EXISTS tasks_v6" > /dev/null || true
-      echo "Error: could not copy the tasks table for the new Executor values; nothing was changed." >&2
+    # Staging names are reserved for this rebuild. The transaction never leaves them
+    # behind, so an existing one belongs to someone else: stop rather than touch it.
+    STAGE=waggle_tasks_rebuild; DEPS=waggle_deps_rebuild
+    taken=$(value "SELECT COUNT(*) FROM sqlite_master WHERE name IN ('$STAGE','$DEPS')")
+    if [ "$taken" != "0" ]; then
+      echo "Error: the database already has a table named $STAGE or $DEPS (got: $taken), which the rebuild needs; nothing was changed. Rename it, then run this again." >&2
       exit 1
     fi
-    # Compare whole rows, not only the count: an edit that landed after the copy would
-    # otherwise be lost silently. This leaves one round trip between the check and the swap.
-    n_old=$(value "SELECT COUNT(*) FROM tasks"); n_new=$(value "SELECT COUNT(*) FROM tasks_v6")
-    n_diff=$(value "SELECT (SELECT COUNT(*) FROM (SELECT * FROM tasks EXCEPT SELECT * FROM tasks_v6)) + (SELECT COUNT(*) FROM (SELECT * FROM tasks_v6 EXCEPT SELECT * FROM tasks))")
-    if [ "$n_diff" != "0" ]; then
-      "$SCRIPT_DIR/turso-exec.sh" "DROP TABLE IF EXISTS tasks_v6" > /dev/null || true
-      echo "Error: tasks changed while it was being copied ($n_diff rows differ), so it was not replaced; nothing was changed. Run this again while no agent is writing tasks." >&2
+    new_sql=$(value "SELECT replace('CREATE TABLE $STAGE ' || substr(sql, instr(sql, '(')), $OLD_LIT, $NEW_LIT) FROM sqlite_master WHERE type='table' AND name='tasks'")
+    if [ "$new_sql" = "error" ] || [ -z "$new_sql" ]; then
+      echo "Error: could not read the tasks table definition; nothing was changed." >&2
       exit 1
     fi
-    if [ "$n_old" = "error" ] || [ "$n_old" != "$n_new" ]; then
-      "$SCRIPT_DIR/turso-exec.sh" "DROP TABLE IF EXISTS tasks_v6" > /dev/null || true
-      echo "Error: the copy of the tasks table has $n_new rows, the table has $n_old; nothing was changed." >&2
+    # foreign_keys cannot change inside a transaction, so it is set first. The dependency
+    # rows are also copied inside the transaction and put back after the swap, in case the
+    # DROP cascades anyway.
+    resp=$(TURSO_KEEP_OPEN=1 "$SCRIPT_DIR/turso-exec.sh" \
+      "PRAGMA foreign_keys=OFF" "BEGIN" "$new_sql" "INSERT INTO $STAGE SELECT * FROM tasks" \
+      "CREATE TABLE $DEPS AS SELECT * FROM task_dependencies" "DROP TABLE tasks" \
+      "ALTER TABLE $STAGE RENAME TO tasks" "INSERT OR IGNORE INTO task_dependencies SELECT * FROM $DEPS" \
+      "DROP TABLE $DEPS") || { echo "Error: the rebuild request failed; nothing was changed." >&2; exit 1; }
+    baton=$(printf %s "$resp" | jq -r '.baton // empty')
+    # Every statement after the PRAGMA must have succeeded.
+    if [ -n "$baton" ] && printf %s "$resp" | jq -e '.results[1:] | all(.type == "ok")' >/dev/null; then
+      end=COMMIT
+    else
+      end=ROLLBACK
+    fi
+    if [ -z "$baton" ]; then
+      echo "Error: the rebuild's stream was closed before it could commit; nothing was changed." >&2
       exit 1
     fi
-    # The pipeline runs every statement even after one fails, so the DROP below cannot be
-    # made conditional on foreign_keys=OFF taking effect. Save the dependency rows first; a
-    # cascade from the DROP is then undone by restore_deps.
-    if ! "$SCRIPT_DIR/turso-exec.sh" "DROP TABLE IF EXISTS waggle_deps_backup" "CREATE TABLE waggle_deps_backup AS SELECT * FROM task_dependencies" | all_ok; then
-      "$SCRIPT_DIR/turso-exec.sh" "DROP TABLE IF EXISTS tasks_v6" > /dev/null || true
-      echo "Error: could not save task_dependencies before the rebuild; nothing was changed." >&2
+    # The server may name another URL for the rest of the stream (base_url).
+    base=$(printf %s "$resp" | jq -r '.base_url // empty')
+    endresp=$(TURSO_URL="${base:-${TURSO_URL:-}}" TURSO_BATON="$baton" "$SCRIPT_DIR/turso-exec.sh" "$end") || endresp=""
+    if [ "$end" = ROLLBACK ]; then
+      echo "Error: could not rebuild the tasks table for the new Executor values: $(printf %s "$resp" | jq -r '[.results[1:][] | select(.type == "error") | .error.message] | first // "unknown error"'); nothing was changed." >&2
       exit 1
     fi
-    if ! "$SCRIPT_DIR/turso-exec.sh" "PRAGMA foreign_keys=OFF" "DROP TABLE tasks" "ALTER TABLE tasks_v6 RENAME TO tasks" | all_ok; then
-      if [ "$(value "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='tasks'")" = "1" ] \
-         && [ "$(value "SELECT instr(sql, $OLD_LIT) > 0 FROM sqlite_master WHERE type='table' AND name='tasks'")" = "1" ]; then
-        "$SCRIPT_DIR/turso-exec.sh" "DROP TABLE IF EXISTS tasks_v6" > /dev/null || true
-        restore_deps || true
-        echo "Error: could not replace the tasks table for the new Executor values; nothing was changed." >&2
-      else
-        # The swap went through although a statement reported an error (for one, a failed
-        # foreign_keys=OFF before a DROP that then cascaded): put the dependencies back.
-        if [ "$(value "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='tasks'")" = "1" ]; then
-          restore_deps || true
-        fi
-        echo "Error: the tasks table rebuild stopped partway. Its rows are kept; run init-db.sh again to finish." >&2
+    if ! printf %s "$endresp" | all_ok; then
+      # The COMMIT's answer was lost or an error: what the table looks like now decides.
+      if [ "$(value "SELECT instr(sql, $OLD_LIT) > 0 FROM sqlite_master WHERE type='table' AND name='tasks'")" = "1" ]; then
+        echo "Error: the rebuild did not commit; nothing was changed." >&2
+        exit 1
       fi
-      exit 1
     fi
-    restore_deps || exit 1
     for idx in "idx_tasks_status ON tasks(status)" "idx_tasks_priority ON tasks(priority)" "idx_tasks_executor ON tasks(executor)" "idx_tasks_sprint ON tasks(sprint_id)" "idx_tasks_group_anchor ON tasks(group_anchor_id)"; do
       "$SCRIPT_DIR/turso-exec.sh" "CREATE INDEX IF NOT EXISTS $idx" | all_ok \
         || { echo "Error: could not recreate index ${idx%% *}." >&2; exit 1; }

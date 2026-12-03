@@ -4,11 +4,8 @@
 # init-db.sh is copied next to a fake turso-exec.sh that answers like the Turso
 # /v2/pipeline API (HTTP 200 with per-statement "ok" or "error" results) from a local
 # SQLite file, so the migration runs without a Turso account. FAKE_FAIL (a regex)
-# makes matching statements return a statement error inside the 200 response. FAKE_SHORT
-# (a regex) makes a matching SELECT-based statement act on one row only, standing in
-# for rows written while the copy ran. FAKE_FK=1 turns foreign keys on for each connection.
-# FAKE_AFTER (a regex) runs FAKE_AFTER_SQL right after a matching statement, standing in for
-# another session's write.
+# makes matching statements return a statement error inside the 200 response.
+# FAKE_FK=1 turns foreign keys on for each connection.
 #
 # Requires bash, jq, python3. Exit 0 only if every case passes.
 set -u
@@ -18,30 +15,47 @@ WORK="$(mktemp -d)"; trap 'rm -rf "$WORK"' EXIT
 cp "$SRC" "$WORK/init-db.sh"
 cat > "$WORK/turso-exec.sh" <<'PY'
 #!/usr/bin/env python3
-import json, os, re, sqlite3, sys
-db = sqlite3.connect(os.environ["FAKE_DB"], isolation_level=None)  # autocommit; BEGIN/ROLLBACK as sent
+# A stream kept open (TURSO_KEEP_OPEN=1) is emulated by replay: its statements are saved
+# under a baton and run again, on one connection, before the statements of the call that
+# continues it (TURSO_BATON). A stream that is never continued leaves nothing behind,
+# as a real one that times out rolls back.
+import json, os, re, sqlite3, sys, uuid
+dbpath = os.environ["FAKE_DB"]
+db = sqlite3.connect(dbpath, isolation_level=None)  # autocommit; BEGIN/COMMIT/ROLLBACK as sent
 if os.environ.get("FAKE_FK"):
     db.execute("PRAGMA foreign_keys=ON")
 fail = os.environ.get("FAKE_FAIL")
-short = os.environ.get("FAKE_SHORT")
-results = []
-for sql in sys.argv[1:]:
-    if short and re.search(short, sql):
-        sql = sql + " LIMIT 1"
-    after = os.environ.get("FAKE_AFTER")
+def run(sql):
     if fail and re.search(fail, sql):
-        results.append({"type": "error", "error": {"message": "SQLite error: injected"}})
-        continue
+        return {"type": "error", "error": {"message": "SQLite error: injected"}}
     try:
         cur = db.execute(sql)
         rows = [[{"type": "text", "value": str(v)} for v in r] for r in cur.fetchall()]
-        if after and re.search(after, sql):
-            db.execute(os.environ["FAKE_AFTER_SQL"])
-        results.append({"type": "ok", "response": {"type": "execute", "result": {"cols": [], "rows": rows}}})
+        return {"type": "ok", "response": {"type": "execute", "result": {"cols": [], "rows": rows}}}
     except Exception as e:
-        results.append({"type": "error", "error": {"message": str(e)}})
-results.append({"type": "ok", "response": {"type": "close"}})
-print(json.dumps({"results": results}))
+        return {"type": "error", "error": {"message": str(e)}}
+saved = []
+baton = os.environ.get("TURSO_BATON")
+if baton:
+    path = f"{dbpath}.baton-{baton}"
+    if not os.path.exists(path):
+        print(json.dumps({"results": [{"type": "error", "error": {"message": "stream expired"}} for _ in sys.argv[1:]]})); sys.exit(0)
+    saved = json.load(open(path)); os.remove(path)
+    for sql in saved:
+        run(sql)
+results = [run(sql) for sql in sys.argv[1:]]
+out = {"results": results}
+if os.environ.get("TURSO_KEEP_OPEN") == "1":
+    if db.in_transaction:
+        db.execute("ROLLBACK")  # the replay redoes it when the stream is continued
+    nb = uuid.uuid4().hex
+    json.dump(saved + sys.argv[1:], open(f"{dbpath}.baton-{nb}", "w"))
+    out["baton"] = nb
+else:
+    if db.in_transaction:
+        db.execute("ROLLBACK")  # a closed stream ends its transaction
+    results.append({"type": "ok", "response": {"type": "close"}})
+print(json.dumps(out))
 PY
 chmod +x "$WORK/turso-exec.sh"
 
@@ -94,18 +108,18 @@ c.commit()
 PYX
 }
 ROWS="SELECT id,title,executor,working_directory,parent_task_id FROM tasks ORDER BY id"
-# migrated <name> <db> <rows-before>: rows kept, ai accepted, no tasks_v6 left.
+# migrated <name> <db> <rows-before>: rows kept, ai accepted, no staging table left.
 migrated(){
   if [ "$(sq "$2" "$ROWS")" != "$3" ]; then no "$1" "rows changed: $(sq "$2" "$ROWS")"; return; fi
   if ! accepts "$2" ai; then no "$1" "ai rejected"; return; fi
-  if [ "$(sq "$2" "SELECT COUNT(*) FROM sqlite_master WHERE name='tasks_v6'")" != 0 ]; then no "$1" "tasks_v6 left"; return; fi
+  if [ "$(sq "$2" "SELECT COUNT(*) FROM sqlite_master WHERE name LIKE 'waggle_%'")" != 0 ]; then no "$1" "staging table left"; return; fi
   ok "$1"
 }
-# unchanged <name> <db> <rows-before>: old table and rows as they were, no tasks_v6 left.
+# unchanged <name> <db> <rows-before>: old table and rows as they were, no staging table left.
 unchanged(){
   if [ "$(sq "$2" "$ROWS")" != "$3" ]; then no "$1" "rows changed: $(sq "$2" "$ROWS")"; return; fi
   if accepts "$2" ai; then no "$1" "ai accepted, so the table was replaced"; return; fi
-  if [ "$(sq "$2" "SELECT COUNT(*) FROM sqlite_master WHERE name='tasks_v6'")" != 0 ]; then no "$1" "tasks_v6 left"; return; fi
+  if [ "$(sq "$2" "SELECT COUNT(*) FROM sqlite_master WHERE name LIKE 'waggle_%'")" != 0 ]; then no "$1" "staging table left"; return; fi
   ok "$1"
 }
 
@@ -119,24 +133,27 @@ accepts "$WORK/e1.db" robot && no "rebuilt database rejects robot" "accepted" ||
 sql1="$(sq "$WORK/e1.db" "SELECT sql FROM sqlite_master WHERE name='tasks'")"
 init "$WORK/e1.db" && [ "$(sq "$WORK/e1.db" "SELECT sql FROM sqlite_master WHERE name='tasks'")" = "$sql1" ] \
   && ok "re-run -> schema unchanged" || no "re-run -> schema unchanged" "changed or failed"
+[ "$(ls "$WORK" | grep -c baton)" = 0 ] && ok "no stream left open" || no "no stream left open" "$(ls "$WORK" | grep baton)"
 
-pre6_db "$WORK/e2.db"; before="$(sq "$WORK/e2.db" "$ROWS")"
-init "$WORK/e2.db" "INSERT INTO tasks_v6" && no "copy fails -> init fails" "exit 0" || unchanged "copy fails -> init fails, nothing changed" "$WORK/e2.db" "$before"
+# A failure at any step of the rebuild rolls the whole transaction back.
+n=0
+for step in "^CREATE TABLE waggle_tasks_rebuild" "^INSERT INTO waggle_tasks_rebuild" "^CREATE TABLE waggle_deps_rebuild" "^DROP TABLE tasks$" "RENAME TO tasks$" "^INSERT OR IGNORE INTO task_dependencies" "^DROP TABLE waggle_deps_rebuild" "^COMMIT$"; do
+  n=$((n+1)); db="$WORK/f$n.db"; pre6_db "$db"; before="$(sq "$db" "$ROWS")"
+  init "$db" "$step" && no "fails at $step -> init fails" "exit 0" || unchanged "fails at $step -> init fails, nothing changed" "$db" "$before"
+  [ "$(sq "$db" "SELECT * FROM task_dependencies")" = "b|a" ] || no "fails at $step -> dependencies kept" "$(sq "$db" "SELECT * FROM task_dependencies")"
+done
 
-pre6_db "$WORK/e2s.db"; before="$(sq "$WORK/e2s.db" "$ROWS")"
-FAKE_DB="$WORK/e2s.db" FAKE_SHORT="^INSERT INTO tasks_v6 SELECT" bash "$WORK/init-db.sh" >/dev/null 2>&1 \
-  && no "copy misses rows -> init fails" "exit 0" || unchanged "copy misses rows -> init fails, nothing changed" "$WORK/e2s.db" "$before"
+# Foreign keys on and foreign_keys=OFF failing: the DROP cascades into task_dependencies
+# inside the transaction, and the rows copied before it are put back.
+pre6_db "$WORK/e12.db"; sq "$WORK/e12.db" "DELETE FROM tasks WHERE id='d'" >/dev/null  # no parent row, so the DROP is not stopped by it
+FAKE_DB="$WORK/e12.db" FAKE_FK=1 FAKE_FAIL="^PRAGMA foreign_keys=OFF" bash "$WORK/init-db.sh" >/dev/null 2>&1 \
+  && ok "foreign keys on -> init succeeds" || no "foreign keys on -> init succeeds" "failed"
+[ "$(sq "$WORK/e12.db" "SELECT * FROM task_dependencies")" = "b|a" ] && ok "cascade from the DROP -> dependencies restored" || no "cascade from the DROP -> dependencies restored" "$(sq "$WORK/e12.db" "SELECT * FROM task_dependencies")"
 
-pre6_db "$WORK/e3.db"; before="$(sq "$WORK/e3.db" "$ROWS")"
-init "$WORK/e3.db" "^DROP TABLE tasks$" && no "drop fails -> init fails" "exit 0" || unchanged "drop fails -> init fails, nothing changed" "$WORK/e3.db" "$before"
-
-pre6_db "$WORK/e4.db"; before="$(sq "$WORK/e4.db" "$ROWS")"
-if init "$WORK/e4.db" "RENAME TO tasks$"; then
-  no "rename fails -> init fails" "exit 0"
-else
-  [ "$(sq "$WORK/e4.db" "SELECT COUNT(*) FROM tasks_v6")" = 4 ] && ok "rename fails -> rows kept in tasks_v6" || no "rename fails -> rows kept in tasks_v6" "$(sq "$WORK/e4.db" "SELECT COUNT(*) FROM tasks_v6")"
-  init "$WORK/e4.db" && migrated "next run finishes the rename" "$WORK/e4.db" "$before" || no "next run finishes the rename" "init failed"
-fi
+# A table already using a staging name is not touched.
+pre6_db "$WORK/e2.db"; sq "$WORK/e2.db" "CREATE TABLE waggle_tasks_rebuild (x)" >/dev/null; sq "$WORK/e2.db" "INSERT INTO waggle_tasks_rebuild VALUES (1)" >/dev/null; before="$(sq "$WORK/e2.db" "$ROWS")"
+FAKE_DB="$WORK/e2.db" bash "$WORK/init-db.sh" >/dev/null 2>"$WORK/err2" && no "staging name taken -> init fails" "exit 0" \
+  || { [ "$(sq "$WORK/e2.db" "SELECT * FROM waggle_tasks_rebuild")" = 1 ] && [ "$(sq "$WORK/e2.db" "$ROWS")" = "$before" ] && grep -q "already has a table named" "$WORK/err2" && ok "staging name taken -> init fails, both tables untouched" || no "staging name taken -> init fails, both tables untouched" "$(cat "$WORK/err2")"; }
 
 python3 -c "import sqlite3,sys;c=sqlite3.connect(sys.argv[1]);c.execute(\"CREATE TABLE tasks (id TEXT PRIMARY KEY, title TEXT, status TEXT, priority TEXT, sprint_id TEXT, parent_task_id TEXT, attachments TEXT, start_date TEXT, group_anchor_id TEXT, executor TEXT CHECK(executor IN ('cli','human','robot')))\");c.execute(\"INSERT INTO tasks(id,title,executor) VALUES('r','R','robot')\");c.commit()" "$WORK/e5.db"
 init "$WORK/e5.db" && no "custom Executor check -> init fails" "exit 0" \
@@ -150,42 +167,8 @@ init "$WORK/e6.db" && no "custom trigger -> init fails" "exit 0" || unchanged "c
 
 pre6_db "$WORK/e9.db"; sq "$WORK/e9.db" "CREATE VIEW ready AS SELECT id FROM tasks" >/dev/null
 before="$(sq "$WORK/e9.db" "$ROWS")"
-init "$WORK/e9.db" && no "view on tasks -> init fails" "exit 0" || unchanged "view on tasks -> init fails, nothing changed" "$WORK/e9.db" "$before"
-
-# A held lock also keeps the interrupted-rebuild recovery from running alongside another run.
-pre6_db "$WORK/e10.db"; sq "$WORK/e10.db" "ALTER TABLE tasks RENAME TO tasks_v6" >/dev/null; sq "$WORK/e10.db" "CREATE TABLE waggle_migration_lock (id INTEGER)" >/dev/null
-init "$WORK/e10.db" && no "lock held -> recovery waits" "exit 0" \
-  || { [ "$(sq "$WORK/e10.db" "SELECT COUNT(*) FROM sqlite_master WHERE name='tasks'")" = 0 ] && ok "lock held -> recovery waits" || no "lock held -> recovery waits" "tasks created or renamed"; }
-[ "$(sq "$WORK/e1.db" "SELECT COUNT(*) FROM sqlite_master WHERE name='waggle_migration_lock'")" = 0 ] && [ "$(sq "$WORK/fresh.db" "SELECT COUNT(*) FROM sqlite_master WHERE name='waggle_migration_lock'")" = 0 ] && ok "no lock left after plain runs" || no "no lock left after plain runs" "lock left"
-
-# A recovery probe that errors stops init before it creates an empty tasks table over the copy.
-pre6_db "$WORK/e11.db"; sq "$WORK/e11.db" "ALTER TABLE tasks RENAME TO tasks_v6" >/dev/null
-init "$WORK/e11.db" "name='tasks_v6'" && no "recovery probe fails -> init fails" "exit 0" \
-  || { [ "$(sq "$WORK/e11.db" "SELECT COUNT(*) FROM sqlite_master WHERE name='tasks'")" = 0 ] && ok "recovery probe fails -> init fails, no empty tasks created" || no "recovery probe fails -> init fails, no empty tasks created" "tasks created"; }
-init "$WORK/e11.db" && [ "$(sq "$WORK/e11.db" "SELECT COUNT(*) FROM tasks")" = 4 ] && ok "recovery probe fails -> next run recovers the rows" || no "recovery probe fails -> next run recovers the rows" "$(sq "$WORK/e11.db" "SELECT COUNT(*) FROM tasks")"
-
-# Foreign keys on and foreign_keys=OFF failing: the DROP cascades into task_dependencies,
-# and the saved rows are put back.
-pre6_db "$WORK/e12.db"; sq "$WORK/e12.db" "DELETE FROM tasks WHERE id='d'" >/dev/null  # no parent row, so the DROP is not stopped by it
-FAKE_DB="$WORK/e12.db" FAKE_FK=1 FAKE_FAIL="^PRAGMA foreign_keys=OFF" bash "$WORK/init-db.sh" >/dev/null 2>&1
-[ "$(sq "$WORK/e12.db" "SELECT * FROM task_dependencies")" = "b|a" ] && ok "cascade from the DROP -> dependencies restored" || no "cascade from the DROP -> dependencies restored" "$(sq "$WORK/e12.db" "SELECT * FROM task_dependencies")"
-[ "$(sq "$WORK/e1.db" "SELECT COUNT(*) FROM sqlite_master WHERE name='waggle_deps_backup'")" = 0 ] && ok "no dependency backup left after a migration" || no "no dependency backup left after a migration" "still there"
-[ "$(sq "$WORK/e12.db" "SELECT COUNT(*) FROM sqlite_master WHERE name='waggle_deps_backup'")" = 0 ] && ok "dependency backup removed" || no "dependency backup removed" "still there"
-
-# The restore fails after a cascading DROP: the backup is kept, and the next run puts the rows back.
-pre6_db "$WORK/e13.db"; sq "$WORK/e13.db" "DELETE FROM tasks WHERE id='d'" >/dev/null
-FAKE_DB="$WORK/e13.db" FAKE_FK=1 FAKE_FAIL="^PRAGMA foreign_keys=OFF|^INSERT OR IGNORE INTO task_dependencies" bash "$WORK/init-db.sh" >/dev/null 2>&1
-[ "$(sq "$WORK/e13.db" "SELECT * FROM waggle_deps_backup")" = "b|a" ] && ok "restore fails -> backup kept" || no "restore fails -> backup kept" "$(sq "$WORK/e13.db" "SELECT * FROM waggle_deps_backup")"
-init "$WORK/e13.db"
-[ "$(sq "$WORK/e13.db" "SELECT * FROM task_dependencies")" = "b|a" ] && [ "$(sq "$WORK/e13.db" "SELECT COUNT(*) FROM sqlite_master WHERE name='waggle_deps_backup'")" = 0 ] \
-  && ok "restore fails -> next run restores and drops the backup" || no "restore fails -> next run restores and drops the backup" "$(sq "$WORK/e13.db" "SELECT * FROM task_dependencies")"
-
-# Another session edits a task after the copy: the swap is refused, the edit is kept.
-pre6_db "$WORK/e14.db"
-FAKE_DB="$WORK/e14.db" FAKE_AFTER="^INSERT INTO tasks_v6 SELECT" FAKE_AFTER_SQL="UPDATE tasks SET title='edited' WHERE id='a'" bash "$WORK/init-db.sh" >/dev/null 2>&1 \
-  && no "edit during copy -> init fails" "exit 0" \
-  || { [ "$(sq "$WORK/e14.db" "SELECT title FROM tasks WHERE id='a'")" = edited ] && [ "$(sq "$WORK/e14.db" "SELECT COUNT(*) FROM sqlite_master WHERE name='tasks_v6'")" = 0 ] \
-       && ok "edit during copy -> init fails, edit kept" || no "edit during copy -> init fails, edit kept" "$(sq "$WORK/e14.db" "SELECT title FROM tasks WHERE id='a'")"; }
+FAKE_DB="$WORK/e9.db" bash "$WORK/init-db.sh" >/dev/null 2>"$WORK/err9" && no "view on tasks -> init fails" "exit 0" || unchanged "view on tasks -> init fails, nothing changed" "$WORK/e9.db" "$before"
+grep -q "views or triggers that read it" "$WORK/err9" && ok "view on tasks -> says why" || no "view on tasks -> says why" "$(cat "$WORK/err9")"
 
 # Executor checks written another way: found despite spacing, and never a success while 'ai' is rejected.
 python3 -c "import sqlite3,sys;c=sqlite3.connect(sys.argv[1]);c.execute(\"CREATE TABLE tasks (id TEXT PRIMARY KEY, title TEXT, status TEXT, priority TEXT, sprint_id TEXT, parent_task_id TEXT, attachments TEXT, start_date TEXT, group_anchor_id TEXT, executor TEXT CHECK (executor IN ('cli','human')))\");c.commit()" "$WORK/e15.db"
@@ -195,14 +178,11 @@ python3 -c "import sqlite3,sys;c=sqlite3.connect(sys.argv[1]);c.execute(\"CREATE
 init "$WORK/e16.db" && no "check without IN that rejects ai -> init fails" "exit 0" \
   || { [ "$(sq "$WORK/e16.db" "SELECT COUNT(*) FROM tasks")" = 0 ] && ok "check without IN that rejects ai -> init fails, probe rolled back" || no "check without IN that rejects ai -> init fails, probe rolled back" "row left"; }
 
-# Another run holds the migration lock: this run changes nothing and says so.
-pre6_db "$WORK/e7.db"; sq "$WORK/e7.db" "CREATE TABLE waggle_migration_lock (id INTEGER)" >/dev/null
-before="$(sq "$WORK/e7.db" "$ROWS")"
-init "$WORK/e7.db" && no "lock held -> init fails" "exit 0" || unchanged "lock held -> init fails, nothing changed" "$WORK/e7.db" "$before"
-# A finished migration releases the lock.
-[ "$(sq "$WORK/e1.db" "SELECT COUNT(*) FROM sqlite_master WHERE name='waggle_migration_lock'")" = 0 ] && ok "lock released after migration" || no "lock released after migration" "still there"
-pre6_db "$WORK/e8.db"; init "$WORK/e8.db" "INSERT INTO tasks_v6"
-[ "$(sq "$WORK/e8.db" "SELECT COUNT(*) FROM sqlite_master WHERE name='waggle_migration_lock'")" = 0 ] && ok "lock released after a failed copy" || no "lock released after a failed copy" "still there"
+# A tasks table that was once renamed (its stored CREATE quotes the name) is rebuilt.
+pre6_db "$WORK/e11.db"; 
+sq "$WORK/e11.db" "ALTER TABLE tasks RENAME TO t0" >/dev/null; sq "$WORK/e11.db" "ALTER TABLE t0 RENAME TO tasks" >/dev/null
+before="$(sq "$WORK/e11.db" "$ROWS")"
+init "$WORK/e11.db" && migrated "renamed tasks table -> rebuilt" "$WORK/e11.db" "$before" || no "renamed tasks table -> rebuilt" "init failed"
 
 echo "---"
 echo "passed: $PASS  failed: $FAIL"

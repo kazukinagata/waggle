@@ -40,13 +40,12 @@ right before it acts whether the tool or place it needs is available.
   they are (writing `ai` adds the option). Ready agent tasks are filtered on Executor client-side. Config is
   saved to memory, or shown as a block to paste, instead of environment variables.
 - **sqlite / turso**: the Executor CHECK allows `ai` as well as the old values. `init-db.sh` rebuilds an
-  existing `tasks` table whose CHECK predates 6.0.0, keeping every column and row (SQLite: one
-  transaction; Turso: copy, verify the row count, then swap, and finish an interrupted swap on the next
-  run, and a lock table keeps two runs from swapping at once). A table whose CHECK was changed by hand,
-  or that has triggers or indexes waggle did not create, is not touched; the script says what to allow instead.
-  **Run `init-db.sh` once after upgrading, while no agent is writing tasks**, or writing `ai` fails the CHECK.
-  (Turso compares the copy with the table row by row before the swap and stops if anything changed.
-  Dependencies are saved before the swap and put back after it.)
+  existing `tasks` table whose CHECK predates 6.0.0 in one transaction, keeping every column, row and
+  dependency; any failure rolls it back (Turso keeps the stream open until it has checked every result,
+  then commits or rolls back). A table whose CHECK was changed by hand, or that has triggers, indexes or
+  views waggle did not create, is not touched; the script says what to allow instead. The script ends by
+  checking that a write of `ai` passes. **Run `init-db.sh` once after upgrading**, or writing `ai` fails
+  the CHECK. `turso-exec.sh` gains `TURSO_KEEP_OPEN` / `TURSO_BATON` to continue a stream.
 
 ## 5.0.0 — remove the task board and custom views — 2026-12-03
 

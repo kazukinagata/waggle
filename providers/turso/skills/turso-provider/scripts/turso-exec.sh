@@ -7,6 +7,11 @@
 #   TURSO_URL        (required) — Turso database HTTP URL (e.g. https://db-name-org.turso.io)
 #   TURSO_AUTH_TOKEN (required) — Turso authentication token
 #
+# Environment (optional):
+#   TURSO_KEEP_OPEN=1 — do not close the stream; the response's baton continues it
+#                      (send the next call to the response's base_url when it has one)
+#   TURSO_BATON      — continue the stream an earlier call left open
+#
 # Output:
 #   JSON response from Turso pipeline API
 
@@ -38,10 +43,19 @@ for sql in "$@"; do
   REQUESTS=$(echo "$REQUESTS" | jq --arg s "$sql" '. + [{"type": "execute", "stmt": {"sql": $s}}]')
 done
 
-# Add close request
-REQUESTS=$(echo "$REQUESTS" | jq '. + [{"type": "close"}]')
+# Add close request, unless the caller keeps the stream open for a later call
+# (TURSO_KEEP_OPEN=1; the response's "baton" names the stream).
+if [ "${TURSO_KEEP_OPEN:-}" != "1" ]; then
+  REQUESTS=$(echo "$REQUESTS" | jq '. + [{"type": "close"}]')
+fi
 
-BODY=$(jq -n --argjson r "$REQUESTS" '{"requests": $r}')
+# TURSO_BATON continues a stream left open by an earlier call: an open transaction
+# there is still open. A stream that is not continued times out and rolls it back.
+if [ -n "${TURSO_BATON:-}" ]; then
+  BODY=$(jq -n --argjson r "$REQUESTS" --arg b "$TURSO_BATON" '{"baton": $b, "requests": $r}')
+else
+  BODY=$(jq -n --argjson r "$REQUESTS" '{"requests": $r}')
+fi
 
 response=$(curl -s -w "\n%{http_code}" -X POST "${TURSO_URL}/v2/pipeline" \
   -H "Authorization: Bearer ${TURSO_AUTH_TOKEN}" \

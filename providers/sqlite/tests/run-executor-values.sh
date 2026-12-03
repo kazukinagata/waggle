@@ -14,6 +14,7 @@
 # 8. Nor is one that a view reads (the rename would fail).
 # 9. A tasks table whose stored CREATE quotes its name (it was renamed once) is rebuilt.
 # 10. An Executor check written another way is found, and init never reports success while 'ai' is rejected.
+# 11. A table already named like the staging table is left alone.
 #
 # Requires bash, sqlite3. Exit 0 only if every case passes.
 set -u
@@ -66,7 +67,7 @@ after="$(q "$OLD" "SELECT id,title,executor,working_directory,parent_task_id,bra
 [ "$(q "$OLD" "SELECT * FROM task_dependencies;")" = "b|a" ] && ok "dependencies survive" || no "dependencies survive" "$(q "$OLD" "SELECT * FROM task_dependencies;")"
 accepts "$OLD" ai && ok "migrated database accepts ai" || no "migrated database accepts ai" "rejected"
 accepts "$OLD" robot && no "migrated database rejects robot" "accepted" || ok "migrated database rejects robot"
-[ "$(q "$OLD" "SELECT COUNT(*) FROM sqlite_master WHERE name='tasks_v6';")" = 0 ] && ok "no leftover tasks_v6" || no "no leftover tasks_v6" "present"
+[ "$(q "$OLD" "SELECT COUNT(*) FROM sqlite_master WHERE name='waggle_tasks_rebuild';")" = 0 ] && ok "no leftover staging table" || no "no leftover staging table" "present"
 [ "$(q "$OLD" "SELECT COUNT(*) FROM sqlite_master WHERE type='index' AND name='idx_tasks_executor';")" = 1 ] && ok "indexes recreated" || no "indexes recreated" "missing"
 
 # --- 3. re-run is a no-op ---------------------------------------------------------
@@ -84,7 +85,7 @@ else
 fi
 # Earlier column migrations may still add columns; the Executor check and the rows must not change.
 [ "$(q "$CUS" "SELECT instr(sql, 'CHECK(executor IN (''cli'',''human'',''robot''))') > 0 FROM sqlite_master WHERE name='tasks';")" = 1 ] \
-  && [ "$(q "$CUS" "SELECT COUNT(*) FROM sqlite_master WHERE name='tasks_v6';")" = 0 ] \
+  && [ "$(q "$CUS" "SELECT COUNT(*) FROM sqlite_master WHERE name='waggle_tasks_rebuild';")" = 0 ] \
   && [ "$(q "$CUS" "SELECT id,executor FROM tasks;")" = "r|robot" ] \
   && ok "custom check -> check and rows untouched" || no "custom check -> check and rows untouched" "$(q "$CUS" "SELECT sql FROM sqlite_master WHERE name='tasks';")"
 
@@ -96,7 +97,7 @@ accepts "$NOC" ai && ok "no Executor check -> accepts ai" || no "no Executor che
 
 # --- 6. a failure inside the rebuild leaves the old table as it was ---------------------
 # A row that slipped past the old check (written with ignore_check_constraints) makes the
-# copy into tasks_v6 fail. The statements after it must not run (in particular
+# copy into the staging table fail. The statements after it must not run (in particular
 # DROP TABLE tasks), and the transaction must roll back.
 BRK="$WORK/broken.db"
 sqlite3 "$BRK" "CREATE TABLE tasks (id TEXT PRIMARY KEY, title TEXT NOT NULL, status TEXT, priority TEXT, executor TEXT CHECK(executor IN ('claude-desktop','cli','cowork','human')), sprint_id TEXT); INSERT INTO tasks(id,title,executor) VALUES ('a','A','cli'); PRAGMA ignore_check_constraints=ON; INSERT INTO tasks(id,title,executor) VALUES ('b','B','robot');"
@@ -147,6 +148,13 @@ sqlite3 "$EQ" "CREATE TABLE tasks (id TEXT PRIMARY KEY, title TEXT NOT NULL, sta
 bash "$INIT" "$EQ" >/dev/null 2>"$WORK/err" && no "check without IN that rejects ai -> init fails" "init succeeded" \
   || { grep -q "still rejects Executor 'ai'" "$WORK/err" && ok "check without IN that rejects ai -> init fails with a message" || no "check without IN that rejects ai -> init fails with a message" "$(cat "$WORK/err")"; }
 [ "$(q "$EQ" "SELECT COUNT(*) FROM tasks;")" = 0 ] && ok "probe row rolled back" || no "probe row rolled back" "left a row"
+
+# --- 11. a table already using the staging name is not touched ---------------------------
+ST="$WORK/staging.db"
+sqlite3 "$ST" "CREATE TABLE tasks (id TEXT PRIMARY KEY, title TEXT NOT NULL, status TEXT, priority TEXT, executor TEXT CHECK(executor IN ('claude-desktop','cli','cowork','human')), sprint_id TEXT); INSERT INTO tasks(id,title,executor) VALUES ('a','A','cli'); CREATE TABLE waggle_tasks_rebuild (x); INSERT INTO waggle_tasks_rebuild VALUES (1);"
+bash "$INIT" "$ST" >/dev/null 2>"$WORK/err" && no "staging name taken -> init fails" "init succeeded" \
+  || { grep -q "already has a table named" "$WORK/err" && [ "$(q "$ST" "SELECT * FROM waggle_tasks_rebuild;")" = 1 ] && [ "$(q "$ST" "SELECT id,executor FROM tasks;")" = "a|cli" ] \
+       && ok "staging name taken -> init fails, both tables untouched" || no "staging name taken -> init fails, both tables untouched" "$(cat "$WORK/err")"; }
 
 echo "---- $PASS passed, $FAIL failed ----"
 [ "$FAIL" -eq 0 ]

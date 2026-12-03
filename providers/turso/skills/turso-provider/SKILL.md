@@ -108,7 +108,7 @@ unavailable (warn once and skip grouping; other operations continue).
 
 `init-db.sh` also migrates column additions on an already-initialized database (`CREATE TABLE IF NOT EXISTS` does not alter an existing table). It queries `pragma_table_info('tasks')` and conditionally runs `ALTER TABLE ... ADD COLUMN` for newer columns such as `attachments` (the `Attachments` extended field), so re-running it on any existing DB is safe and a no-op once present.
 
-On a `tasks` table created before waggle 6.0.0, `init-db.sh` also rebuilds the table once so that its Executor check allows `ai`, keeping every column and row. Run that first run while no agent is writing tasks. It refuses, and says what to change by hand, when the table's Executor check was edited by hand or the table has triggers, indexes, or views that waggle did not create. It takes the table `waggle_migration_lock` while it runs; if a run stopped partway and left it, the next run says so.
+On a `tasks` table created before waggle 6.0.0, `init-db.sh` also rebuilds the table once so that its Executor check allows `ai`, keeping every column and row. It runs in one transaction, so a failure changes nothing. It refuses, and says what to change by hand, when the table's Executor check was edited by hand or the table has triggers, indexes, or views that waggle did not create.
 
 ## CRUD Operations
 
