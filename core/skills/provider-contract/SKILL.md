@@ -274,7 +274,8 @@ printf '%s\n' "$SKILL_DIR/$SCRIPT"
 
 Capture stdout and inject that literal into the dispatch template. The guard is the same,
 so a missing file prints nothing and exits non-zero, and a template must not be emitted
-in that case. See § On Completion Template for when a receiver can use the path.
+in that case. The path is usable only by a receiver that shares this session's filesystem
+(a subagent, or a session on the same machine); for any other receiver, do not inject it.
 
 ### Rules for applying it
 

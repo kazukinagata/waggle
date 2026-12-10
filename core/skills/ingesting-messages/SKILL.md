@@ -290,7 +290,7 @@ bash "$SKILL_DIR/$SCRIPT" /tmp/item.json
 The check line is required: it stops the block when the script is not in this skill's
 directory. See the `provider-contract` skill for the canonical form. The check and the
 invocation must stay in the same Bash call.
-If the block reports the directory unresolved, skip stub enrichment for this item and
+If the block reports the script not found, skip stub enrichment for this item and
 treat it as a non-stub — do not hand-roll the detector.
 
 The output JSON has this shape:

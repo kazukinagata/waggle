@@ -40,7 +40,7 @@ Three rules govern its use, and every recipe in this document already follows th
   process, so a resolver run earlier does not carry over. Never split a block.
 - **`SCRIPT` names the script being invoked.** Copying a block and changing only the
   arguments, not `SCRIPT`, resolves the wrong file.
-- **Failure is fail-closed.** If a block reports the directory unresolved, the operation
+- **Failure is fail-closed.** If a block reports its script not found, the operation
   did not happen. Report that; never substitute an improvised equivalent (an inline
   `curl` to the Turso HTTP API, a hand-built SQL runner) for a bundled script.
 

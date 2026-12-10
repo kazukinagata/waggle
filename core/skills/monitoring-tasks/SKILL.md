@@ -101,7 +101,7 @@ bash "$SKILL_DIR/$SCRIPT" \
 The first two lines check that the script is in this skill's directory; see the
 `provider-contract` skill for the canonical form. The check and the invocation must
 stay in the same Bash call. If the block
-reports the directory unresolved, fall through to the inline analysis below — do not
+reports the script not found, fall through to the inline analysis below — do not
 report metrics the script never produced.
 
 The script outputs a JSON object with 6 sections: `age`, `quality`, `blocked`, `executor_ratio`, `acknowledgment`, and `quality_debt`. Parse this output and render the report as described in Step 4.
@@ -164,7 +164,7 @@ SCRIPT=scripts/check-groups.sh; SKILL_DIR="${CLAUDE_SKILL_DIR}"
 bash "$SKILL_DIR/$SCRIPT" /tmp/monitor_groups.json
 ```
 
-If the block reports the directory unresolved, say in the report that group health was
+If the block reports the script not found, say in the report that group health was
 not checked. Do not judge groups by hand.
 
 The output is `{checked, issues: [{taskId, title, anchorId, issue, message}]}`. Issue
@@ -201,7 +201,7 @@ SCRIPT=scripts/check-relations.sh; SKILL_DIR="${CLAUDE_SKILL_DIR}"
 bash "$SKILL_DIR/$SCRIPT" "$IN"
 ```
 
-If the block exits non-zero for any reason (directory unresolved, `jq` missing, input that
+If the block exits non-zero for any reason (script not found, `jq` missing, input that
 does not parse), say in the report that relation health was not checked. Do not compare
 relations by hand.
 

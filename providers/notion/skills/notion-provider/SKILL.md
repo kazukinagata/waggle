@@ -201,7 +201,7 @@ The output is `{ok, fields: [{name, state, reverse, message}]}`, with `state` on
   self-synced relation; use the `DUAL` form above.
 - If the script exits non-zero with an input error, rebuild the input from the tool results (the whole
   `<data-source-state>` object as `state`) and run it once more.
-- If the block reports the skill directory unresolved, or the script still fails, the relation direction
+- If the block reports the script not found, or the script still fails, the relation direction
   was not checked. Do not compare the IDs in the model. Treat it like `ok: false` without a fix to give:
   a read-only report continues with a warning that the direction was not checked; a write, status
   transition or dispatch stops and says why.
@@ -286,7 +286,7 @@ bash "$SKILL_DIR/$SCRIPT" \
 
 The first two lines check that the script is in this skill's directory; the
 `provider-contract` skill defines the canonical form. The check and the invocation
-must stay in the same Bash call. If the block reports the directory unresolved, warn the user that the
+must stay in the same Bash call. If the block reports the script not found, warn the user that the
 relation update did not happen and stop — do not hand-roll a Notion API call in its
 place.
 
@@ -662,7 +662,7 @@ bash "$SKILL_DIR/$SCRIPT" \
 The first two lines check that the script is in this skill's directory; see the
 `provider-contract` skill for the canonical form. The check and the invocation must
 stay in the same Bash call. If the block reports the
-directory unresolved, halt per "Error Handling for Query Path" below — do not fall back
+script not found, halt per "Error Handling for Query Path" below — do not fall back
 to `notion-search` and do not improvise an API call.
 
 The script returns `{"results": [...]}` with full page objects including all properties. It follows every

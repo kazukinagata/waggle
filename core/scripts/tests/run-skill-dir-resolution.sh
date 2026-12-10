@@ -58,7 +58,7 @@ ASSIGN='SCRIPT=scripts/x.sh; SKILL_DIR="${CLAUDE_SKILL_DIR}"'
 F="$REPO/core/skills/s/SKILL.md"
 
 check() { # $1 = name, $2 = expected exit (0 pass / 1 reject), $3 = file, $4 = body
-  rm -f "$F" "$REPO/core/skills/s/references/r.md"
+  rm -f "$F" "$REPO/core/skills/s/references/r.md" "$REPO/core/skills/s/flow.md"
   printf '```bash\n%s\n```\n' "$4" > "$3"
   git -C "$REPO" add -A >/dev/null 2>&1
   bash "$REPO/core/scripts/check-skill-dir-resolution.sh" >"$WORK/chk" 2>&1
@@ -107,6 +107,14 @@ _M=\$(find \"\$_R\" -path \"*/\$SCRIPT\")
 $GUARD
 bash \"\$SKILL_DIR/\$SCRIPT\""
 check "rejects \${CLAUDE_SKILL_DIR} in references/" 1 "$REPO/core/skills/s/references/r.md" "$ASSIGN
+$GUARD
+bash \"\$SKILL_DIR/\$SCRIPT\""
+
+# A file still carrying the retired resolver may keep its clauses before the guard,
+# but not an invocation.
+LEGACY="$REPO/core/skills/executing-tasks/tmux-parallel.md"
+mkdir -p "$(dirname "$LEGACY")"
+check "rejects \${CLAUDE_SKILL_DIR} in another file of the skill" 1 "$REPO/core/skills/s/flow.md" "$ASSIGN
 $GUARD
 bash \"\$SKILL_DIR/\$SCRIPT\""
 

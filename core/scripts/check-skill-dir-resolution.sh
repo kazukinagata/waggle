@@ -176,14 +176,18 @@ for path in target_files():
         code = '\n'.join(strip_comment(l) for _, l in block if not COMMENT.match(l))
         assigns = [(n, m) for n, l in block for m in [CANONICAL.match(l)] if m]
 
-        in_references = 'references' in path.parts
+        # Only a SKILL.md (or agent) body is substituted; any other file in a skill is
+        # read as-is, like references/.
+        in_references = 'references' in path.parts or (
+            'skills' in path.parts and path.name != 'SKILL.md'
+            and path.as_posix() not in LEGACY_RESOLVER_FILES)
 
         # (1) no unchecked use; (5) not in references
         for n, l in block:
             if 'CLAUDE_SKILL_DIR' not in l or COMMENT.match(l):
                 continue
             if in_references:
-                flag(path, n, '${CLAUDE_SKILL_DIR} in a references/ shell block '
+                flag(path, n, '${CLAUDE_SKILL_DIR} in a shell block outside SKILL.md '
                      '(not substituted there; launch the script from SKILL.md)', l.strip())
             elif not CANONICAL.match(l):
                 flag(path, n, 'unchecked ${CLAUDE_SKILL_DIR} in a shell block', l.strip())
