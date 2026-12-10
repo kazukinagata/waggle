@@ -193,9 +193,9 @@ fi
 bash "$SKILL_DIR/$SCRIPT" <produce|check> "$IN" [<PASS|NEEDS_REFINEMENT|REJECT> [skip]]; RC=$?; rm -f "$IN"; exit $RC
 ```
 
-- `check` prints one JSON object (Step 3).
+- `check` prints one JSON object (Step 3). If `perspective_error` is set, the installation's perspective is misconfigured: say so to the user; the line is still checked, and `perspective_current` is `false`, so promotion misses while other purposes can use an unchanged PASS.
 - `produce` prints the verdict line to write (Steps 1 and 5).
-- On failure — the script not found, or `WAGGLE_REVIEW_PERSPECTIVE` set to a malformed value — it prints nothing on stdout and exits 1. Report that the verdict was not computed. **Never reimplement the hash or compose the line in the model**: a hand-computed hash does not error, it returns a plausible wrong value, and a hand-copied perspective id is exactly what this script exists to avoid.
+- On failure — the script not found, or (`produce` only) `WAGGLE_REVIEW_PERSPECTIVE` set to a malformed value — it prints nothing on stdout and exits 1. Report that the verdict was not computed. **Never reimplement the hash or compose the line in the model**: a hand-computed hash does not error, it returns a plausible wrong value, and a hand-copied perspective id is exactly what this script exists to avoid.
 
 ## Batch mode
 

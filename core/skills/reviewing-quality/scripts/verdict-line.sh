@@ -17,8 +17,10 @@
 #   qualityVerdict — check only: the task's Quality Verdict field, verbatim
 #
 # The perspective id is read from WAGGLE_REVIEW_PERSPECTIVE here, never passed in by the
-# model. Unset or empty = no perspective. A set but malformed value is an error: nothing is
-# printed on stdout and the exit status is 1, so no verdict is written.
+# model. Unset or empty = no perspective. A set but malformed value makes `produce` fail
+# (nothing on stdout, exit 1, so no verdict is written). `check` still verifies the stored
+# line and reports the problem in perspective_error, with perspective_current false for
+# v2 / v3 lines: promotion then misses, while dispatch can still use an unchanged PASS.
 #
 # Requires bash, jq, and sha256sum or shasum (macOS).
 set -euo pipefail
@@ -27,13 +29,12 @@ die() { echo "waggle: $*" >&2; exit 1; }
 
 ID_RE='^[a-z0-9][a-z0-9-]{0,39}$'
 
-cur="${WAGGLE_REVIEW_PERSPECTIVE:-}"
-if [ -n "$cur" ]; then
-  [[ "$cur" =~ $ID_RE ]] && [ "$cur" != skip ] \
-    || die "WAGGLE_REVIEW_PERSPECTIVE is malformed (expected [a-z0-9][a-z0-9-]{0,39}, not 'skip'). Verdict not computed."
-fi
-
 mode="${1:-}"; input="${2:-}"
+cur="${WAGGLE_REVIEW_PERSPECTIVE:-}"; cur_err=""
+if [ -n "$cur" ] && { ! [[ "$cur" =~ $ID_RE ]] || [ "$cur" = skip ]; }; then
+  cur_err="WAGGLE_REVIEW_PERSPECTIVE is malformed (expected [a-z0-9][a-z0-9-]{0,39}, not 'skip')."
+  [ "$mode" = check ] || die "$cur_err Verdict not computed."
+fi
 [ -n "$mode" ] && [ -f "$input" ] || die "usage: verdict-line.sh produce|check <input.json> ..."
 jq -e 'type == "object"' "$input" >/dev/null 2>&1 || die "input is not a JSON object."
 
@@ -79,10 +80,11 @@ case "$mode" in
         3)
           n=0
           set -f   # split on whitespace only: a stored token must never be glob-expanded
+          IFS=$' \t\n\r\f\v'   # the same whitespace the line regex accepts
           for kv in $keys; do
             case "$kv" in rp=*) n=$((n+1)); rp="${kv#rp=}" ;; esac
           done
-          set +f
+          set +f; unset IFS
           if [ "$n" = 1 ] && [[ "$rp" =~ $ID_RE ]]; then
             wellformed=true
             if [ "$rp" = skip ]; then rubric=irc-skip; else rubric="irc-6axis+$rp"; fi
@@ -95,10 +97,10 @@ case "$mode" in
       fi
     fi
     jq -nc --argjson wf "$wellformed" --arg verdict "$verdict" --arg version "$version" \
-      --arg rp "$rp" --argjson hm "$hm" --arg cur "$cur" '
+      --arg rp "$rp" --argjson hm "$hm" --arg cur "$cur" --arg err "$cur_err" '
       ($version | if . == "" then null else tonumber end) as $v |
       (if $v == 3 and $rp != "" then $rp else null end) as $line_rp |
-      (if $cur == "" then null else $cur end) as $cur_rp |
+      (if $cur == "" or $err != "" then null else $cur end) as $cur_rp |
       {
         wellformed: $wf,
         verdict: (if $verdict == "" then null else $verdict end),
@@ -106,8 +108,10 @@ case "$mode" in
         rp: $line_rp,
         hash_match: $hm,
         perspective_current: (if ($wf | not) or $v == 1 or $line_rp == "skip" then null
+                              elif $err != "" then false
                               else $line_rp == $cur_rp end),
-        current_perspective: $cur_rp
+        current_perspective: $cur_rp,
+        perspective_error: (if $err == "" then null else $err end)
       }'
     ;;
   *) die "unknown mode '$mode' (produce|check)." ;;

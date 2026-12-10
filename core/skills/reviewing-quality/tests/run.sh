@@ -108,6 +108,9 @@ chk "empty field -> malformed, no verdict" "" "" '(.wellformed==false) and .verd
   && jq -e '.wellformed==false' <<<"$out" >/dev/null ) && ok "rp=sh-* is not glob-expanded" || no "rp=sh-* is not glob-expanded" "$out"
 chk "v3 with a newline before rp parses the same" sh-1 "PASS hash=$(ref irc-6axis+sh-1) @2026-12-10T00:00:00Z v3
 rp=sh-1" '.wellformed and .hash_match'
+chk "carriage return before rp is whitespace, as in the line regex" sh-1 "PASS hash=$(ref irc-6axis+sh-1) @2026-12-10T00:00:00Z v3"$'\r'"rp=sh-1" '.wellformed and .hash_match'
+chk "malformed perspective: check still verifies, reports the error, never current" "BAD ID" "PASS hash=$(ref irc-6axis+sh-1) @2026-12-10T00:00:00Z v3 rp=sh-1" '.hash_match and (.perspective_current==false) and (.perspective_error|type=="string") and .current_perspective==null'
+chk "malformed perspective: v2 line is not current either" "BAD ID" "PASS hash=$REF_V2 @2026-06-10T10:42:00Z v2" '.hash_match and (.perspective_current==false)'
 chk "NEEDS_REFINEMENT v3 parses" sh-1 "NEEDS_REFINEMENT hash=$(ref irc-6axis+sh-1) @2026-12-10T00:00:00Z v3 rp=sh-1" '.verdict=="NEEDS_REFINEMENT" and .hash_match'
 
 echo "---- $PASS passed, $FAIL failed ----"

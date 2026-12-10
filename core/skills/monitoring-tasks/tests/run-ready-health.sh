@@ -30,6 +30,7 @@ tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
   page nr Ready  "NEEDS_REFINEMENT hash=abc12345 @2026-12-10T10:42:00Z v3 rp=a"
   page nl Ready  "PASS hash=abc12345 @2026-12-10T10:42:00Z v3
 rp=sh-1"
+  page v03 Ready "PASS hash=abc12345 @2026-12-10T10:42:00Z v03"
   page none Ready ""
   page bl Backlog "PASS hash=abc12345 @2026-12-10T10:42:00Z v3 rp=a"
 } | jq -s '{results:.}' >"$tmp/tasks.json"
@@ -41,15 +42,15 @@ expect() {
   local got; got="$(jq -c "$2" <<<"$out" 2>/dev/null)"
   if [ "$got" = "$3" ]; then ok "$1"; else no "$1" "got=$got expected=$3"; fi
 }
-expect "ready_total counts Ready only"                        '.ready_health.ready_total' 11
+expect "ready_total counts Ready only"                        '.ready_health.ready_total' 12
 expect "v2 PASS bucket"                                       '.ready_health.ready_v2_pass' 1
 expect "v3 PASS bucket counts rp=<id>, rp=skip, and a newline before rp (task not dropped)"            '.ready_health.ready_v3_pass' 3
 expect "v1 bucket"                                            '.ready_health.ready_legacy_v1_pass' 1
-expect "v3 without / with two / malformed rp, v4, non-PASS, empty are unhealthy" '.ready_health.ready_non_pass_or_missing' 6
+expect "v3 without / with two / malformed rp, v4, v03, non-PASS, empty are unhealthy" '.ready_health.ready_non_pass_or_missing' 7
 expect "buckets partition ready_total" \
   '.ready_health | (.ready_v2_pass + .ready_v3_pass + .ready_legacy_v1_pass + .ready_non_pass_or_missing) == .ready_total' true
 expect "malformed rp on v3 counts as malformed (no rp, two rp, upper case)" '.ready_health.ready_malformed_verdict' 3
-expect "score counts v2 and v3"                               '.ready_health.score_pct' 36
+expect "score counts v2 and v3"                               '.ready_health.score_pct' 33
 
 echo "---- $PASS passed, $FAIL failed ----"
 [ "$FAIL" -eq 0 ]

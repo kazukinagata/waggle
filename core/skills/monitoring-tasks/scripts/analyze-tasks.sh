@@ -93,7 +93,7 @@ def extract_task:
     ),
     verdict_version: (
       if (($verdict_text // "") | test("^(PASS|NEEDS_REFINEMENT|REJECT)\\s+hash=[0-9a-f]{8}\\s+@\\S+\\s+v[0-9]+(\\s+\\S+=\\S+)*\\s*$"))
-      then ((($verdict_text // "") | capture("\\s+v(?<v>[0-9]+)\\b") | .v | tonumber)? // null)
+      then ((($verdict_text // "") | capture("\\s+v(?<v>[0-9]+)\\b") | .v | select(test("^[1-9][0-9]*$")) | tonumber)? // null)
       else null end
     ),
     # A v3 line must carry exactly one well-formed rp=<review perspective id> (the
