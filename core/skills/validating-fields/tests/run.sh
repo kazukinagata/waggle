@@ -189,14 +189,45 @@ run "Ready + verdict omitted -> valid (re-review pre-check)" Ready \
   '{"qualityVerdict":""}' true
 run "Ready + verdict omitted -> only a warning, never verdict_stale_format" Ready \
   '{"qualityVerdict":""}' true verdict_recommended warnings
-run "Ready + v3 PASS -> invalid (not v2)" Ready \
-  '{"qualityVerdict":"PASS hash=abc12345 @2026-06-10T10:42:00Z v3"}' false verdict_stale_format
-# Exactly two versions are defined. The shape regex accepts any v[0-9]+ because the
+run "Ready + v4 PASS -> invalid (not v2 or v3)" Ready \
+  '{"qualityVerdict":"PASS hash=abc12345 @2026-06-10T10:42:00Z v4 rp=sh-1"}' false verdict_stale_format
+# Exactly three versions are defined. The shape regex accepts any v[0-9]+ because the
 # format requires tolerating unknown TRAILING KEYS, not unknown versions — an
 # unknown version's hash was computed over an unknown input, so accepting it would
 # admit a verdict nobody can recompute.
-run "In Progress + v3 PASS -> invalid (unknown version)" "In Progress" \
-  '{"qualityVerdict":"PASS hash=abc12345 @2026-06-10T10:42:00Z v3"}' false verdict_unknown_version
+run "In Progress + v4 PASS -> invalid (unknown version)" "In Progress" \
+  '{"qualityVerdict":"PASS hash=abc12345 @2026-06-10T10:42:00Z v4"}' false verdict_unknown_version
+
+# ---------------------------------------------------------------------------
+# v3: v2 plus rp=<review perspective id>. Accepted wherever v2 is; rp= is a defined
+# field (exactly one, [a-z0-9][a-z0-9-]{0,39} or the reserved skip), not an
+# ignorable trailing key. Whether it is the CURRENT perspective is not decided here.
+# ---------------------------------------------------------------------------
+run "Ready + v3 PASS with rp -> valid" Ready \
+  '{"qualityVerdict":"PASS hash=abc12345 @2026-12-10T10:42:00Z v3 rp=sh-3f9a2c1e"}' true
+run "In Progress + v3 PASS with rp -> valid" "In Progress" \
+  '{"qualityVerdict":"PASS hash=abc12345 @2026-12-10T10:42:00Z v3 rp=sh-3f9a2c1e"}' true
+run "Ready + v3 worthiness-skip line -> valid" Ready \
+  '{"qualityVerdict":"PASS hash=abc12345 @2026-12-10T10:42:00Z v3 rp=skip"}' true
+run "Ready + v3 with rp and another trailing key -> valid" Ready \
+  '{"qualityVerdict":"PASS hash=abc12345 @2026-12-10T10:42:00Z v3 note=x rp=sh-1"}' true
+run "Ready + v3 without rp -> invalid" Ready \
+  '{"qualityVerdict":"PASS hash=abc12345 @2026-12-10T10:42:00Z v3"}' false verdict_perspective_malformed
+run "In Progress + v3 without rp -> invalid" "In Progress" \
+  '{"qualityVerdict":"PASS hash=abc12345 @2026-12-10T10:42:00Z v3"}' false verdict_perspective_malformed
+run "Ready + v3 with two rp -> invalid" Ready \
+  '{"qualityVerdict":"PASS hash=abc12345 @2026-12-10T10:42:00Z v3 rp=sh-1 rp=sh-2"}' false verdict_perspective_malformed
+run "Ready + v3 with upper-case rp -> invalid" Ready \
+  '{"qualityVerdict":"PASS hash=abc12345 @2026-12-10T10:42:00Z v3 rp=SH-1"}' false verdict_perspective_malformed
+run "Ready + v3 with empty rp -> invalid" Ready \
+  '{"qualityVerdict":"PASS hash=abc12345 @2026-12-10T10:42:00Z v3 rp="}' false verdict_format
+run "Ready + v3 with 41-char rp -> invalid" Ready \
+  '{"qualityVerdict":"PASS hash=abc12345 @2026-12-10T10:42:00Z v3 rp=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}' false verdict_perspective_malformed
+run "Ready + v3 NEEDS_REFINEMENT -> invalid on verdict_not_pass" Ready \
+  '{"qualityVerdict":"NEEDS_REFINEMENT hash=abc12345 @2026-12-10T10:42:00Z v3 rp=sh-1"}' false verdict_not_pass
+# Under v2, rp= is just an unknown trailing key and is ignored.
+run "Ready + v2 with a malformed rp key -> valid (ignored under v2)" Ready \
+  '{"qualityVerdict":"PASS hash=abc12345 @2026-06-10T10:42:00Z v2 rp=SH"}' true
 run "In Progress + v0 PASS -> invalid (unknown version)" "In Progress" \
   '{"qualityVerdict":"PASS hash=abc12345 @2026-06-10T10:42:00Z v0"}' false verdict_unknown_version
 run "In Progress + v11 PASS -> invalid (not v1, despite the prefix)" "In Progress" \

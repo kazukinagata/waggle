@@ -104,7 +104,7 @@ After the Rubric gate passes, invoke the `reviewing-quality` skill in **cache-on
 
 The skill reads the task's `Quality Verdict` cache and returns one of:
 
-- `PASS` → dispatch continues without further prompt.
+- `PASS` → dispatch continues without further prompt. When it comes back with `perspective_current: false`, it is a PASS produced under a previous review perspective with the spec unchanged: dispatch it, and mark it "PASS (previous review perspective)" in the task list. Do not re-review it here.
 - `NEEDS_REFINEMENT` or `REJECT` → surface the cached gaps and suggested fixes, then ask the user `[Refine via /planning-tasks] [Dispatch anyway]`. On "Dispatch anyway", proceed; on "Refine", remove the task from this dispatch batch.
 - `UNREVIEWED` (cache miss — never reviewed; legacy or Notion-UI-edited task) → the task carries no verdict and the `In Progress` promotion below cannot be written without one. Route the user to `[Refine via /planning-tasks]` (which writes a real verdict) or rely on the `running-daily-tasks` Step 2.6 catch-net; do not offer a verdict-less "Dispatch anyway". (Worthiness:* tagged tasks do **not** return `UNREVIEWED` here — `reviewing-quality` returns a worthiness-skip `PASS` with a `verdict_string`, so they dispatch without a prompt.)
 

@@ -119,6 +119,11 @@ RESULT=$(jq --arg target "$TARGET_STATUS" --arg code_keywords "$CODE_KEYWORDS_PA
     # input) is verified by the org-layer hook; here we enforce the shape, the PASS
     # requirement, and the format version so every backing provider gets the same baseline.
     #
+    # Format version v3 (6.1.0): v2 plus rp=<review perspective id>, written only while a
+    # review perspective of the installation is active. Accepted wherever v2 is. Whether rp= is
+    # the CURRENT perspective is not checked here — only the plugin that owns the
+    # perspective knows the current id, so it enforces that at Ready.
+    #
     # Format version (v4.0.0): a v2 verdict is one produced under the six-axis rubric and
     # hashed over the normalized review input (which now includes reviewer-visible Context
     # and a rubric identifier). A v1 verdict predates both.
@@ -143,10 +148,18 @@ RESULT=$(jq --arg target "$TARGET_STATUS" --arg code_keywords "$CODE_KEYWORDS_PA
      then $errors + [{"field":"Quality Verdict","rule":"verdict_format","message":"Quality Verdict is malformed. Expected \"<PASS|NEEDS_REFINEMENT|REJECT> hash=<8 lowercase hex> @<iso8601> v2\", where hash is the first 8 lowercase hex chars of sha256 over the normalized review input (Title|Description|AC|EP|reviewer-visible Context|rubric id). A hand-authored / fabricated verdict (e.g. a non-hex mnemonic hash like \"line0612a\") is rejected — run reviewing-quality to produce it."}]
      elif ($verdict | test("\\S")) and (($verdict | test("^PASS\\b")) | not)
      then $errors + [{"field":"Quality Verdict","rule":"verdict_not_pass","message":"\($target) requires a PASS Quality Verdict, but a non-PASS verdict was supplied. Refine the task and re-run reviewing-quality until it passes, or keep the task at Backlog."}]
-     elif ($verdict | test("\\S")) and $target == "Ready" and (($verdict | test("^\\S+\\s+hash=\\S+\\s+@\\S+\\s+v2\\b")) | not)
-     then $errors + [{"field":"Quality Verdict","rule":"verdict_stale_format","message":"Ready requires a v2 Quality Verdict (six-axis rubric, hashed over the normalized review input). The supplied verdict is not v2 — a v1 verdict predates that rubric and was never evaluated on Fidelity. Re-run reviewing-quality to produce a v2 verdict. Note: In Progress and beyond still accept a legacy v1 PASS during the migration window, so an already-Ready task keeps dispatching."}]
-     elif ($verdict | test("\\S")) and (($verdict | test("^\\S+\\s+hash=\\S+\\s+@\\S+\\s+v[12]\\b")) | not)
-     then $errors + [{"field":"Quality Verdict","rule":"verdict_unknown_version","message":"Quality Verdict carries an unrecognized format version. Exactly two are defined: v2 (current) and v1 (legacy, accepted at In Progress and beyond during the migration window). An unknown version cannot be interpreted — its hash was computed over an unknown input, so treating it as valid would accept a verdict nobody can verify. Re-run reviewing-quality to produce a v2 verdict."}]
+     elif ($verdict | test("\\S")) and $target == "Ready" and (($verdict | test("^\\S+\\s+hash=\\S+\\s+@\\S+\\s+v[23]\\b")) | not)
+     then $errors + [{"field":"Quality Verdict","rule":"verdict_stale_format","message":"Ready requires a v2 or v3 Quality Verdict (six-axis rubric, hashed over the normalized review input). The supplied verdict is neither — a v1 verdict predates that rubric and was never evaluated on Fidelity. Re-run reviewing-quality to produce a current verdict. Note: In Progress and beyond still accept a legacy v1 PASS during the migration window, so an already-Ready task keeps dispatching."}]
+     elif ($verdict | test("\\S")) and (($verdict | test("^\\S+\\s+hash=\\S+\\s+@\\S+\\s+v[123]\\b")) | not)
+     then $errors + [{"field":"Quality Verdict","rule":"verdict_unknown_version","message":"Quality Verdict carries an unrecognized format version. Exactly three are defined: v2 and v3 (current; v3 records the review perspective) and v1 (legacy, accepted at In Progress and beyond during the migration window). An unknown version cannot be interpreted — its hash was computed over an unknown input, so treating it as valid would accept a verdict nobody can verify. Re-run reviewing-quality to produce a current verdict."}]
+     # v3 carries the review perspective in rp=, a defined field rather than an ignorable
+     # trailing key: exactly one, shaped [a-z0-9][a-z0-9-]{0,39} (which includes the
+     # reserved worthiness-skip value "skip"). Missing, duplicated, or malformed means the
+     # line does not say which perspective it was produced under, so it cannot be checked.
+     elif ($verdict | test("\\S")) and ($verdict | test("^\\S+\\s+hash=\\S+\\s+@\\S+\\s+v3\\b"))
+          and (($verdict | capture("\\s+v3(?<rest>.*)$").rest | [scan("\\S+")] | map(select(startswith("rp="))))
+               | (length != 1) or ((.[0][3:] | test("^[a-z0-9][a-z0-9-]{0,39}$")) | not))
+     then $errors + [{"field":"Quality Verdict","rule":"verdict_perspective_malformed","message":"A v3 Quality Verdict must carry exactly one rp=<review perspective id> ([a-z0-9][a-z0-9-]{0,39}, or skip). This one is missing it, repeats it, or has a malformed value. Re-run reviewing-quality to produce the verdict; never edit the rp= value by hand."}]
      else $errors end) as $errors |
     # In Progress: Executor required
     (if $target == "In Progress" then

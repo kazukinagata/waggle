@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|compact|resume",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -n \"${CLAUDE_ENV_FILE:-}\" ] && printf 'export WAGGLE_REVIEW_PERSPECTIVE=sh-new\\n' >> \"$CLAUDE_ENV_FILE\"; echo '{}'",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}

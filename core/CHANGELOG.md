@@ -4,6 +4,29 @@ All notable changes to the Waggle project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 6.1.0 (unreleased) — verdicts record the review perspective they were produced under (verdict v3)
+
+An installation can add its own review perspective to the Reviewer (for example, team conventions injected by a
+hook) and recalibrate it over time. A verdict now says which perspective produced it, so a recalibration reaches
+tasks as they are promoted to Ready without stopping tasks that are already Ready.
+
+- **`waggle`** (MINOR — additive; with no perspective, every verdict is written and read exactly as in 6.0.0):
+  - **Verdict format `v3`**: `<verdict> hash=<8hex> @<iso> v3 rp=<id>`, written only while the session has
+    `WAGGLE_REVIEW_PERSPECTIVE` set (the plugin that owns the perspective sets it, e.g. a SessionStart hook writing
+    to `CLAUDE_ENV_FILE`). The hash's rubric identifier becomes `irc-6axis+<id>`. Without the variable, `v2` as before.
+  - **Purpose of a lookup**: promoting a task from Backlog to Ready treats a PASS from another perspective as a cache
+    miss, so the task is reviewed under the current one. Every other caller (dispatch, the daily sweep,
+    `monitoring-tasks --deep`, delegation) uses that PASS as it is and never rewrites it, and dispatch marks it
+    "previous review perspective".
+  - **Worthiness skip** at promotion with a perspective active writes `PASS ... v3 rp=skip` (rubric `irc-skip`).
+  - **`reviewing-quality` bundles `scripts/verdict-line.sh`**, the single implementation of the hash and the line. It
+    reads the perspective from the environment, so the model never copies the id; a malformed value writes nothing.
+  - `validating-fields` accepts `v3` wherever `v2` is accepted and rejects a `v3` line without exactly one well-formed
+    `rp=` (`verdict_perspective_malformed`). Whether `rp=` is the *current* perspective is enforced by the plugin
+    that owns it. `monitoring-tasks` reports `ready_v3_pass` and counts it in the Ready Health Score.
+  - New shell tests (`reviewing-quality/tests/run.sh`, `monitoring-tasks/tests/run-ready-health.sh`) and evals
+    (`exec-previous-perspective`, `promote-other-perspective`, `promote-worthiness-skip`).
+
 ## waggle-notion 5.0.1 — add the `ai` Executor option to existing Tasks databases — 2026-12-03
 
 - **`waggle-notion` 5.0.0 → 5.0.1** (PATCH): 5.0.0 said that writing `ai` to a page creates the option. It does not:

@@ -96,6 +96,15 @@ def extract_task:
       then ((($verdict_text // "") | capture("\\s+v(?<v>[0-9]+)\\b") | .v | tonumber)? // null)
       else null end
     ),
+    # A v3 line must carry exactly one well-formed rp=<review perspective id> (the
+    # same rule validation applies). Lines of other versions are not judged here.
+    verdict_rp_ok: (
+      ($verdict_text // "") as $t |
+      if ($t | test("^\\S+\\s+hash=\\S+\\s+@\\S+\\s+v3\\b"))
+      then ($t | capture("\\s+v3(?<rest>.*)$").rest | [scan("\\S+")] | map(select(startswith("rp="))))
+           | (length == 1) and (.[0][3:] | test("^[a-z0-9][a-z0-9-]{0,39}$"))
+      else true end
+    ),
     # Quality debt signals:
     # - Reserved placeholder: AC *or* EP contains any protocol-reserved string,
     #   left after a flow that was never finished. All four block Ready+ at
@@ -314,16 +323,19 @@ def executor_counts:
   },
   ready_health: {
     # Ready tasks carrying a current-format PASS, over all Ready tasks.
-    # Shape only: PASS and format v2. Hash freshness is NOT evaluated here — see
+    # Shape only: PASS and format v2 or v3 (v3 with a well-formed rp=). Whether a v3
+    # line names the CURRENT review perspective is not judged: this script cannot know
+    # it, and a PASS from a previous perspective is still valid for a Ready task. Hash freshness is NOT evaluated here — see
     # the note in SKILL.md for why this script must not reimplement the hash.
-    # The three buckets partition ready_total exactly. A well-shaped PASS carrying
-    # an unknown version (v3, v0) belongs in the unhealthy bucket, not outside all
+    # The four buckets partition ready_total exactly. A well-shaped PASS carrying
+    # an unknown version (v4, v0) belongs in the unhealthy bucket, not outside all
     # of them: validation rejects unknown versions, so leaving it uncounted would
     # hide a direct provider edit behind buckets that no longer sum.
     ready_total: ($tasks_aged | map(select(.status == "Ready")) | length),
     ready_v2_pass: ($tasks_aged | map(select(.status == "Ready" and .verdict_is_pass and .verdict_version == 2)) | length),
+    ready_v3_pass: ($tasks_aged | map(select(.status == "Ready" and .verdict_is_pass and .verdict_version == 3 and .verdict_rp_ok)) | length),
     ready_legacy_v1_pass: ($tasks_aged | map(select(.status == "Ready" and .verdict_is_pass and .verdict_version == 1)) | length),
-    ready_non_pass_or_missing: ($tasks_aged | map(select(.status == "Ready" and (((.verdict_is_pass | not) or (.verdict_version == null)) or ((.verdict_version != 1) and (.verdict_version != 2))))) | length),
+    ready_non_pass_or_missing: ($tasks_aged | map(select(.status == "Ready" and (((.verdict_is_pass | not) or (.verdict_version == null)) or ((.verdict_version != 1) and (.verdict_version != 2) and (.verdict_version != 3)) or (.verdict_rp_ok | not)))) | length),
     # Sub-count of the unhealthy bucket, not a fourth bucket: a Ready task whose
     # verdict field is non-empty but does not parse at all. Worth naming separately
     # because it means someone typed into the field.
@@ -331,7 +343,7 @@ def executor_counts:
     score_pct: (
       ($tasks_aged | map(select(.status == "Ready")) | length) as $t
       | if $t == 0 then null
-        else (($tasks_aged | map(select(.status == "Ready" and .verdict_is_pass and .verdict_version == 2)) | length) * 100 / $t | floor)
+        else (($tasks_aged | map(select(.status == "Ready" and .verdict_is_pass and (.verdict_version == 2 or (.verdict_version == 3 and .verdict_rp_ok)))) | length) * 100 / $t | floor)
         end
     ),
     hash_freshness_checked: false
