@@ -77,7 +77,7 @@ If the task's `Tags` contain `worthiness:calendar-like` or `worthiness:info-only
 - Apply the **reserved-placeholder check** only (no `[DRAFT-AC]` / `[DRAFT-EP]` / `[NEEDS-REFINE]` / `[INFERRED]` placeholder in either field). The Reviewer (Layer 2) is skipped for worthiness-tagged tasks per the protocol Quality Spec.
 - If a placeholder remains → return verdict = `REJECT` with the placeholder as the gap. The user must remove the placeholder before promoting.
 - Otherwise → return verdict = `PASS` (worthiness skip). Do not write a new cache entry; preserve any pre-existing one.
-- **Exception — promotion while a perspective is active:** a pre-existing line may come from another perspective and would be refused at Ready. Run the bundled script in `produce` mode with `PASS skip` (§ Computing the verdict line) and return the line it prints as `verdict_string`; it is `PASS hash=<8hex> @<iso> v3 rp=skip` while a perspective is active and an ordinary `v2` PASS otherwise, in which case keep the pre-existing line instead when there is one.
+- **Exception — promotion:** a pre-existing line may come from another review perspective (or none) and must not be carried into Ready. Run the bundled script in `produce` mode with `PASS skip` (§ Computing the verdict line) and return the line it prints as `verdict_string`: `PASS hash=<8hex> @<iso> v3 rp=skip` while a perspective is active, an ordinary `v2` PASS otherwise.
 
 If the task's `Executor` is `human` and the call site is `managing-tasks` pre-Ready: continue to Step 2 normally. (Human tasks must still go through the cache check because they may be delegated later — see plan.)
 

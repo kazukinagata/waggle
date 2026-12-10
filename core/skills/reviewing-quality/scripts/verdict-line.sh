@@ -70,7 +70,7 @@ case "$mode" in
     line="$(jq -r '.qualityVerdict // ""' "$input")"
     line="${line%"${line##*[![:space:]]}"}"   # trailing whitespace
     wellformed=false; verdict=""; version=""; rp=""; hm=null
-    re='^(PASS|NEEDS_REFINEMENT|REJECT)[[:space:]]+hash=([0-9a-f]{8})[[:space:]]+@([^[:space:]]+)[[:space:]]+v([0-9]+)(([[:space:]]+[^[:space:]=]+=[^[:space:]]+)*)$'
+    re='^(PASS|NEEDS_REFINEMENT|REJECT)[[:space:]]+hash=([0-9a-f]{8})[[:space:]]+@([^[:space:]]+)[[:space:]]+v([0-9]+)(([[:space:]]+[^[:space:]]+=[^[:space:]]+)*)$'
     if [[ "$line" =~ $re ]]; then
       verdict="${BASH_REMATCH[1]}"; h="${BASH_REMATCH[2]}"; version="${BASH_REMATCH[4]}"; keys="${BASH_REMATCH[5]}"
       rubric=""

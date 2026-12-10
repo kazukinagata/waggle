@@ -13,7 +13,8 @@ PASS=0; FAIL=0
 ok(){ echo "PASS: $1"; PASS=$((PASS+1)); }
 no(){ echo "FAIL: $1 ($2)"; FAIL=$((FAIL+1)); }
 
-tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
+tmp="$(mktemp -d)" && [ -d "$tmp" ] || { echo "cannot create a temporary directory" >&2; exit 1; }
+trap 'rm -rf "$tmp"' EXIT
 IN="$tmp/in.json"
 jq -n '{title:"Fix login", description:"Users cannot log in after the 2FA change.\nRestore login.",
         acceptanceCriteria:"- npm test passes\n- login works", executionPlan:"1. edit src/auth.ts\n2. npm test",
@@ -112,6 +113,7 @@ rp=sh-1" '.wellformed and .hash_match'
 chk "carriage return before rp is whitespace, as in the line regex" sh-1 "PASS hash=$(ref irc-6axis+sh-1) @2026-12-10T00:00:00Z v3"$'\r'"rp=sh-1" '.wellformed and .hash_match'
 chk "malformed perspective: check still verifies, reports the error, never current" "BAD ID" "PASS hash=$(ref irc-6axis+sh-1) @2026-12-10T00:00:00Z v3 rp=sh-1" '.hash_match and (.perspective_current==false) and (.perspective_error|type=="string") and .current_perspective==null'
 chk "malformed perspective: v2 line is not current either" "BAD ID" "PASS hash=$REF_V2 @2026-06-10T10:42:00Z v2" '.hash_match and (.perspective_current==false)'
+chk "trailing token grammar matches Layer 1 (=note=x is a key=value token)" "" "PASS hash=$REF_V2 @2026-06-10T10:42:00Z v2 =note=x" '.wellformed and .hash_match'
 chk "NEEDS_REFINEMENT v3 parses" sh-1 "NEEDS_REFINEMENT hash=$(ref irc-6axis+sh-1) @2026-12-10T00:00:00Z v3 rp=sh-1" '.verdict=="NEEDS_REFINEMENT" and .hash_match'
 
 echo "---- $PASS passed, $FAIL failed ----"
