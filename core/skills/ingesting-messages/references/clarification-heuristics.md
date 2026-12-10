@@ -114,7 +114,7 @@ If only one question is needed, drop the list format and write it inline.
 
 Fall through to the existing `[Hearing]` task creation (defined in `task-creation-templates.md`) when any of the following is true:
 
-- The current run is not explicitly interactive (`WAGGLE_EXECUTION_MODE` is unset or set to `scheduled`)
+- The current run's effective mode, as resolved in Step 2.3 of `SKILL.md`, is not interactive
 - The messaging MCP is not Slack (Teams/Discord clarification is not implemented yet)
 - The sender is a bot or system account
 - A clarification was already sent to this thread within the last 24 hours (idempotency)

@@ -167,13 +167,7 @@ cat >"$IN" <<'JSON'
 {"state": {...}, "row": {...}}
 JSON
 SCRIPT=scripts/check-relation-sync.sh; SKILL_DIR="${CLAUDE_SKILL_DIR}"
-if [ ! -d "$SKILL_DIR" ]; then _S="${PWD%%/mnt/*}"; _R="$_S/mnt/.remote-plugins"
-  case "$SKILL_DIR" in */plugin_*) _P="plugin_${SKILL_DIR#*/plugin_}"; SKILL_DIR="$_R/$_P"
-    if [ ! -f "$SKILL_DIR/$SCRIPT" ]; then _M=$(find "$_R/${_P%%/*}" -path "*/$SCRIPT" 2>/dev/null)
-      [ "$(printf %s "$_M" | grep -c .)" = 1 ] && SKILL_DIR="${_M%/$SCRIPT}"; fi ;;
-  esac
-fi
-[ -f "$SKILL_DIR/$SCRIPT" ] || { echo "waggle: skill directory unresolved; $SCRIPT not found. Operation not performed." >&2; exit 1; }
+[ -f "$SKILL_DIR/$SCRIPT" ] || { echo "waggle: $SCRIPT not found in the skill directory. Operation not performed." >&2; exit 1; }
 bash "$SKILL_DIR/$SCRIPT" "$IN"
 ```
 
@@ -212,7 +206,7 @@ The output is `{ok, fields: [{name, state, reverse, message}]}`, with `state` on
   self-synced relation; use the `DUAL` form above.
 - If the script exits non-zero with an input error, rebuild the input from the tool results (the whole
   `<data-source-state>` object as `state`) and run it once more.
-- If the block reports the skill directory unresolved, or the script still fails, the relation direction
+- If the block reports the script not found, or the script still fails, the relation direction
   was not checked. Do not compare the IDs in the model. Treat it like `ok: false` without a fix to give:
   a read-only report continues with a warning that the direction was not checked; a write, status
   transition or dispatch stops and says why.
@@ -290,21 +284,14 @@ Use the first path whose requirement is met right now. `NOTION_TOKEN` drives the
 
 ```bash
 SCRIPT=scripts/update-relations.sh; SKILL_DIR="${CLAUDE_SKILL_DIR}"
-if [ ! -d "$SKILL_DIR" ]; then _S="${PWD%%/mnt/*}"; _R="$_S/mnt/.remote-plugins"
-  case "$SKILL_DIR" in */plugin_*) _P="plugin_${SKILL_DIR#*/plugin_}"; SKILL_DIR="$_R/$_P"
-    if [ ! -f "$SKILL_DIR/$SCRIPT" ]; then _M=$(find "$_R/${_P%%/*}" -path "*/$SCRIPT" 2>/dev/null)
-      [ "$(printf %s "$_M" | grep -c .)" = 1 ] && SKILL_DIR="${_M%/$SCRIPT}"; fi ;;
-  esac
-fi
-[ -f "$SKILL_DIR/$SCRIPT" ] || { echo "waggle: skill directory unresolved; $SCRIPT not found. Operation not performed." >&2; exit 1; }
+[ -f "$SKILL_DIR/$SCRIPT" ] || { echo "waggle: $SCRIPT not found in the skill directory. Operation not performed." >&2; exit 1; }
 bash "$SKILL_DIR/$SCRIPT" \
   <page_id> <property_name> <mode> [page_id_1] [page_id_2] ...
 ```
 
-The leading eight lines resolve the skill directory for the runtime the shell is
-actually running in; the `provider-contract` skill defines the canonical resolver and
-explains why each clause is required. Resolution and invocation must stay in the same
-Bash call. If the block reports the directory unresolved, warn the user that the
+The first two lines check that the script is in this skill's directory; the
+`provider-contract` skill defines the canonical form. The check and the invocation
+must stay in the same Bash call. If the block reports the script not found, warn the user that the
 relation update did not happen and stop — do not hand-roll a Notion API call in its
 place.
 
@@ -371,13 +358,7 @@ Use the first path whose requirement is met right now, as for relation updates:
 
 ```bash
 SCRIPT=scripts/attach-file.sh; SKILL_DIR="${CLAUDE_SKILL_DIR}"
-if [ ! -d "$SKILL_DIR" ]; then _S="${PWD%%/mnt/*}"; _R="$_S/mnt/.remote-plugins"
-  case "$SKILL_DIR" in */plugin_*) _P="plugin_${SKILL_DIR#*/plugin_}"; SKILL_DIR="$_R/$_P"
-    if [ ! -f "$SKILL_DIR/$SCRIPT" ]; then _M=$(find "$_R/${_P%%/*}" -path "*/$SCRIPT" 2>/dev/null)
-      [ "$(printf %s "$_M" | grep -c .)" = 1 ] && SKILL_DIR="${_M%/$SCRIPT}"; fi ;;
-  esac
-fi
-[ -f "$SKILL_DIR/$SCRIPT" ] || { echo "waggle: skill directory unresolved; $SCRIPT not found. Operation not performed." >&2; exit 1; }
+[ -f "$SKILL_DIR/$SCRIPT" ] || { echo "waggle: $SCRIPT not found in the skill directory. Operation not performed." >&2; exit 1; }
 bash "$SKILL_DIR/$SCRIPT" \
   <page_id> <property_name> <mode> [--file <path>]... [--url <name> <url>]...
 ```
@@ -482,13 +463,7 @@ Use the first path whose requirement is met right now:
 
 ```bash
 SCRIPT=scripts/upload-image.sh; SKILL_DIR="${CLAUDE_SKILL_DIR}"
-if [ ! -d "$SKILL_DIR" ]; then _S="${PWD%%/mnt/*}"; _R="$_S/mnt/.remote-plugins"
-  case "$SKILL_DIR" in */plugin_*) _P="plugin_${SKILL_DIR#*/plugin_}"; SKILL_DIR="$_R/$_P"
-    if [ ! -f "$SKILL_DIR/$SCRIPT" ]; then _M=$(find "$_R/${_P%%/*}" -path "*/$SCRIPT" 2>/dev/null)
-      [ "$(printf %s "$_M" | grep -c .)" = 1 ] && SKILL_DIR="${_M%/$SCRIPT}"; fi ;;
-  esac
-fi
-[ -f "$SKILL_DIR/$SCRIPT" ] || { echo "waggle: skill directory unresolved; $SCRIPT not found. Operation not performed." >&2; exit 1; }
+[ -f "$SKILL_DIR/$SCRIPT" ] || { echo "waggle: $SCRIPT not found in the skill directory. Operation not performed." >&2; exit 1; }
 # from a local file:
 bash "$SKILL_DIR/$SCRIPT" <page_id> </path/to/image.png> ["caption"]
 # or from an external URL:
@@ -501,13 +476,7 @@ Prints `{ok, page_id, block_id, image_type}` on success.
 
 ```bash
 SCRIPT=scripts/download-images.sh; SKILL_DIR="${CLAUDE_SKILL_DIR}"
-if [ ! -d "$SKILL_DIR" ]; then _S="${PWD%%/mnt/*}"; _R="$_S/mnt/.remote-plugins"
-  case "$SKILL_DIR" in */plugin_*) _P="plugin_${SKILL_DIR#*/plugin_}"; SKILL_DIR="$_R/$_P"
-    if [ ! -f "$SKILL_DIR/$SCRIPT" ]; then _M=$(find "$_R/${_P%%/*}" -path "*/$SCRIPT" 2>/dev/null)
-      [ "$(printf %s "$_M" | grep -c .)" = 1 ] && SKILL_DIR="${_M%/$SCRIPT}"; fi ;;
-  esac
-fi
-[ -f "$SKILL_DIR/$SCRIPT" ] || { echo "waggle: skill directory unresolved; $SCRIPT not found. Operation not performed." >&2; exit 1; }
+[ -f "$SKILL_DIR/$SCRIPT" ] || { echo "waggle: $SCRIPT not found in the skill directory. Operation not performed." >&2; exit 1; }
 bash "$SKILL_DIR/$SCRIPT" <page_id> [output_dir]
 ```
 
@@ -574,7 +543,7 @@ This removes the page from views but retains it in Notion's trash (recoverable f
 | Requires Review | checkbox | `task_requires_review` | On -> must pass In Review. Off -> can go directly to Done |
 | Execution Plan | rich_text | `task_execution_plan` | Orchestrator's plan written before dispatch. write-once |
 | Working Directory | rich_text | `task_working_directory` | Absolute path to the working directory |
-| Session Reference | rich_text | `task_session_ref` | Written after dispatch: tmux session name / Scheduled task ID |
+| Session Reference | rich_text | `task_session_ref` | Written after dispatch: ID or URL of where the work runs |
 | Dispatched At | date | `task_dispatched_at` | Dispatch timestamp. Used for timeout detection |
 | Agent Output | rich_text | `task_agent_output` | Execution result |
 | Error Message | rich_text | `task_error_message` | Written on failure only. Query with "Error Message is not empty" |
@@ -598,6 +567,8 @@ This removes the page from views but retains it in Notion's trash (recoverable f
 | Source Message ID | rich_text | `task_source_message_id` | Messaging tool message unique ID (e.g. Slack `channel_id:ts`). Used for cross-member dedup |
 | Acknowledged At | date | `task_acknowledged_at` | Auto-set when assignee sees the task. Reset on delegation. |
 | Created At | created_time | `task_created_at` | Auto-populated by Notion on page creation. Read-only. |
+| Claimed By | rich_text | `task_claimed_by` | Claim id of the session holding the task while it runs (waggle-protocol § Execution Claim and Lease) |
+| Lease Until | date | `task_lease_until` | When that claim lapses unless renewed (date with time) |
 
 ### Auto-Repair DDL for Extended Fields
 
@@ -620,6 +591,14 @@ If `Created At` is missing, repair with:
 ```
 ADD COLUMN "Created At" CREATED_TIME
 ```
+
+If `Claimed By` or `Lease Until` is missing and a claim is about to be written, repair with (one call each):
+```
+ADD COLUMN "Claimed By" RICH_TEXT
+ADD COLUMN "Lease Until" DATE
+```
+If the DDL is rejected, claim with `Status` and `Dispatched At` only (the protocol's degradation rule) and
+tell the user once that claims carry no lease until the two properties exist.
 
 If `Group Anchor` is missing and needed, repair with (its own call — never batch it with another relation):
 ```
@@ -690,21 +669,15 @@ Call the query script for server-side filtering:
 
 ```bash
 SCRIPT=scripts/query-tasks.sh; SKILL_DIR="${CLAUDE_SKILL_DIR}"
-if [ ! -d "$SKILL_DIR" ]; then _S="${PWD%%/mnt/*}"; _R="$_S/mnt/.remote-plugins"
-  case "$SKILL_DIR" in */plugin_*) _P="plugin_${SKILL_DIR#*/plugin_}"; SKILL_DIR="$_R/$_P"
-    if [ ! -f "$SKILL_DIR/$SCRIPT" ]; then _M=$(find "$_R/${_P%%/*}" -path "*/$SCRIPT" 2>/dev/null)
-      [ "$(printf %s "$_M" | grep -c .)" = 1 ] && SKILL_DIR="${_M%/$SCRIPT}"; fi ;;
-  esac
-fi
-[ -f "$SKILL_DIR/$SCRIPT" ] || { echo "waggle: skill directory unresolved; $SCRIPT not found. Operation not performed." >&2; exit 1; }
+[ -f "$SKILL_DIR/$SCRIPT" ] || { echo "waggle: $SCRIPT not found in the skill directory. Operation not performed." >&2; exit 1; }
 bash "$SKILL_DIR/$SCRIPT" \
   "<tasksDatabaseId>" '<filter_json>' '<sort_json>'
 ```
 
-The leading eight lines resolve the skill directory for the runtime the shell is
-actually running in; see the `provider-contract` skill for why each clause is required.
-Resolution and invocation must stay in the same Bash call. If the block reports the
-directory unresolved, halt per "Error Handling for Query Path" below — do not fall back
+The first two lines check that the script is in this skill's directory; see the
+`provider-contract` skill for the canonical form. The check and the invocation must
+stay in the same Bash call. If the block reports the
+script not found, halt per "Error Handling for Query Path" below — do not fall back
 to `notion-search` and do not improvise an API call.
 
 The script returns `{"results": [...]}` with full page objects including all properties. It follows every
@@ -733,6 +706,10 @@ rows whose Executor is `ai` or one of the values stored before waggle 6.0.0 (`cl
 `claude-desktop`, `cowork`). Filter Executor client-side: a server-side `equals` on an option the
 database does not have yet (an older database has no `ai`) is not something to depend on, and a user's
 Ready tasks are few.
+
+**Agent tasks whose lease has passed (reclaimable):** query with the "In Progress tasks" filter above, keep the
+agent-executor rows as for Ready tasks, then keep the rows whose `Lease Until` is set and earlier than now.
+Rows with an empty `Lease Until` are not reclaimable (waggle-protocol § Execution Claim and Lease).
 
 **Sort by Priority then Due Date:**
 ```json
@@ -903,13 +880,7 @@ When querying ANY Notion database (not just the Tasks DB — e.g., Intake Log, e
 
    ```bash
    SCRIPT=scripts/query-tasks.sh; SKILL_DIR="${CLAUDE_SKILL_DIR}"
-   if [ ! -d "$SKILL_DIR" ]; then _S="${PWD%%/mnt/*}"; _R="$_S/mnt/.remote-plugins"
-     case "$SKILL_DIR" in */plugin_*) _P="plugin_${SKILL_DIR#*/plugin_}"; SKILL_DIR="$_R/$_P"
-       if [ ! -f "$SKILL_DIR/$SCRIPT" ]; then _M=$(find "$_R/${_P%%/*}" -path "*/$SCRIPT" 2>/dev/null)
-         [ "$(printf %s "$_M" | grep -c .)" = 1 ] && SKILL_DIR="${_M%/$SCRIPT}"; fi ;;
-     esac
-   fi
-   [ -f "$SKILL_DIR/$SCRIPT" ] || { echo "waggle: skill directory unresolved; $SCRIPT not found. Operation not performed." >&2; exit 1; }
+   [ -f "$SKILL_DIR/$SCRIPT" ] || { echo "waggle: $SCRIPT not found in the skill directory. Operation not performed." >&2; exit 1; }
    bash "$SKILL_DIR/$SCRIPT" "<database_id>" '<filter_json>' '<sort_json>'
    ```
 2. An uncapped query tool is available → call it with the target database ID and filter, always passing
@@ -924,7 +895,7 @@ When referring to a task in dispatch prompts and completion instructions, use:
 - **Task ID**: the Notion page ID (from the `id` field when the task was created)
 - **Update instruction**: "Use `notion-update-page` with page ID `<Page ID>` to write results to Agent Output and update Status."
 
-When tasks are dispatched as Scheduled Tasks, the dispatch prompt is set as the Scheduled Task's prompt.
+When a task is handed to a separate agent session, the dispatch prompt is what that session is started with.
 Notion MCP tools (notion-update-page) work wherever the Notion connector is connected.
 
 ## On Completion Template
@@ -978,6 +949,8 @@ schema, with the input aliases `parentTaskId` / `groupAnchorId` for the single-v
 | Attachments | `attachments` (normalize each `files[]` entry to `{url, name}`: `url` from `file.url`/`external.url`, `name` from the entry name. Provider-hosted URLs expire, so a stored copy of them goes stale.) |
 | Issuer | `issuer` — keep only `{ "id": created_by.id, "name": created_by.name }`; drop the rest of the user object (including the email) |
 | Acknowledged At | `acknowledgedAt` |
+| Claimed By | `claimedBy` |
+| Lease Until | `leaseUntil` |
 | Created At | `createdAt` |
 | `url` (page URL) | `url` |
 | Sprint (relation) | `sprintId` / `sprintName` |

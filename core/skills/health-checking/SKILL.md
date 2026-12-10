@@ -90,9 +90,13 @@ Then look for files that waggle 5.x read and no longer does:
    | Provider | Config Key | Target |
    |---|---|---|
    | Notion | `tasksDatabaseId`, `teamsDatabaseId`, `intakeLogDatabaseId`, `sprintsDatabaseId`, `activeThreadsDatabaseId` | none — the Waggle Config page is the only source of these IDs (see the `provider-contract` skill, § Config Storage); they are not copied anywhere |
-   | SQLite | `dbPath` | env var `WAGGLE_SQLITE_DB_PATH` |
    | Turso | `tursoUrl` | env var `TURSO_URL` |
    | Turso | `tursoAuthToken` | env var `TURSO_AUTH_TOKEN` |
+
+   A `dbPath` key belongs to the SQLite provider, which waggle no longer supports. Leave
+   it out of the plan, and show the user its value (where their SQLite database is) and that
+   it was not migrated. If no other key remains, there is nothing to migrate: keep the file
+   and skip the remaining steps.
 
 2. Display the migration plan to the user, with the values (mask `tursoAuthToken`
    except its last 4 characters).
@@ -103,10 +107,10 @@ Then look for files that waggle 5.x read and no longer does:
    - Notion keys: nothing to save. Compare each ID with the Waggle Config page and show
      any that is missing there or differs, so the user knows the file pointed elsewhere.
      If the page cannot be read, keep the file and report WARN.
-   - SQLite / Turso keys: add each env var to the `env` field of `~/.claude/settings.json`
+   - Turso keys: add each env var to the `env` field of `~/.claude/settings.json`
      (create the file if missing; preserve existing keys). Credentials never go to memory
      or instructions.
-   - Delete `~/.waggle/config.json` only once every SQLite / Turso value is written to
+   - Delete `~/.waggle/config.json` only once every Turso value is written to
      `settings.json` and every Notion ID was compared (a missing or differing one only after
      the user approves the deletion). Delete via Bash: `rm ~/.waggle/config.json`
    - Report: PASS: Migration complete once the file is deleted; otherwise WARN: config.json

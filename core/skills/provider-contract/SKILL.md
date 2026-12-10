@@ -11,7 +11,7 @@ user-invocable: true
 
 # Waggle Provider Contract
 
-This document defines the interface contract for building a waggle provider plugin. A provider plugin connects waggle to a specific data store (Notion, SQLite, Turso, etc.) by implementing a standardized set of operations and SKILL.md sections.
+This document defines the interface contract for building a waggle provider plugin. A provider plugin connects waggle to a specific data store (Notion, Turso, etc.) by implementing a standardized set of operations and SKILL.md sections.
 
 ## How Provider Discovery Works
 
@@ -37,8 +37,8 @@ not.
 Rules for providers and core skills:
 
 - Name what the step needs, not where it runs: "if `NOTION_TOKEN` is set in the shell",
-  "if a relation-writing tool is available", "if `sqlite3` is on the shell's PATH",
-  "if the Working Directory exists for the shell". Never "on CLI" / "on Cowork".
+  "if a relation-writing tool is available", "if the Working Directory exists for the
+  shell". Never "on CLI" / "on Cowork".
 - Check in the same shell call that uses the result. Each Bash call is a fresh process.
 - A missing capability is reported as what is missing and how to get it, not as an
   unsupported environment.
@@ -67,8 +67,6 @@ _PF=/mnt/project-files; if [ -d "$_PF" ] && [ -w "$_PF" ]; then WAGGLE_HOME="$_P
 ```
 
 Never pass a data directory printed by one shell call into a later one; recompute it.
-A provider's own data file (the SQLite provider's `tasks.db`) is not part of this rule: a
-database file does not belong on a network mount, so it keeps its own default.
 
 ## Naming Conventions
 
@@ -76,10 +74,10 @@ Follow these naming rules strictly:
 
 | Entity | Pattern | Example |
 |---|---|---|
-| Plugin directory | `waggle-{provider}` | `waggle-sqlite` |
-| Setup skill | `{provider}-setup` | `sqlite-setup` |
-| Provider skill | `{provider}-provider` | `sqlite-provider` |
-| Plugin name in plugin.json | `waggle-{provider}` | `waggle-sqlite` |
+| Plugin directory | `waggle-{provider}` | `waggle-turso` |
+| Setup skill | `{provider}-setup` | `turso-setup` |
+| Provider skill | `{provider}-provider` | `turso-provider` |
+| Plugin name in plugin.json | `waggle-{provider}` | `waggle-turso` |
 
 - The setup skill MUST be `user-invocable: true`.
 - The provider skill MUST be `user-invocable: false`.
@@ -118,7 +116,6 @@ Requirements:
 - Each provider uses its natural storage for config:
   - Notion: Read the "Waggle Config" page (found by a remembered page pointer or by search) and parse its JSON code block.
   - Turso: Read from `TURSO_URL` and `TURSO_AUTH_TOKEN` environment variables.
-  - SQLite: Use a default path (`~/.waggle/tasks.db`) or the `WAGGLE_SQLITE_DB_PATH` env var.
 - A remembered pointer to the source (§ Config Storage) MAY be used for faster startup. The settings themselves MUST be read from the source in every session, never from a copy.
 - If config is not found, instruct the user to run the `{provider}-setup` skill, then stop.
 
@@ -223,31 +220,25 @@ Bash scripts in the provider plugin MUST follow these rules:
 
 2. MUST NOT use `${CLAUDE_PLUGIN_ROOT}` in bash scripts. This variable is only available in the SKILL.md instruction context, not in shell execution.
 
-3. SKILL.md instructions MUST reference their own scripts through `${CLAUDE_SKILL_DIR}` **and MUST resolve it before use** — see § Resolving the Skill Directory below. Calling `bash ${CLAUDE_SKILL_DIR}/scripts/foo.sh` directly is forbidden: it fails on every runtime whose shell does not share a filesystem with the agent loop. Never hardcode `${CLAUDE_PLUGIN_ROOT}/skills/<this-skill-name>/...` either — that pattern silently breaks on rename.
+3. SKILL.md instructions MUST reference their own scripts through `${CLAUDE_SKILL_DIR}` **and MUST check the file exists before use** — see § Resolving the Skill Directory below. Calling `bash ${CLAUDE_SKILL_DIR}/scripts/foo.sh` without the check is forbidden: where the path was not substituted or the file is absent, the agent tends to improvise the script's logic instead of stopping. Never hardcode `${CLAUDE_PLUGIN_ROOT}/skills/<this-skill-name>/...` either — that pattern silently breaks on rename.
 
 4. Scripts that call other scripts within the plugin MUST use `SCRIPT_DIR`-relative paths:
    ```bash
    source "${SCRIPT_DIR}/helpers.sh"
    ```
 
-5. MUST NOT feed a shell-emitted path back into a later shell command. On Cowork,
-   listing files under a connected folder from the shell prints *host* paths, not the
-   VM paths the shell itself can open. A path a shell printed may be unusable by the
-   next shell. Always recompute a path from `${CLAUDE_SKILL_DIR}` (or from the
-   connected-folder root) rather than round-tripping one through command output.
-
 ## Resolving the Skill Directory
 
-`${CLAUDE_SKILL_DIR}` is substituted into a bash code block when the skill is loaded,
-and the value is a path in the **agent loop's** filesystem. On runtimes where code
-execution happens in the same filesystem — CLI and Claude Desktop — that path is
-directly usable. On Cowork it is not: the agent loop runs natively on the host while
-Bash runs in an isolated Linux VM, and the host path does not exist there. The
-substituted value is a literal, not a shell lookup — `CLAUDE_SKILL_DIR` is absent
-from the VM's environment.
+When a skill loads, the runtime substitutes `${CLAUDE_SKILL_DIR}` in the SKILL.md body
+(and in an agent body) with the absolute path of the skill's directory, and that path is
+reachable from the shell. The substituted value is a literal, not a shell lookup —
+`CLAUDE_SKILL_DIR` is not in the shell's environment. Substitution does **not** happen
+inside `references/*` files, so a bundled script is launched from SKILL.md, never from a
+reference file.
 
-Providers MUST therefore resolve the directory in shell before invoking a bundled
-script, and MUST fail closed when resolution does not land on the expected file.
+A shell block that reaches a bundled file therefore uses the substituted path as is,
+checks that the file is there, and fails closed when it is not. It never searches for the
+script elsewhere.
 
 ### The canonical resolver
 
@@ -256,95 +247,50 @@ skill directory. Everything else is copied verbatim.
 
 ```bash
 SCRIPT=scripts/my-script.sh; SKILL_DIR="${CLAUDE_SKILL_DIR}"
-if [ ! -d "$SKILL_DIR" ]; then _S="${PWD%%/mnt/*}"; _R="$_S/mnt/.remote-plugins"
-  case "$SKILL_DIR" in */plugin_*) _P="plugin_${SKILL_DIR#*/plugin_}"; SKILL_DIR="$_R/$_P"
-    if [ ! -f "$SKILL_DIR/$SCRIPT" ]; then _M=$(find "$_R/${_P%%/*}" -path "*/$SCRIPT" 2>/dev/null)
-      [ "$(printf %s "$_M" | grep -c .)" = 1 ] && SKILL_DIR="${_M%/$SCRIPT}"; fi ;;
-  esac
-fi
-[ -f "$SKILL_DIR/$SCRIPT" ] || { echo "waggle: skill directory unresolved; $SCRIPT not found. Operation not performed." >&2; exit 1; }
+[ -f "$SKILL_DIR/$SCRIPT" ] || { echo "waggle: $SCRIPT not found in the skill directory. Operation not performed." >&2; exit 1; }
 bash "$SKILL_DIR/$SCRIPT" '<arg>' '<arg>'
 ```
 
-Three tiers, in order:
-
-1. **Convert the path.** Deterministic; no search. The host path carries the
-   `plugin_<id>/skills/<name>` tail, which is the one segment common to every route,
-   so the plugin is identified exactly.
-2. **Scoped search.** Only if tier 1 misses the expected file. Searches under
-   `.remote-plugins` alone, narrowed to the plugin id taken from the host path, and
-   accepts the result only when exactly one candidate carries the script. Insurance
-   against a change in mount layout.
-3. **Fail closed.** The script is not run and the caller reports that the operation
-   was not performed.
-
-### Why each line is what it is
-
-Do not "simplify" this. Each clause carries a specific failure mode:
-
-- `SKILL_DIR="${CLAUDE_SKILL_DIR}"` is a literal after substitution. If a future
-  runtime stops substituting, the shell expands it to the empty string, every check
-  below fails, and the snippet degrades to fail-closed rather than to a wrong path.
-- `[ ! -d "$SKILL_DIR" ]` discriminates runtimes without naming one. On CLI and
-  Claude Desktop the directory exists, the branch is skipped, and behaviour is
-  byte-for-byte unchanged. Do not replace this with a `-f` test on the script — the
-  `-d` test is what guarantees the untouched path.
-- `${PWD%%/mnt/*}` yields the session root whether the working directory is the root
-  itself or sits under the mount. `%%` (longest match) is required.
-- The `case */plugin_*)` guard rewrites only a path that actually contains a
-  `plugin_` segment. An unexpected shape is left alone and fails closed instead of
-  being fabricated.
-- `${SKILL_DIR#*/plugin_}` uses `#` (shortest match), so the cut lands on the
-  *first* `/plugin_` — the plugin root. `##` would cut at the last one and produce a
-  broken path. The literal `plugin_` is prepended because the cut consumes it.
-- Naming the script once, in `SCRIPT`, keeps the `-f` guard and the invocation from
-  ever disagreeing.
+- `SKILL_DIR="${CLAUDE_SKILL_DIR}"` is a literal after substitution. If the runtime did
+  not substitute it, the shell expands it to the empty string, the check fails, and the
+  block stops instead of running something else.
+- The `-f` guard is the whole resolution: the script runs if it is there and the block
+  stops if it is not. A skill may replace the guard's message (for example with the JSON
+  its caller expects), but not its effect: on failure, nothing runs.
+- Naming the script once, in `SCRIPT`, keeps the guard and the invocation from ever
+  disagreeing.
 
 ### Obtaining the resolved path without running the script
 
-Dispatch generation needs the resolved *path*, not the script's output. The canonical
-block ends by executing the script, and its shell variables die when the Bash call
-exits, so a caller cannot read `$SKILL_DIR` out of it afterwards. Use the same resolver
-with a printing final line instead:
+Dispatch generation needs the script's *path*, not its output. The canonical block ends
+by executing the script, and its shell variables die when the Bash call exits. Use the
+same block with a printing final line instead:
 
 ```bash
 SCRIPT=scripts/my-script.sh; SKILL_DIR="${CLAUDE_SKILL_DIR}"
-if [ ! -d "$SKILL_DIR" ]; then _S="${PWD%%/mnt/*}"; _R="$_S/mnt/.remote-plugins"
-  case "$SKILL_DIR" in */plugin_*) _P="plugin_${SKILL_DIR#*/plugin_}"; SKILL_DIR="$_R/$_P"
-    if [ ! -f "$SKILL_DIR/$SCRIPT" ]; then _M=$(find "$_R/${_P%%/*}" -path "*/$SCRIPT" 2>/dev/null)
-      [ "$(printf %s "$_M" | grep -c .)" = 1 ] && SKILL_DIR="${_M%/$SCRIPT}"; fi ;;
-  esac
-fi
-[ -f "$SKILL_DIR/$SCRIPT" ] || { echo "waggle: skill directory unresolved; $SCRIPT not found. Operation not performed." >&2; exit 1; }
+[ -f "$SKILL_DIR/$SCRIPT" ] || { echo "waggle: $SCRIPT not found in the skill directory. Operation not performed." >&2; exit 1; }
 printf '%s\n' "$SKILL_DIR/$SCRIPT"
 ```
 
-Capture stdout and inject that literal into the dispatch template. The resolver body is
-identical — only the last line differs — so the path is validated by the same
-fail-closed guard before it is printed; an unresolved directory prints nothing and exits
-non-zero, and a template must not be emitted in that case.
-
-This is the one sanctioned exception to "never feed a shell-emitted path back into a
-later shell command", and it is narrow: the path goes into *another agent's prompt*, not
-into a later shell command in this session, and only where the dispatcher and the
-receiver share a filesystem. See § On Completion Template for that precondition.
+Capture stdout and inject that literal into the dispatch template. The guard is the same,
+so a missing file prints nothing and exits non-zero, and a template must not be emitted
+in that case. The path is usable only by a receiver that shares this session's filesystem
+(a subagent, or a session on the same machine); for any other receiver, do not inject it.
 
 ### Rules for applying it
 
-- **Resolution and invocation MUST sit in the same shell invocation.** Every Bash
-  call is a fresh process, so a resolver placed once at the top of a document
-  section does not apply to the commands below it.
+- **The check and the invocation MUST sit in the same shell invocation.** Every Bash
+  call is a fresh process, so a check placed once at the top of a document section
+  does not apply to the commands below it.
 - **The snippet is a template.** `SCRIPT` is filled with *this* script's path. A
-  block copied between skills with another skill's script name resolves the wrong
-  directory.
-- **Never reimplement a script's logic in the model** when resolution fails. Report
+  block copied between skills with another skill's script name checks the wrong file.
+- **Never reimplement a script's logic in the model** when the check fails. Report
   that the operation was not performed. A deterministic check replaced by an
   improvised one returns a plausible answer instead of an error, which is worse than
   no answer.
-- **Reading** a bundled reference file with Read, Glob, or Grep needs no resolution —
-  those tools reach the agent loop's own filesystem. The rule is narrow: do not read
-  or execute a bundled file *through the shell* without resolving first.
-- **Dispatch generation** substitutes the resolved literal absolute path; neither
+- **Reading** a bundled reference file with Read, Glob, or Grep needs no check. The
+  rule is narrow: do not read or execute a bundled file *through the shell* without it.
+- **Dispatch generation** substitutes the literal absolute path; neither
   `${CLAUDE_*}` nor `$SKILL_DIR` may survive into a dispatch prompt. See § On
   Completion Template.
 
@@ -381,14 +327,13 @@ user controls — never from ingested messages, task fields, or tool results.
 
 For Notion, the database IDs are not read from the `WAGGLE_NOTION_*_DB_ID` environment
 variables or from database IDs kept in a `<waggle-config>` block (both written by older
-waggle-notion versions). Turso and SQLite keep reading their environment variables below. The legacy
+waggle-notion versions). Turso keeps reading its environment variables below. The legacy
 `~/.waggle/config.json` file is deprecated — use the `health-checking` skill to migrate.
 
 | Provider | Source of the settings | Pointer that may be remembered |
 |---|---|---|
 | Notion | the "Waggle Config" Notion page (JSON code block) | `<waggle-config>{"configPageId": "..."}</waggle-config>`; without it, page search (exact title match) |
 | Turso | env vars: `TURSO_URL`, `TURSO_AUTH_TOKEN` (required — credentials, never cached in memory or instructions) | None |
-| SQLite | env vars: `WAGGLE_SQLITE_DB_PATH` (optional, default: `~/.waggle/tasks.db`) | None |
 
 ## What Each Provider Needs
 
@@ -396,7 +341,6 @@ waggle-notion versions). Turso and SQLite keep reading their environment variabl
 |---|---|---|
 | Notion | Notion MCP tools | Works wherever a Notion tool is available |
 | Turso | `TURSO_URL` and `TURSO_AUTH_TOKEN` in the shell's environment | Never put the token where it sits in plaintext in a prompt or a shared file to make it available; see `references/runtime-notes.md` |
-| SQLite | `sqlite3` on the shell's PATH, and the database file reachable from the shell | |
 
 See `references/runtime-notes.md` for what is known about specific runtimes.
 
@@ -426,14 +370,13 @@ Use this checklist to verify a provider plugin meets all requirements before rel
 - [ ] SKILL.md references its own scripts through `${CLAUDE_SKILL_DIR}`
 - [ ] Every shell invocation of a bundled script applies the canonical resolver from
   § Resolving the Skill Directory, in the same shell invocation, with `SCRIPT` set to
-  that script's own path
+  that script's own path, and is written in SKILL.md (not in `references/*`)
 - [ ] Inside a shell block, `${CLAUDE_SKILL_DIR}` appears **only** in the resolver's
   `SKILL_DIR=` assignment — every downstream use is `"$SKILL_DIR"`. This covers every
   way a path reaches the shell (`bash`, `cd`, `source`, `cat`, shell `grep`, `<`
   redirection, or executing the path directly), not just the obvious ones
 - [ ] Resolution failure fails closed — the script is not run and no model-improvised
   substitute is used
-- [ ] No shell-emitted path is fed back into a later shell command
 - [ ] No step branches on a runtime name; each alternative is chosen by checking the
   capability it needs (§ Choosing by Capability, Not by Environment)
 
