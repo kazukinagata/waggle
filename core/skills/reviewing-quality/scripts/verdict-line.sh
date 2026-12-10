@@ -20,7 +20,7 @@
 # model. Unset or empty = no perspective. A set but malformed value is an error: nothing is
 # printed on stdout and the exit status is 1, so no verdict is written.
 #
-# Requires bash, jq, sha256sum.
+# Requires bash, jq, and sha256sum or shasum (macOS).
 set -euo pipefail
 
 die() { echo "waggle: $*" >&2; exit 1; }
@@ -37,6 +37,10 @@ mode="${1:-}"; input="${2:-}"
 [ -n "$mode" ] && [ -f "$input" ] || die "usage: verdict-line.sh produce|check <input.json> ..."
 jq -e 'type == "object"' "$input" >/dev/null 2>&1 || die "input is not a JSON object."
 
+if command -v sha256sum >/dev/null 2>&1; then sha256() { sha256sum; }
+elif command -v shasum >/dev/null 2>&1; then sha256() { shasum -a 256; }
+else die "neither sha256sum nor shasum is available. Verdict not computed."; fi
+
 # hash <rubric-id-or-"legacy-v1"> — first 8 hex of sha256 over the normalized review input.
 hash() {
   jq -j --arg rubric "$1" '
@@ -44,7 +48,7 @@ hash() {
     ([.title, .description, .acceptanceCriteria, .executionPlan] | map(norm)) as $four
     | if $rubric == "legacy-v1" then $four | join("|")
       else ($four + [(.context | norm), $rubric]) | join("|") end
-  ' "$input" | sha256sum | cut -c1-8
+  ' "$input" | sha256 | cut -c1-8
 }
 
 case "$mode" in

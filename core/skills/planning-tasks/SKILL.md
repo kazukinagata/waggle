@@ -89,7 +89,7 @@ If the task title starts with `[Hearing]`:
    - If Edit: let user modify, then update. The user's wording is authoritative **intent** — if the quality gate below then returns non-PASS, the recovery is a regeneration that restates their wording as verifiable criteria (step 4), never a request that they rephrase it themselves
    - If Skip: leave task unchanged
 
-4. **Quality gate**: After the user accepts the AC/EP, invoke the `reviewing-quality` skill in `live` mode for the updated task. It returns a verdict (`PASS` / `NEEDS_REFINEMENT` / `REJECT`) plus per-axis findings and concrete suggested fixes. Branch on the verdict:
+4. **Quality gate**: After the user accepts the AC/EP, invoke the `reviewing-quality` skill in `live` mode **for promotion** for the updated task (the PASS branch promotes to Ready). It returns a verdict (`PASS` / `NEEDS_REFINEMENT` / `REJECT`) plus per-axis findings and concrete suggested fixes. Branch on the verdict:
    - **PASS** → invoke the `validating-fields` skill with target `"Ready"`; on `valid: true`, the task is Ready-eligible. **When you write the Status=Ready promotion, include the `Quality Verdict` property set to the `verdict_string` returned by `reviewing-quality` in the *same* provider update** — the verdict must travel in the same payload as the status change, not in a separate write. A direct write that sets Status=Ready without a valid verdict is rejected before it reaches the provider.
    - **NEEDS_REFINEMENT** → surface the Reviewer's gaps and suggested fixes and ask the user `[Refine now] [Save anyway]`. The gaps are usually requester-side information (who approves, what the brief is) that a re-plan cannot invent, so refining starts with the user:
      1. Derive one concrete question per requester-side gap and ask via AskUserQuestion (gaps the Reviewer already named a self-contained fix for need no question — carry the fix forward directly).
@@ -162,7 +162,7 @@ Planning results (5 tasks):
 
 #### Phase 5: Quality Gate and Promotion
 
-For each accepted task in the chunk, invoke the `reviewing-quality` skill in batch mode (the skill internally fans out 5 Reviewer agents in parallel, reusing the same chunking pattern). Then branch each task on its verdict using the same rules as the single-task flow (step 4):
+For each accepted task in the chunk, invoke the `reviewing-quality` skill in batch mode **for promotion** (the PASS branch promotes to Ready, so a PASS from a previous review perspective must not be reused; the skill internally fans out 5 Reviewer agents in parallel, reusing the same chunking pattern). Then branch each task on its verdict using the same rules as the single-task flow (step 4):
 
 - **PASS** → run `validating-fields` for `"Ready"`; promote to Ready on `valid: true`. The Status=Ready write **must carry the `Quality Verdict` property set to that task's `verdict_string` (from `reviewing-quality`) in the same provider update** — same atomic-promotion rule as the single-task flow (step 4).
 - **NEEDS_REFINEMENT** → save with `[NEEDS-REFINE]` prefix and keep Backlog. Do not auto-retry in batch mode — the user can `/planning-tasks` the task individually if they want to apply Reviewer's suggested fixes. The gaps/fixes are persisted on each task's `Context` field as a findings block by `reviewing-quality`, so the individual re-plan has them on record.

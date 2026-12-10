@@ -54,7 +54,7 @@ A review perspective is the installation's own addition to the Reviewer (see `wa
 
 | Purpose | Who | Verdict from another perspective |
 |---|---|---|
-| promotion | `managing-tasks` Backlog → Ready | cache miss (so the task is reviewed under the current perspective before it enters Ready) |
+| promotion | any caller that promotes the task to Ready with the returned verdict: `managing-tasks` Backlog → Ready, `planning-tasks` (single and batch) | cache miss (so the task is reviewed under the current perspective before it enters Ready) |
 | other | dispatch, carrying a verdict forward, `running-daily-tasks` Step 2.6, `monitoring-tasks --deep`, `assigning-to-others` | cache hit, returned with `perspective_current: false`; **never rewritten** |
 
 Outside promotion, do not re-review a task only because its perspective is not current: a non-PASS result would overwrite the only verdict a Ready task has and stop it. A task's verdict is refreshed under the new perspective when its spec changes or when it is promoted again.
@@ -176,9 +176,12 @@ Callers that display a cache hit with `perspective_current: false` say it is a P
 
 ## Computing the verdict line
 
-`scripts/verdict-line.sh` is the only implementation of the hash. Write the task's fields to a JSON file — `title`, `description`, `acceptanceCriteria`, `executionPlan`, `context` (reviewer-visible: the findings and delegation blocks already stripped, as in Step 3), and, for `check`, `qualityVerdict` (the stored field, verbatim). The script normalizes the components itself.
+`scripts/verdict-line.sh` is the only implementation of the hash. Give it the task's fields as one JSON object — `title`, `description`, `acceptanceCriteria`, `executionPlan`, `context` (reviewer-visible: the findings and delegation blocks already stripped, as in Step 3), and, for `check`, `qualityVerdict` (the stored field, verbatim). The script normalizes the components itself. Write the JSON to a fresh temporary file **in the same Bash call** as the script, as below: a fixed path can be overwritten by another session between the write and the run, and the hash would then describe another task.
 
 ```bash
+IN=$(mktemp) && cat > "$IN" <<'WAGGLE_REVIEW_INPUT'
+<the JSON object>
+WAGGLE_REVIEW_INPUT
 SCRIPT=scripts/verdict-line.sh; SKILL_DIR="${CLAUDE_SKILL_DIR}"
 if [ ! -d "$SKILL_DIR" ]; then _S="${PWD%%/mnt/*}"; _R="$_S/mnt/.remote-plugins"
   case "$SKILL_DIR" in */plugin_*) _P="plugin_${SKILL_DIR#*/plugin_}"; SKILL_DIR="$_R/$_P"
@@ -187,7 +190,7 @@ if [ ! -d "$SKILL_DIR" ]; then _S="${PWD%%/mnt/*}"; _R="$_S/mnt/.remote-plugins"
   esac
 fi
 [ -f "$SKILL_DIR/$SCRIPT" ] || { echo "waggle: skill directory unresolved; $SCRIPT not found. Verdict not computed." >&2; exit 1; }
-bash "$SKILL_DIR/$SCRIPT" <produce|check> /tmp/waggle_review_input.json [<PASS|NEEDS_REFINEMENT|REJECT> [skip]]
+bash "$SKILL_DIR/$SCRIPT" <produce|check> "$IN" [<PASS|NEEDS_REFINEMENT|REJECT> [skip]]; RC=$?; rm -f "$IN"; exit $RC
 ```
 
 - `check` prints one JSON object (Step 3).

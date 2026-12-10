@@ -339,7 +339,7 @@ def executor_counts:
     # Sub-count of the unhealthy bucket, not a fourth bucket: a Ready task whose
     # verdict field is non-empty but does not parse at all. Worth naming separately
     # because it means someone typed into the field.
-    ready_malformed_verdict: ($tasks_aged | map(select(.status == "Ready" and .has_verdict and (.verdict_wellformed | not))) | length),
+    ready_malformed_verdict: ($tasks_aged | map(select(.status == "Ready" and .has_verdict and ((.verdict_wellformed | not) or (.verdict_rp_ok | not)))) | length),
     score_pct: (
       ($tasks_aged | map(select(.status == "Ready")) | length) as $t
       | if $t == 0 then null

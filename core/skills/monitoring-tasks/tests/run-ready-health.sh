@@ -46,6 +46,7 @@ expect "v1 bucket"                                            '.ready_health.rea
 expect "v3 without / with two / malformed rp, v4, non-PASS, empty are unhealthy" '.ready_health.ready_non_pass_or_missing' 6
 expect "buckets partition ready_total" \
   '.ready_health | (.ready_v2_pass + .ready_v3_pass + .ready_legacy_v1_pass + .ready_non_pass_or_missing) == .ready_total' true
+expect "malformed rp on v3 counts as malformed (no rp, two rp, upper case)" '.ready_health.ready_malformed_verdict' 3
 expect "score counts v2 and v3"                               '.ready_health.score_pct' 30
 
 echo "---- $PASS passed, $FAIL failed ----"

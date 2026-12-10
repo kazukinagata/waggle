@@ -72,6 +72,16 @@ jq '.context = ""' "$IN" >"$tmp/n2.json"
 a="$(bash "$SCRIPT" produce "$tmp/n.json" PASS | cut -d' ' -f2)"; b="$(bash "$SCRIPT" produce "$tmp/n2.json" PASS | cut -d' ' -f2)"
 [ "$a" = "$b" ] && ok "CRLF, trailing whitespace and null Context normalize" || no "normalization" "$a vs $b"
 
+# --- shasum fallback (macOS has no sha256sum) ------------------------------------
+if command -v shasum >/dev/null 2>&1; then
+  mkdir -p "$tmp/bin"
+  for t in bash jq shasum cut date cat; do ln -sf "$(command -v $t)" "$tmp/bin/$t"; done
+  out="$(PATH="$tmp/bin" bash "$SCRIPT" produce "$IN" PASS 2>&1)"
+  [[ "$out" =~ ^PASS\ hash=$REF_V2\  ]] && ok "shasum fallback gives the same hash" || no "shasum fallback" "$out"
+else
+  echo "SKIP: shasum not installed; fallback not exercised"
+fi
+
 # --- check ------------------------------------------------------------------------
 chk "v2 hit, no perspective" "" "PASS hash=$REF_V2 @2026-06-10T10:42:00Z v2" '.hash_match and .perspective_current and .current_perspective==null'
 chk "v2 while a perspective is active -> other perspective" sh-1 "PASS hash=$REF_V2 @2026-06-10T10:42:00Z v2" '.hash_match and (.perspective_current==false)'
