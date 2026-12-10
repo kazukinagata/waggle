@@ -61,7 +61,8 @@ Then stop. Do not load the SQLite provider's skill.
 ## Step 4: Conflict Resolution
 
 If multiple provider plugins are detected:
-1. Check `WAGGLE_PROVIDER` environment variable → use it if set
+1. Check `WAGGLE_PROVIDER` environment variable → use it if it names one of the detected
+   providers (a leftover `sqlite` does not)
 2. Otherwise, ask the user: "Multiple waggle providers detected: [list]. Which one should I use?"
 
 ## Step 5: Validate MCP Availability

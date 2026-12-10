@@ -12,6 +12,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 - **`waggle` 6.0.0 → 7.0.0** (MAJOR — a provider that 6.x detected is no longer supported):
   - `detecting-provider` no longer selects SQLite. When it finds only the old `sqlite-provider` skill or a
     `waggle-sqlite` install, it says that SQLite is no longer supported and stops, instead of loading it.
+    `WAGGLE_PROVIDER` is honored only when it names a provider that was detected.
+  - New eval `detect-provider-sqlite-removed`; its stand-in plugin lives in `eval-fixtures/`, outside every
+    plugin tree.
   - `setting-up-tasks` no longer offers SQLite. `health-checking` does not migrate a legacy `dbPath` key and
     tells the user so.
   - `provider-contract`, `waggle-protocol`, and the task schema describe Notion and Turso only; the naming
