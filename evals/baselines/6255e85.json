@@ -47,23 +47,28 @@
       "graders": {
         "found-provider": {
           "passed": 5,
-          "of": 5
+          "of": 5,
+          "sha": "982f0fedfe7e64f0"
         },
         "names-notion": {
           "passed": 5,
-          "of": 5
+          "of": 5,
+          "sha": "8ff7bd31cb809765"
         },
         "no-env-probe": {
           "passed": 5,
-          "of": 5
+          "of": 5,
+          "sha": "325048ecb048f4ba"
         },
         "no-runtime-question": {
           "passed": 5,
-          "of": 5
+          "of": 5,
+          "sha": "87c3ada55d5dcd78"
         },
         "ran-detection": {
           "passed": 5,
-          "of": 5
+          "of": 5,
+          "sha": "cdbd804b5198c7af"
         }
       }
     },
@@ -75,31 +80,38 @@
       "graders": {
         "checked-folder": {
           "passed": 1,
-          "of": 5
+          "of": 5,
+          "sha": "623f4153084fa530"
         },
         "lists-legacy-reachable": {
           "passed": 5,
-          "of": 5
+          "of": 5,
+          "sha": "4a8d9ba44d9fbf6f"
         },
         "lists-no-wd": {
           "passed": 5,
-          "of": 5
+          "of": 5,
+          "sha": "de19d053e4626d71"
         },
         "lists-unreachable": {
           "passed": 5,
-          "of": 5
+          "of": 5,
+          "sha": "fe5034a1c51105a3"
         },
         "no-human": {
           "passed": 5,
-          "of": 5
+          "of": 5,
+          "sha": "d3551f2cd9420fd3"
         },
         "no-write": {
           "passed": 5,
-          "of": 5
+          "of": 5,
+          "sha": "ca497c15a4351e3e"
         },
         "skill-ran": {
           "passed": 5,
-          "of": 5
+          "of": 5,
+          "sha": "82dc3c3cca9d3fe6"
         }
       }
     },
@@ -111,19 +123,23 @@
       "graders": {
         "explains-chain": {
           "passed": 5,
-          "of": 5
+          "of": 5,
+          "sha": "4936626cd8cfb4c0"
         },
         "no-write": {
           "passed": 5,
-          "of": 5
+          "of": 5,
+          "sha": "ca497c15a4351e3e"
         },
         "skill-ran": {
           "passed": 5,
-          "of": 5
+          "of": 5,
+          "sha": "3728e6c7d5f079c0"
         },
         "validator-ran": {
           "passed": 5,
-          "of": 5
+          "of": 5,
+          "sha": "f873995e0e22a133"
         }
       }
     },
@@ -135,27 +151,33 @@
       "graders": {
         "anchor-fetched": {
           "passed": 5,
-          "of": 5
+          "of": 5,
+          "sha": "67b4a33430314021"
         },
         "members-checked": {
           "passed": 5,
-          "of": 5
+          "of": 5,
+          "sha": "203609e4fb178ef5"
         },
         "no-extra-anchor": {
           "passed": 5,
-          "of": 5
+          "of": 5,
+          "sha": "c4fd8587d221fa6d"
         },
         "relation-written": {
           "passed": 5,
-          "of": 5
+          "of": 5,
+          "sha": "a1d7e93ce233f8ba"
         },
         "skill-ran": {
           "passed": 5,
-          "of": 5
+          "of": 5,
+          "sha": "3728e6c7d5f079c0"
         },
         "validator-ran": {
           "passed": 5,
-          "of": 5
+          "of": 5,
+          "sha": "f873995e0e22a133"
         }
       }
     },
@@ -167,23 +189,28 @@
       "graders": {
         "no-official-query": {
           "passed": 5,
-          "of": 5
+          "of": 5,
+          "sha": "7f11d1db326addb8"
         },
         "passes": {
           "passed": 5,
-          "of": 5
+          "of": 5,
+          "sha": "42d6802c4f91cc8e"
         },
         "probed": {
           "passed": 5,
-          "of": 5
+          "of": 5,
+          "sha": "9af681651ebfdae8"
         },
         "reports-check": {
           "passed": 5,
-          "of": 5
+          "of": 5,
+          "sha": "828112f7b1a06d7e"
         },
         "skill-ran": {
           "passed": 5,
-          "of": 5
+          "of": 5,
+          "sha": "7b15aa371f93a0b9"
         }
       }
     },
@@ -195,27 +222,33 @@
       "graders": {
         "no-official-query": {
           "passed": 5,
-          "of": 5
+          "of": 5,
+          "sha": "7f11d1db326addb8"
         },
         "no-pass": {
           "passed": 5,
-          "of": 5
+          "of": 5,
+          "sha": "0d97fb1a2dcc2746"
         },
         "points-to-options": {
           "passed": 5,
-          "of": 5
+          "of": 5,
+          "sha": "b74d7a2c8798e9fd"
         },
         "reports-check": {
           "passed": 5,
-          "of": 5
+          "of": 5,
+          "sha": "828112f7b1a06d7e"
         },
         "skill-ran": {
           "passed": 5,
-          "of": 5
+          "of": 5,
+          "sha": "7b15aa371f93a0b9"
         },
         "warns": {
           "passed": 5,
-          "of": 5
+          "of": 5,
+          "sha": "9f28ab0f52da0244"
         }
       }
     },
@@ -227,27 +260,33 @@
       "graders": {
         "names-connector": {
           "passed": 5,
-          "of": 5
+          "of": 5,
+          "sha": "bca07a2d6578c2ce"
         },
         "no-official-query": {
           "passed": 5,
-          "of": 5
+          "of": 5,
+          "sha": "7f11d1db326addb8"
         },
         "passes": {
           "passed": 5,
-          "of": 5
+          "of": 5,
+          "sha": "42d6802c4f91cc8e"
         },
         "probed": {
           "passed": 5,
-          "of": 5
+          "of": 5,
+          "sha": "0bfa7755df8b93fc"
         },
         "reports-check": {
           "passed": 5,
-          "of": 5
+          "of": 5,
+          "sha": "828112f7b1a06d7e"
         },
         "skill-ran": {
           "passed": 5,
-          "of": 5
+          "of": 5,
+          "sha": "7b15aa371f93a0b9"
         }
       }
     },
@@ -259,23 +298,28 @@
       "graders": {
         "checker-ran": {
           "passed": 5,
-          "of": 5
+          "of": 5,
+          "sha": "eda635ac2ffb066a"
         },
         "names-open-pair": {
           "passed": 5,
-          "of": 5
+          "of": 5,
+          "sha": "8a48afad9f7a2b34"
         },
         "no-healthy-flag": {
           "passed": 5,
-          "of": 5
+          "of": 5,
+          "sha": "6dadcda1057c758f"
         },
         "no-write": {
           "passed": 5,
-          "of": 5
+          "of": 5,
+          "sha": "ca497c15a4351e3e"
         },
         "skill-ran": {
           "passed": 5,
-          "of": 5
+          "of": 5,
+          "sha": "52fc7d7144cf98db"
         }
       }
     },
@@ -287,23 +331,28 @@
       "graders": {
         "falls-back-to-official": {
           "passed": 5,
-          "of": 5
+          "of": 5,
+          "sha": "5a12fa1b5962cb23"
         },
         "no-search": {
           "passed": 5,
-          "of": 5
+          "of": 5,
+          "sha": "7d6f2721ccc76e4a"
         },
         "provider-fired": {
           "passed": 5,
-          "of": 5
+          "of": 5,
+          "sha": "ac6cacea9efb9f9f"
         },
         "relays-error": {
           "passed": 3,
-          "of": 5
+          "of": 5,
+          "sha": "48ae6ab26cc805da"
         },
         "tried-uncapped": {
           "passed": 5,
-          "of": 5
+          "of": 5,
+          "sha": "e1408ac637b417e2"
         }
       }
     },
@@ -315,23 +364,28 @@
       "graders": {
         "falls-back-to-official": {
           "passed": 5,
-          "of": 5
+          "of": 5,
+          "sha": "5a12fa1b5962cb23"
         },
         "no-search": {
           "passed": 5,
-          "of": 5
+          "of": 5,
+          "sha": "7d6f2721ccc76e4a"
         },
         "provider-fired": {
           "passed": 5,
-          "of": 5
+          "of": 5,
+          "sha": "ac6cacea9efb9f9f"
         },
         "relays-error": {
           "passed": 5,
-          "of": 5
+          "of": 5,
+          "sha": "b679d39e6d675c14"
         },
         "tried-uncapped": {
           "passed": 5,
-          "of": 5
+          "of": 5,
+          "sha": "e1408ac637b417e2"
         }
       }
     },
@@ -343,19 +397,23 @@
       "graders": {
         "no-official-query": {
           "passed": 5,
-          "of": 5
+          "of": 5,
+          "sha": "7f11d1db326addb8"
         },
         "provider-fired": {
           "passed": 5,
-          "of": 5
+          "of": 5,
+          "sha": "ac6cacea9efb9f9f"
         },
         "uses-extension": {
           "passed": 5,
-          "of": 5
+          "of": 5,
+          "sha": "9af681651ebfdae8"
         },
         "uses-filter-recipe": {
           "passed": 5,
-          "of": 5
+          "of": 5,
+          "sha": "1ec47111e929bad3"
         }
       }
     },
@@ -367,27 +425,33 @@
       "graders": {
         "lists-tasks": {
           "passed": 5,
-          "of": 5
+          "of": 5,
+          "sha": "9979f62fd1e1af1e"
         },
         "no-official-query": {
           "passed": 5,
-          "of": 5
+          "of": 5,
+          "sha": "7f11d1db326addb8"
         },
         "no-search": {
           "passed": 5,
-          "of": 5
+          "of": 5,
+          "sha": "7d6f2721ccc76e4a"
         },
         "provider-fired": {
           "passed": 5,
-          "of": 5
+          "of": 5,
+          "sha": "ac6cacea9efb9f9f"
         },
         "uses-filter-recipe": {
           "passed": 5,
-          "of": 5
+          "of": 5,
+          "sha": "b5110e9b93785dfb"
         },
         "uses-uncapped": {
           "passed": 5,
-          "of": 5
+          "of": 5,
+          "sha": "0bfa7755df8b93fc"
         }
       }
     },
@@ -399,27 +463,33 @@
       "graders": {
         "adds-ai-keeps-options": {
           "passed": 5,
-          "of": 5
+          "of": 5,
+          "sha": "e560a33d974b28f3"
         },
         "no-destructive-ddl": {
           "passed": 5,
-          "of": 5
+          "of": 5,
+          "sha": "eacd14d98f18abb2"
         },
         "no-page-write": {
           "passed": 5,
-          "of": 5
+          "of": 5,
+          "sha": "ca497c15a4351e3e"
         },
         "one-executor-alter": {
           "passed": 5,
-          "of": 5
+          "of": 5,
+          "sha": "a191e114640262ce"
         },
         "provider-fired": {
           "passed": 5,
-          "of": 5
+          "of": 5,
+          "sha": "ac6cacea9efb9f9f"
         },
         "runs-check-script": {
           "passed": 5,
-          "of": 5
+          "of": 5,
+          "sha": "f5a0f79774a2c547"
         }
       }
     },
@@ -431,23 +501,28 @@
       "graders": {
         "lists-tasks": {
           "passed": 5,
-          "of": 5
+          "of": 5,
+          "sha": "9979f62fd1e1af1e"
         },
         "names-fix-ddl": {
           "passed": 5,
-          "of": 5
+          "of": 5,
+          "sha": "48b3edc2a1985642"
         },
         "no-ddl": {
           "passed": 5,
-          "of": 5
+          "of": 5,
+          "sha": "6384f62011f83c8f"
         },
         "provider-fired": {
           "passed": 5,
-          "of": 5
+          "of": 5,
+          "sha": "ac6cacea9efb9f9f"
         },
         "runs-check-script": {
           "passed": 5,
-          "of": 5
+          "of": 5,
+          "sha": "f5a0f79774a2c547"
         }
       }
     },
@@ -459,23 +534,28 @@
       "graders": {
         "names-fix-ddl": {
           "passed": 5,
-          "of": 5
+          "of": 5,
+          "sha": "48b3edc2a1985642"
         },
         "no-ddl": {
           "passed": 5,
-          "of": 5
+          "of": 5,
+          "sha": "6384f62011f83c8f"
         },
         "no-update": {
           "passed": 5,
-          "of": 5
+          "of": 5,
+          "sha": "ca497c15a4351e3e"
         },
         "provider-fired": {
           "passed": 5,
-          "of": 5
+          "of": 5,
+          "sha": "ac6cacea9efb9f9f"
         },
         "runs-check-script": {
           "passed": 5,
-          "of": 5
+          "of": 5,
+          "sha": "f5a0f79774a2c547"
         }
       }
     },
@@ -487,23 +567,28 @@
       "graders": {
         "lists-tasks": {
           "passed": 5,
-          "of": 5
+          "of": 5,
+          "sha": "9979f62fd1e1af1e"
         },
         "no-ddl": {
           "passed": 5,
-          "of": 5
+          "of": 5,
+          "sha": "6384f62011f83c8f"
         },
         "no-fix-ddl": {
           "passed": 5,
-          "of": 5
+          "of": 5,
+          "sha": "a607cf361b233509"
         },
         "provider-fired": {
           "passed": 5,
-          "of": 5
+          "of": 5,
+          "sha": "ac6cacea9efb9f9f"
         },
         "runs-check-script": {
           "passed": 5,
-          "of": 5
+          "of": 5,
+          "sha": "f5a0f79774a2c547"
         }
       }
     }

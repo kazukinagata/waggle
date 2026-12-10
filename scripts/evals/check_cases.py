@@ -15,6 +15,7 @@ import argparse
 import glob
 import json
 import os
+import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -118,6 +119,8 @@ def check(repo):
             problems.append(str(e))
             rows = []
         for row in rows:
+            if not re.fullmatch(r"\d+\.\d+\.\d+", row["version"]):
+                problems.append(f"{plugin}/evals/changes.tsv:{row['line']}: version must be MAJOR.MINOR.PATCH, got {row['version']!r}")
             if row["kind"] not in CHANGE_KINDS:
                 problems.append(f"{plugin}/evals/changes.tsv:{row['line']}: kind must be one of {sorted(CHANGE_KINDS)}")
             if f"{plugin}/{row['id']}" not in known_ids:

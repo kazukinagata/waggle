@@ -30,8 +30,10 @@ comparison only when its version is above the base's plugin version and at or be
 waiver for one release does not hide a later regression. Both sides are built from the candidate's
 invariants, so a deleted or rewritten grader would change on both sides. The comparison therefore also reads
 the committed baseline for the base commit, within the plugins and cases that were run: deleting an id it
-recorded needs a `removed` row, and a grader it recorded as passing that the fresh base now fails needs a
-`changed` row. A case with no fixture at the base version did not exist there, so its graders are `added`.
+recorded needs a `removed` row. A grader whose check differs from the recorded one (each baseline keeps a
+fingerprint of every grader's front matter, and of the rubric of an `llm` grader), or that the fresh base now
+fails although the baseline passed it, needs a `changed` row. Editing the description under a grader does
+not count. A case with no fixture at the base version did not exist there, so its graders are `added`.
 
 ## Rules for cases (checked in CI)
 

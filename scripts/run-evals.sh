@@ -79,8 +79,9 @@ STOPPED=0  # set once the cost ceiling is hit; nothing more is launched on eithe
 run_side() {
   local side="$1" ref="$2"
   local wt="$OUT/worktrees/$side" sha selected=0 incomplete=0
+  rm -f "${OUT:?}/$side.json"
   sha=$(git -C "$REPO" rev-parse --verify "$ref^{commit}") || return 1
-  rm -rf "${OUT:?}/$side" "$OUT/$side.json" "$wt"
+  rm -rf "${OUT:?}/$side" "$wt"
   git -C "$REPO" worktree add --detach "$wt" "$sha" >/dev/null || return 1
   WORKTREES+=("$wt")
   local specs=()
@@ -138,7 +139,9 @@ json.dump({"model": sys.argv[2], "judge_model": sys.argv[3], "runs_per_case": in
            "date": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")},
           open(sys.argv[1], "w"))
 PY
-  python3 "$TOOLS/summarize.py" --ref "$sha" --meta "$OUT/$side-meta.json" --out "$OUT/$side.json" "${specs[@]}" || return 1
+  local flag=()
+  [ "$incomplete" = 0 ] || flag=(--incomplete)
+  python3 "$TOOLS/summarize.py" --ref "$sha" --meta "$OUT/$side-meta.json" --out "$OUT/$side.json" "${flag[@]}" "${specs[@]}" || return 1
   if python3 -c "import json,sys; sys.exit(0 if json.load(open(sys.argv[1]))['incomplete'] else 1)" "$OUT/$side.json"; then
     incomplete=1
   fi

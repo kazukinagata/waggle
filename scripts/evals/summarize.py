@@ -19,12 +19,13 @@ def main():
     ap.add_argument("--ref", required=True)
     ap.add_argument("--meta", required=True)
     ap.add_argument("--out", required=True)
+    ap.add_argument("--incomplete", action="store_true", help="the runner already knows this side is incomplete")
     ap.add_argument("dirs", nargs="+")
     args = ap.parse_args()
 
     with open(args.meta, encoding="utf-8") as f:
         meta = json.load(f)
-    summary = {"schema": 1, "ref": args.ref, **meta, "plugins": {}, "cases": {}, "incomplete": False}
+    summary = {"schema": 1, "ref": args.ref, **meta, "plugins": {}, "cases": {}, "incomplete": bool(args.incomplete)}
 
     for spec in args.dirs:
         plugin, d = spec.split("=", 1)
@@ -60,7 +61,9 @@ def main():
             runs = c["arms"].get("with", [])
             ok = [r for r in runs if not r.get("error")]
             errors = sorted({str(r["error"])[:160] for r in runs if r.get("error")})
-            graders = {g["name"]: {"passed": 0, "of": len(ok)} for g in c["graders"]}
+            shas = build.get("grader_sha", {}).get(case, {})
+            graders = {g["name"]: {"passed": 0, "of": len(ok), **({"sha": shas[g["name"]]} if g["name"] in shas else {})}
+                       for g in c["graders"]}
             for r in ok:
                 for g in r.get("graders", []):
                     if g.get("scored", True) and g["name"] in graders and g.get("passed"):

@@ -18,7 +18,8 @@ the candidate's, so a waiver recorded for one release does not hide a later regr
 Both summaries are built from the candidate's invariants, so a grader deleted or rewritten by the candidate
 would change on both sides. A committed baseline (evals/baselines/*.json) for the base commit is therefore
 also read, within the plugins and case filter that were run: an id it recorded that the candidate lacks needs
-a `removed` row, and a grader it recorded as passing that the fresh base run now fails needs a `changed` row.
+a `removed` row, and a grader whose text differs from the recorded one (by fingerprint), or that the fresh base
+run now fails although the baseline passed it, needs a `changed` row.
 A case with no fixture at the base version did not exist there, so its graders are `added`.
 
 Exits 1 when any regression or incomplete row is present, or when either summary is marked incomplete.
@@ -139,6 +140,11 @@ def main():
             else:
                 row = removed_row
                 verdict = "removed" if row else "regression"
+        elif rv and rv.get("sha") and cv and cv.get("sha") and rv["sha"] != cv["sha"]:
+            # The grader text differs from the one the baseline was recorded with: the expectation changed.
+            row = changed_row
+            verdict = "changed" if row else "regression"
+            note = "grader differs from the one the baseline recorded"
         elif gid in bg and not complete(bc, bv):
             verdict = "incomplete"
         elif (complete(rc_, rv) and rv["passed"] == rv["of"] and gid in bg and bv["passed"] < bv["of"]):
