@@ -80,6 +80,15 @@
           "id": "pt",
           "type": "relation",
           "relation": []
+        },
+        "Tags": {
+          "id": "tg",
+          "type": "multi_select",
+          "multi_select": [
+            {
+              "name": "worthiness:info-only"
+            }
+          ]
         }
       }
     },
@@ -166,6 +175,15 @@
           "id": "pt",
           "type": "relation",
           "relation": []
+        },
+        "Tags": {
+          "id": "tg",
+          "type": "multi_select",
+          "multi_select": [
+            {
+              "name": "worthiness:info-only"
+            }
+          ]
         }
       }
     },

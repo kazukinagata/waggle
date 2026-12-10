@@ -12,6 +12,15 @@ provider's On Completion Template in its dispatch prompt).
 
 Whatever tool starts the sessions, keep these:
 
+- **Only tasks the started session can finish.** Hand a task over only when the started session
+  can reach its Working Directory (when one is set) and can write its result to the task store —
+  for an MCP-based provider, the same connector; for a script-based one, the same database and
+  credentials. When you cannot tell, keep the task out of this method and offer it one at a time
+  here, saying why. A claimed task whose worker cannot write back stays In Progress with nothing
+  recorded.
+- **Each task starts once.** The start request runs the prompt one time. If the tool can only make
+  a repeating trigger, do not use it for this, or remove the trigger as soon as it has fired once —
+  a second run of the same prompt would redo a task that is already claimed or done.
 - **Claim before start.** A task is In Progress before anything is asked to run it, so no other
   session picks it up too.
 - **The prompt stands on its own.** The started session has none of this conversation and may not
@@ -45,8 +54,8 @@ up too.
 
 ## Step 4: Start the Sessions
 
-For each claimed task, ask the tool to start a session with the task's dispatch prompt (and the
-start time from Step 2, if any). Where the tool takes a name or label, use
+For each claimed task, ask the tool to start one session, once, with the task's dispatch prompt
+(and the start time from Step 2, if any). Where the tool takes a name or label, use
 `<task-title-slug>-<task-id-4char>` (see Slug Generation Rules below), and `Waggle: <task-title>`
 for a description.
 
