@@ -109,7 +109,8 @@ Then look for files that waggle 5.x read and no longer does:
    - Delete `~/.waggle/config.json` only once every SQLite / Turso value is written to
      `settings.json` and every Notion ID was compared (a missing or differing one only after
      the user approves the deletion). Delete via Bash: `rm ~/.waggle/config.json`
-   - Report: PASS: Migration complete
+   - Report: PASS: Migration complete once the file is deleted; otherwise WARN: config.json
+     kept, with the reason (page unreadable, or the user kept it over a differing ID)
 
 5. If declined:
    - Report: WARN: Migration skipped. Manual migration recommended.
