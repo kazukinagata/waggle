@@ -33,11 +33,16 @@ If using the default path, this step can be skipped.
 
 ## Step 3: Initialize Database
 
-```bash
-bash ${CLAUDE_PLUGIN_ROOT}/skills/sqlite-provider/scripts/init-db.sh "${WAGGLE_SQLITE_DB_PATH:-$HOME/.waggle/tasks.db}"
-```
+The init script belongs to the `sqlite-provider` skill. This guide does not launch it
+itself: a path written here is not substituted when the file is read, so it would not
+reach the script. Invoke the `sqlite-provider` skill and have it validate the schema at the
+configured path (or the default `~/.waggle/tasks.db`), which creates the database with all
+required tables. `~/.claude/settings.json` only reaches the shell of a session started after
+it was written, so pass the path chosen in Step 2 explicitly rather than relying on
+`WAGGLE_SQLITE_DB_PATH` being set yet.
 
-This creates the database with all required tables at the configured path (or the default `~/.waggle/tasks.db`).
+If the provider reports a failure, setup did not complete: report the error and stop. Do
+not create the tables any other way.
 
 ## Step 4: Verify
 

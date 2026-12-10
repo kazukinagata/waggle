@@ -44,19 +44,24 @@ Read `~/.claude/settings.json` (create if it doesn't exist), add the env vars (p
 
 ## Step 4: Initialize Database
 
-```bash
-export TURSO_URL="<url>"
-export TURSO_AUTH_TOKEN="<token>"
-bash ${CLAUDE_PLUGIN_ROOT}/skills/turso-provider/scripts/init-db.sh
-```
+The bundled scripts belong to the `turso-provider` skill. This guide does not launch them
+itself: a path written here is not substituted when the file is read, so it would not
+reach the script. Invoke the `turso-provider` skill and have it validate the schema, which
+creates any missing table.
+
+`~/.claude/settings.json` only reaches the shell of a session started after it was
+written. If `TURSO_URL` or `TURSO_AUTH_TOKEN` is not yet set in this session's shell, start
+each of the provider's Bash calls with
+`export TURSO_URL="<url>" TURSO_AUTH_TOKEN="<token>";`, keeping it in the same call.
+
+If the provider reports a failure (the skill directory is unresolved, the URL cannot be
+reached, the token is rejected), setup did not complete: report the error and stop. Do
+not create the tables any other way.
 
 ## Step 5: Verify
 
-```bash
-bash ${CLAUDE_PLUGIN_ROOT}/skills/turso-provider/scripts/turso-exec.sh \
-  "INSERT INTO tasks (title, status, priority) VALUES ('Setup test', 'Backlog', 'Low') RETURNING id, title, status;" \
-  "DELETE FROM tasks WHERE title = 'Setup test';"
-```
+Through the `turso-provider` skill, create a task titled `Setup test` (Status `Backlog`,
+Priority `Low`), read it back, then delete it.
 
 If successful, report:
 > "Turso provider is set up. Database at `<turso_url>`. Ready to use."
