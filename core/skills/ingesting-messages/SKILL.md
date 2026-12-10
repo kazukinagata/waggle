@@ -90,6 +90,8 @@ Inspect available MCP tools and determine which messaging tool to use:
 
 The Intake Log is a Notion database (`Intake Log`) that tracks which messages have already been processed.
 
+Both preparations below read and write the Config page that detection chose. If `headless_config.configPageId` is not set (a waggle-notion older than this core), stop before creating anything and tell the user to update waggle-notion.
+
 1. Read the Config page that detection chose — the page whose ID is `headless_config.configPageId`; never search for it again — and check for `intakeLogDatabaseId`.
 2. If `intakeLogDatabaseId` is missing or the database does not exist:
    - Create a new database named "Intake Log" under the Waggle parent page using `notion-create-database`.

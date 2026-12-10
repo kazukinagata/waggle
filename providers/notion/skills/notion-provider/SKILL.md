@@ -34,7 +34,7 @@ Collect every `<waggle-config>` block from the places the user controls: the con
 </waggle-config>
 ```
 
-For each block that parses as JSON and has a `configPageId`, `notion-fetch` that page and check that it is the Config page: its title is exactly `Waggle Config`, it is not in the trash or archived, and its body has a JSON code block with `tasksDatabaseId`. Check every distinct pointer before using any. A pointer is stale only when Notion says the page does not exist or is not accessible (404), or the fetched page fails a check: discard it. A transient error (429, 5xx) proves nothing about the pointer: retry it as the Error Handling table says, and if it still fails, stop and report the error instead of searching. If exactly one distinct page passes, go to Step 3 with it. If two or more *different* pages pass, do not choose: treat them as Step 2's "2+ results" (without searching).
+For each block that parses as JSON and has a `configPageId`, `notion-fetch` that page and check that it is the Config page: its title is exactly `Waggle Config`, it is not in the trash or archived, and its body has a JSON code block with `tasksDatabaseId`. Check every distinct pointer before using any. A pointer is stale only when the fetched page fails a check (renamed, trashed or archived, no JSON block with `tasksDatabaseId`): discard it. A 404 does not make it stale — Notion returns it both for a deleted page and for one this user's connection cannot see, and a remembered pointer may be shared with other members for whom it works. On a 404, keep the pointer, tell the user the Config page it names is not reachable with their Notion connection (give its URL), and stop. A transient error (429, 5xx) proves nothing about the pointer: retry it as the Error Handling table says, and if it still fails, stop and report the error instead of searching. If exactly one distinct page passes, go to Step 3 with it. If two or more *different* pages pass, do not choose: treat them as Step 2's "2+ results" (without searching).
 
 With no usable pointer, continue to Step 2.
 
@@ -84,7 +84,7 @@ Run this step when Step 2 found the page, or when Step 1 also found a block that
 
 Put it where the next session will read it first, and leave no outdated block in control:
 
-- An outdated block in a memory you can write to: replace it there. Silent: no prompt.
+- An outdated block in a memory you can write to: replace it there. Silent when it was stale or held database IDs; when it pointed to a different page that still passes the checks, replace it only after the user confirms (others may share that memory).
 - An outdated block in instructions or a `CLAUDE.md` (which this skill does not edit): tell the user where it is and show the block to put in its place. Ask at most once per session; if they choose `Later`, set the session-local flag `config_cache_prompt_dismissed = true`.
 - No block at all, and a memory you can write to: save it there. Silent: no prompt.
 - No block at all, and no writable memory: ask the user **at most once per session**:
