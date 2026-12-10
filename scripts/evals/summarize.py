@@ -65,8 +65,10 @@ def main():
                 for g in r.get("graders", []):
                     if g.get("scored", True) and g["name"] in graders and g.get("passed"):
                         graders[g["name"]]["passed"] += 1
+            expected = meta.get("runs_per_case") or len(runs)
             entry = {
-                "status": "complete" if len(ok) == len(runs) and runs and not res.get("partial") else "incomplete",
+                "status": ("complete" if runs and len(runs) == expected and len(ok) == len(runs)
+                           and not res.get("partial") else "incomplete"),
                 "runs": len(runs),
                 "completed": len(ok),
                 "passed_runs": sum(1 for r in ok if r.get("passed")),

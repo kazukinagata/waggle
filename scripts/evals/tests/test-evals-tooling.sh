@@ -67,21 +67,26 @@ pick() { # <plugin version> <case> -> fixture version or MISSING
 # --- compare: verdicts -------------------------------------------------------------------------
 fresh
 cat >"$WORK/base.json" <<'JSON'
-{"ref": "b", "plugins": {"core": {"version": "6.0.0"}}, "incomplete": false, "cases": {
- "core/a": {"status": "complete", "graders": {"same": {"passed": 5, "of": 5}, "reg": {"passed": 5, "of": 5}, "chg": {"passed": 5, "of": 5}, "gone": {"passed": 5, "of": 5}, "lost": {"passed": 5, "of": 5}, "flaky": {"passed": 3, "of": 5}, "old": {"passed": 5, "of": 5}}},
+{"ref": "b", "plugins": {"core": {"version": "6.0.0"}}, "incomplete": false, "case_filter": "[abpn]", "cases": {
+ "core/a": {"status": "complete", "graders": {"same": {"passed": 5, "of": 5}, "reg": {"passed": 5, "of": 5}, "chg": {"passed": 5, "of": 5}, "gone": {"passed": 5, "of": 5}, "lost": {"passed": 5, "of": 5}, "flaky": {"passed": 3, "of": 5}, "old": {"passed": 5, "of": 5}, "rewritten": {"passed": 2, "of": 5}}},
+ "core/n": {"status": "no-fixture"},
  "core/b": {"status": "complete", "graders": {"x": {"passed": 5, "of": 5}}},
  "core/p": {"status": "complete", "graders": {"y": {"passed": 5, "of": 5}}}}}
 JSON
 cat >"$WORK/cand.json" <<'JSON'
 {"ref": "c", "model": "m", "runs_per_case": 3, "plugins": {"core": {"version": "6.1.0"}}, "incomplete": false, "cases": {
- "core/a": {"status": "complete", "graders": {"same": {"passed": 3, "of": 3}, "reg": {"passed": 2, "of": 3}, "chg": {"passed": 0, "of": 3}, "flaky": {"passed": 0, "of": 3}, "new": {"passed": 3, "of": 3}, "old": {"passed": 0, "of": 3}}},
+ "core/a": {"status": "complete", "graders": {"same": {"passed": 3, "of": 3}, "reg": {"passed": 2, "of": 3}, "chg": {"passed": 0, "of": 3}, "flaky": {"passed": 0, "of": 3}, "new": {"passed": 3, "of": 3}, "old": {"passed": 0, "of": 3}, "rewritten": {"passed": 3, "of": 3}}},
+ "core/n": {"status": "complete", "graders": {"first": {"passed": 3, "of": 3}}},
  "core/b": {"status": "incomplete", "graders": {"x": {"passed": 0, "of": 0}}},
  "core/p": {"status": "incomplete", "graders": {"y": {"passed": 1, "of": 1}}}}}
 JSON
-# Committed baseline for ref b holds one more grader that neither summary has (deleted by the candidate).
+# Committed baseline for ref b: graders deleted by the candidate (one stable, one not), a grader the fresh
+# base now fails, and a case outside the run's case filter.
 mkdir -p "$WORK/repo/evals/baselines"
 python3 -c '
-import json,sys; d=json.load(open(sys.argv[1])); d["cases"]["core/a"]["graders"]["deleted"]={"passed":5,"of":5}
+import json,sys; d=json.load(open(sys.argv[1])); g=d["cases"]["core/a"]["graders"]
+g["deleted"]={"passed":5,"of":5}; g["deletedflaky"]={"passed":3,"of":5}; g["rewritten"]={"passed":5,"of":5}
+d["cases"]["core/zz"]={"status":"complete","graders":{"q":{"passed":5,"of":5}}}; d.pop("case_filter")
 json.dump(d,open(sys.argv[2],"w"))' "$WORK/base.json" "$WORK/repo/evals/baselines/b.json"
 printf 'a/chg\tchanged\t6.1.0\texpected now differs\na/gone\tremoved\t6.1.0\tno longer applies\na/old\tchanged\t6.0.0\tan earlier release\n' >"$WORK/repo/core/evals/changes.tsv"
 out=$(python3 "$T/compare.py" "$WORK/base.json" "$WORK/cand.json" --repo "$WORK/repo"); rc=$?
@@ -89,10 +94,12 @@ verdict() { grep -F "\`$1\`" <<<"$out" | awk -F'|' '{gsub(/ /,"",$5); print $5}'
 [ "$rc" = 1 ] && ok "compare exits 1 when there is a regression" || ng "compare exit code $rc"
 for pair in core/a/same:same core/a/reg:regression core/a/chg:changed core/a/gone:removed core/a/lost:regression \
             core/a/flaky:unstable core/a/new:added core/b/x:incomplete core/p/y:incomplete \
-            core/a/old:regression core/a/deleted:regression; do
+            core/a/old:regression core/a/deleted:regression core/a/deletedflaky:regression \
+            core/a/rewritten:regression core/n/first:added; do
   id=${pair%%:*}; want=${pair#*:}; got=$(verdict "$id")
   [ "$got" = "$want" ] && ok "compare: $id is $want" || ng "compare: $id is '$got', expected $want"
 done
+grep -qF 'core/zz' <<<"$out" && ng "compare imported a recorded case outside the case filter" || ok "compare keeps recorded ids within the case filter"
 python3 "$T/check_cases.py" --repo "$WORK/repo" >/dev/null 2>&1 && ok "changes rows for baselined ids pass the check" || ng "baselined ids rejected"
 
 python3 -c '
@@ -133,6 +140,8 @@ runner() { PATH="$WORK/bin:$PATH" FAKE_LOG="$WORK/fake.log" EVAL_TMPDIR="$WORK/t
   && ok "runner stops launching at the cost ceiling and marks the rest not run" || ng "runner budget (exit $rc, $(wc -l <"$WORK/fake.log") launched)"
 : >"$WORK/fake.log"; runner --case 'no-such-case'; rc=$?
 [ "$rc" = 2 ] && [ ! -s "$WORK/fake.log" ] && ok "runner fails when no case is selected" || ng "runner empty selection (exit $rc)"
+runner --case 'health-extension-only' --runs 2; rc=$?
+[ "$rc" = 2 ] && grep -q '"status": "incomplete"' "$WORK/out/base.json" && ok "fewer runs than requested is incomplete" || ng "run count (exit $rc)"
 FAKE_MODE=bad runner --case 'health-extension-only'; rc=$?
 [ "$rc" = 2 ] && ok "runner fails on an unreadable result" || ng "runner bad result (exit $rc)"
 

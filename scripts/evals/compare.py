@@ -15,13 +15,16 @@ Verdicts, per grader id <plugin>/<case>/<grader>:
 A changes.tsv row covers an id only when its version is above the base's plugin version and at or below
 the candidate's, so a waiver recorded for one release does not hide a later regression.
 
-Both summaries are built from the candidate's invariants, so a grader deleted by the candidate would vanish
-from both. Ids recorded in a committed baseline (evals/baselines/*.json) for the base commit are therefore
-added to the base side: deleting one of those needs a `removed` row.
+Both summaries are built from the candidate's invariants, so a grader deleted or rewritten by the candidate
+would change on both sides. A committed baseline (evals/baselines/*.json) for the base commit is therefore
+also read, within the plugins and case filter that were run: an id it recorded that the candidate lacks needs
+a `removed` row, and a grader it recorded as passing that the fresh base run now fails needs a `changed` row.
+A case with no fixture at the base version did not exist there, so its graders are `added`.
 
 Exits 1 when any regression or incomplete row is present, or when either summary is marked incomplete.
 """
 import argparse
+import fnmatch
 import glob
 import json
 import os
@@ -70,8 +73,11 @@ def committed_base(repo, ref):
 
 
 def grader_rows(summary):
+    """Grader ids of the cases a summary ran. A case with no fixture for that version did not exist there."""
     out = {}
     for key, c in summary["cases"].items():
+        if c.get("status") == "no-fixture":
+            continue
         gs = c.get("graders") or {}
         if not gs:
             out[f"{key}/*"] = (c, None)
@@ -105,24 +111,40 @@ def main():
         cand = json.load(f)
     changes = load_changes(args.repo)
     bg, cg = grader_rows(base), grader_rows(cand)
+    rec = {}
     recorded = committed_base(args.repo, base.get("ref"))
     if recorded:
+        scope = base.get("case_filter") or "*"
         for gid, entry in grader_rows(recorded).items():
-            bg.setdefault(gid, entry)
+            case_key = gid.rsplit("/", 1)[0]
+            if plugin_of(gid) in base.get("plugins", {}) and fnmatch.fnmatchcase(case_key.rsplit("/", 1)[1], scope):
+                rec[gid] = entry
 
     rows, bad = [], 0
-    for gid in sorted(set(bg) | set(cg)):
-        bc, bv = bg.get(gid, (None, None))
+    for gid in sorted(set(bg) | set(cg) | set(rec)):
+        case_key = gid.rsplit("/", 1)[0]
+        bc, bv = bg.get(gid, rec.get(gid, (None, None)))
         cc, cv = cg.get(gid, (None, None))
+        rc_, rv = rec.get(gid, (None, None))
         row = covering(changes, gid, base, cand)
-        if gid not in bg:
+        note = ""
+        cand_case = cand["cases"].get(case_key) or {}
+        if gid not in bg and gid not in rec:
             verdict = "added" if complete(cc, cv) else "incomplete"
-        elif not complete(bc, bv):
+        elif gid not in cg:
+            if cand_case.get("status") in ("incomplete", "not-run"):
+                verdict = "incomplete"
+            else:
+                verdict = "removed" if row and row["kind"] == "removed" else "regression"
+        elif gid in bg and not complete(bc, bv):
             verdict = "incomplete"
+        elif (complete(rc_, rv) and rv["passed"] == rv["of"] and gid in bg and bv["passed"] < bv["of"]):
+            # The base no longer passes what its recorded baseline passed: the grader or its fixture changed
+            # since the baseline was recorded (or the base became flaky). Either way it needs a reason.
+            verdict = "changed" if row and row["kind"] == "changed" else "regression"
+            note = "base fails an expectation its recorded baseline passed"
         elif bv["passed"] < bv["of"]:
             verdict = "unstable"
-        elif gid not in cg:
-            verdict = "removed" if row and row["kind"] == "removed" else "regression"
         elif not complete(cc, cv):
             verdict = "incomplete"
         elif cv["passed"] == cv["of"]:
@@ -131,7 +153,8 @@ def main():
             verdict = "changed" if row and row["kind"] == "changed" else "regression"
         if verdict in ("regression", "incomplete"):
             bad += 1
-        note = f"changes.tsv ({row['version']}): {row['reason']}" if row and verdict in ("changed", "removed") else ""
+        if row and verdict in ("changed", "removed"):
+            note = f"changes.tsv ({row['version']}): {row['reason']}"
         rows.append((gid, fmt(bc, bv), fmt(cc, cv), verdict, note))
 
     print(f"Base `{base['ref']}` vs candidate `{cand['ref']}` "

@@ -124,9 +124,10 @@ run_side() {
     done
   done
   [ "$selected" -gt 0 ] || { echo "no case selected for $side" >&2; incomplete=1; }
-  python3 - "$OUT/$side-meta.json" "$MODEL" "$JUDGE" "$RUNS" <<'PY' || return 1
+  python3 - "$OUT/$side-meta.json" "$MODEL" "$JUDGE" "$RUNS" "$CASE" <<'PY' || return 1
 import json, sys, datetime
 json.dump({"model": sys.argv[2], "judge_model": sys.argv[3], "runs_per_case": int(sys.argv[4]),
+           "case_filter": sys.argv[5] or None,
            "date": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")},
           open(sys.argv[1], "w"))
 PY

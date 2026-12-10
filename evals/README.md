@@ -28,8 +28,10 @@ For a given commit, each case uses the newest fixture whose version is at or bel
 with the version and the reason. A difference from the baseline with no row is a regression. A row covers a
 comparison only when its version is above the base's plugin version and at or below the candidate's, so a
 waiver for one release does not hide a later regression. Both sides are built from the candidate's
-invariants, so a deleted grader would vanish from both; the comparison therefore also takes the ids of the
-committed baseline for the base commit, and deleting one of them needs a `removed` row.
+invariants, so a deleted or rewritten grader would change on both sides. The comparison therefore also reads
+the committed baseline for the base commit, within the plugins and cases that were run: deleting an id it
+recorded needs a `removed` row, and a grader it recorded as passing that the fresh base now fails needs a
+`changed` row. A case with no fixture at the base version did not exist there, so its graders are `added`.
 
 ## Rules for cases (checked in CI)
 
