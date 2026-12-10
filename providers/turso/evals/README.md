@@ -14,7 +14,10 @@ On Linux / WSL, point `TMPDIR` outside `/tmp`:
 ```bash
 mkdir -p "$HOME/.cache/claude-evaltmp"
 TMPDIR="$HOME/.cache/claude-evaltmp" claude plugin eval providers/turso \
-  --trust-plugin --allow-tools Bash --runs 1 --ablation none --no-publish [--case <name>] --json <result>.json
+  --trust-plugin --allow-tools Bash --runs 1 --ablation none --no-publish \
+  --case setup-init-via-provider --json turso-evals.json
 ```
+
+Drop `--case` to run every case.
 
 Results are written under `providers/turso/evals/results/` (git-ignored).

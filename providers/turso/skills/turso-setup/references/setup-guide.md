@@ -62,8 +62,8 @@ not create the tables any other way.
 
 ## Step 5: Verify
 
-Through the `turso-provider` skill, create a task titled `Setup test` (Status `Backlog`,
-Priority `Low`), read it back, then delete it.
+Through the `turso-provider` skill, list the database's tables and confirm that `intake_log`,
+`sprints`, `task_dependencies`, `tasks` and `teams` are all present.
 
 If successful, report:
 > "Turso provider is set up. Database at `<turso_url>`. Ready to use."

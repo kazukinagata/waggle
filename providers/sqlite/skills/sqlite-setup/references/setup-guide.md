@@ -34,8 +34,9 @@ If using the default path, this step can be skipped.
 ## Step 3: Initialize Database
 
 Call the database path `<dbPath>`: the path chosen in Step 2 if the user chose one;
-otherwise the path already configured (`WAGGLE_SQLITE_DB_PATH` in this shell, or in the
-`env` of `~/.claude/settings.json`); otherwise the default `$HOME/.waggle/tasks.db`. Use it
+otherwise the `WAGGLE_SQLITE_DB_PATH` already configured in the `env` of
+`~/.claude/settings.json` or in this shell (if both are set and differ, ask the user which
+one to use); otherwise the default `$HOME/.waggle/tasks.db`. Use it
 literally in this step and the next: `~/.claude/settings.json` only reaches the shell of a
 session started after it was written, so the shell's `WAGGLE_SQLITE_DB_PATH` may be unset or
 hold an earlier value.
