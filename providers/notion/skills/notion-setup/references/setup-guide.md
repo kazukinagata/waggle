@@ -46,7 +46,7 @@ c. **Check Sprints DB Team relation**: If `sprintsDatabaseId` exists in config:
 d. **Tasks DB Team relation**: If a `Team` relation field exists on the Tasks DB:
    - Inform: "The Team field on Tasks is no longer used by the plugin. It will remain in Notion but the plugin will not read or write it."
 
-e. Remember the Config page's ID as in Step 5c, replacing an older `<waggle-config>` block that holds database IDs.
+e. Remember the ID of the Config page chosen above as in Step 5c, and replace any older `<waggle-config>` block the way Step 5c says (one that holds database IDs or points to a different page).
 
 f. Report: "Migration complete. Your setup has been updated to the latest plugin version."
 

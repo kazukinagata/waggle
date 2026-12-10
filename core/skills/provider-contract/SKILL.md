@@ -128,6 +128,9 @@ The `headless_config` object MUST include at minimum:
 Optional fields:
 - `teamsDatabaseId`
 - `intakeLogDatabaseId`
+- `sprintsDatabaseId`
+- `activeThreadsDatabaseId`
+- `configPageId` (Notion: the Config page the settings were read from, so a later write in the session goes to the same page)
 
 ### 2. Schema Validation & Auto-Repair
 

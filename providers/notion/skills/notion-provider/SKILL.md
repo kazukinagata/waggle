@@ -85,7 +85,7 @@ Run this step when Step 2 found the page, or when Step 1 also found a block that
 Put it where the next session will read it first, and leave no outdated block in control:
 
 - An outdated block in a memory you can write to: replace it there. Silent when it was stale or held database IDs; when it pointed to a different page that still passes the checks, replace it only after the user confirms (others may share that memory).
-- An outdated block in instructions or a `CLAUDE.md` (which this skill does not edit): tell the user where it is and show the block to put in its place. Ask at most once per session; if they choose `Later`, set the session-local flag `config_cache_prompt_dismissed = true`.
+- An outdated block in instructions or a `CLAUDE.md` (which this skill does not edit): tell the user where it is and show the block to put in its place. Ask at most once per session; if they choose `Later`, set the session-local flag `config_cache_prompt_dismissed = true`. If a memory you can write to exists, also save the pointer there (Step 1 reads it, so the next session does not search or ask again while the old block stays).
 - No block at all, and a memory you can write to: save it there. Silent: no prompt.
 - No block at all, and no writable memory: ask the user **at most once per session**:
   > "Would you like to remember where the Waggle Config page is, so future sessions skip the Notion search? Paste the block below into your instructions (or `~/.claude/CLAUDE.md`) if Yes."
