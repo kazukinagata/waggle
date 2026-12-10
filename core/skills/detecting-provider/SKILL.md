@@ -26,7 +26,9 @@ skills named, with or without a `waggle-{provider}:` plugin prefix:
 - `turso-provider` → `active_provider = "turso"`
 
 A `sqlite-provider` skill is not a match: waggle no longer supports the SQLite provider
-(see Step 3).
+(see Step 3). If `WAGGLE_PROVIDER` is `sqlite` and another provider matches, the user chose
+SQLite before: say that SQLite is no longer supported and ask before using the other
+provider, since its board is a different one.
 
 If 1 match → skip to Step 5.
 If 2+ matches → Step 4 (conflict resolution).
