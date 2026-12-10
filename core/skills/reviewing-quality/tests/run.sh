@@ -8,6 +8,7 @@
 set -u
 HERE="$(cd "$(dirname "$0")" && pwd)"
 SCRIPT="$HERE/../scripts/verdict-line.sh"
+unset WAGGLE_REVIEW_PERSPECTIVE   # each call below sets the perspective it means
 PASS=0; FAIL=0
 ok(){ echo "PASS: $1"; PASS=$((PASS+1)); }
 no(){ echo "FAIL: $1 ($2)"; FAIL=$((FAIL+1)); }

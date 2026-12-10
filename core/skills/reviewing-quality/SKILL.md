@@ -50,9 +50,9 @@ The invoking skill describes the task, the mode, and — when it is about to pro
 
 ### Purpose: promotion or other
 
-A review perspective is the installation's own addition to the Reviewer (see `waggle-protocol` § Review Perspective). The bundled script reads the current one from `WAGGLE_REVIEW_PERSPECTIVE`; you never read, write, or copy the id yourself. A cached verdict produced under a different perspective than the current one — its content hash still matching — is treated by purpose:
+A review perspective is the installation's own addition to the Reviewer (see `waggle-protocol` § Review Perspective). The bundled script reads the current one from `WAGGLE_REVIEW_PERSPECTIVE`; you never read, write, or copy the id yourself. A cached **PASS** produced under a different perspective than the current one — its content hash still matching — is treated by purpose (a cached `NEEDS_REFINEMENT` / `REJECT` follows the mode's ordinary rules whatever its perspective):
 
-| Purpose | Who | Verdict from another perspective |
+| Purpose | Who | PASS from another perspective |
 |---|---|---|
 | promotion | any caller that promotes the task to Ready with the returned verdict: `managing-tasks` Backlog → Ready, `planning-tasks` (single and batch) | cache miss (so the task is reviewed under the current perspective before it enters Ready) |
 | other | dispatch, carrying a verdict forward, `running-daily-tasks` Step 2.6, `monitoring-tasks --deep`, `assigning-to-others` | cache hit, returned with `perspective_current: false`; **never rewritten** |
@@ -106,7 +106,8 @@ Evaluate on the reported version, and note that **`v1` is handled differently pe
 
 1. **Version `v2` or `v3`** → `hash_match: false` → cache stale. `hash_match: true`:
    - `perspective_current: true` → cache hit, return it.
-   - `perspective_current: false` → apply § Purpose: a miss for promotion; otherwise a cache hit, returned with `perspective_current: false`.
+   - `perspective_current: false`, verdict `PASS` → apply § Purpose: a miss for promotion; otherwise a cache hit, returned with `perspective_current: false`.
+   - `perspective_current: false`, verdict `NEEDS_REFINEMENT` / `REJECT` → a miss for promotion; otherwise handle it as any cached non-PASS in this mode (`live, cache-aware` falls through to a live review).
    - `rp: "skip"` → only meaningful on a worthiness-tagged task, and those return at Step 1, so here it is a cache miss.
 2. **Version `v1`** → the line was hashed over the legacy input (`Title|Description|AC|EP`, no `Context`, no rubric identifier), so it can never match a recomputed v2 hash. Do not read that as content staleness:
    - In **`cache-only`** mode, validate it against the **legacy v1 hash** instead. A well-formed `v1` PASS whose legacy hash still matches is a **cache hit**: return it, with `format_version: 1`, so dispatch proceeds. This is required, not a courtesy — `cache-only` has no live fallback, so treating `v1` as a miss returns `UNREVIEWED` and strands every task that was already Ready before the upgrade, which is precisely what the migration window exists to prevent. If the legacy hash does *not* match, the spec changed after even that verdict, so it is genuinely stale → cache miss.
@@ -172,7 +173,7 @@ On live non-PASS verdicts, `gaps` / `fixes` come from the Reviewer's output. On 
 
 `verdict_string` is the **canonical cache string** for this verdict — byte-identical to what was written to (Step 6) or read from the task's `Quality Verdict` field. Callers that promote a task to a Ready+ status (`Ready` / `In Progress` / `In Review` / `Done`) **must echo this exact string into the `Quality Verdict` property of the same provider write that sets the new Status**, so the promotion is atomic and self-evidencing (the persisted verdict travels in the same payload as the status change). For a real verdict (`PASS` / `NEEDS_REFINEMENT` / `REJECT`), or a worthiness-skip `PASS` (return the preserved pre-existing entry, or a fresh `PASS` line if none exists), `verdict_string` is non-empty. Only a `cache-only` miss (`UNREVIEWED`) returns `verdict_string: ""`.
 
-Callers that display a cache hit with `perspective_current: false` say it is a PASS produced under a previous review perspective; it is still a valid verdict for everything except promotion to Ready.
+Callers that display a `PASS` cache hit with `perspective_current: false` say it is a PASS produced under a previous review perspective; it is still a valid verdict for everything except promotion to Ready.
 
 ## Computing the verdict line
 
