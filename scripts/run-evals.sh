@@ -17,7 +17,8 @@
 #   --judge-model <model>   model for llm graders (default: claude-haiku-5-5)
 #   --concurrency <n>       parallel runs within a case (default 3)
 #   --max-cost-usd <usd>    ceiling across all plugins and both sides (default 60)
-#   --out <dir>             where results and summaries go (default: evals/runs/<timestamp>, git-ignored)
+#   --out <dir>             where results and summaries go; must not hold an earlier run
+#                           (default: evals/runs/<timestamp>, git-ignored)
 #   --baseline-out <file>   also copy the base summary there (e.g. evals/baselines/<sha>.json)
 #
 # Exit codes: 0 all good; 1 regression or incomplete run in the comparison; 2 a side is incomplete
@@ -80,8 +81,11 @@ run_side() {
   local side="$1" ref="$2"
   local wt="$OUT/worktrees/$side" sha selected=0 incomplete=0
   rm -f "${OUT:?}/$side.json"
+  if [ -e "$OUT/$side" ] || [ -e "$wt" ]; then
+    echo "$OUT already holds a $side run; use a fresh --out" >&2
+    return 1
+  fi
   sha=$(git -C "$REPO" rev-parse --verify "$ref^{commit}") || return 1
-  rm -rf "${OUT:?}/$side" "$wt"
   git -C "$REPO" worktree add --detach "$wt" "$sha" >/dev/null || return 1
   WORKTREES+=("$wt")
   local specs=()

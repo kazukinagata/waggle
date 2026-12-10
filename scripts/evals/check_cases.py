@@ -52,6 +52,7 @@ def check(repo):
     for plugin in common.EVAL_PLUGINS:
         evals = os.path.join(repo, plugin, "evals")
         cases = common.invariant_cases(evals)
+        positives = {}
         if not cases:
             problems.append(f"{plugin}: no invariants/ cases")
         for case in cases:
@@ -59,7 +60,7 @@ def check(repo):
             graders = sorted(glob.glob(os.path.join(gdir, "*.md")))
             if not graders:
                 problems.append(f"{plugin}/{case}: no graders")
-            positive = False
+            positive = []
             for g in graders:
                 gid = f"{plugin}/{case}/{os.path.basename(g)[:-3]}"
                 known_ids.add(gid)
@@ -71,7 +72,8 @@ def check(repo):
                 if meta.get("type") not in GRADER_TYPES:
                     problems.append(f"{gid}: unknown grader type {meta.get('type')!r}")
                 if meta.get("type") == "tool_used" and meta.get("tool") == "Skill" and int(meta.get("min", 0) or 0) >= 1:
-                    positive = True
+                    positive.append(meta.get("input_match") or "")
+            positives[case] = positive
             if graders and not positive:
                 problems.append(f"{plugin}/{case}: no positive grader that the skill ran "
                                 "(type: tool_used, tool: Skill, min >= 1)")
@@ -106,6 +108,12 @@ def check(repo):
                 skill_tags = [t for t in tags if t in skills]
                 if len(skill_tags) != 1:
                     problems.append(f"{where}: needs exactly one tag naming the skill under test, found {skill_tags}")
+                elif positives.get(case) and not any(
+                        p and re.search(p, json.dumps({"skill": name}))
+                        for p in positives[case]
+                        for name in (skill_tags[0], f"plugin:{skill_tags[0]}")):
+                    problems.append(f"{where}: no positive Skill grader's input_match matches the tagged skill "
+                                    f"{skill_tags[0]!r}")
                 build_case_dir = os.path.join(repo, plugin, common.BUILD_DIR, case)
                 for p in meta.get("plugins") or []:
                     target = os.path.normpath(os.path.join(build_case_dir, p))

@@ -28,6 +28,9 @@ expect_problem() { # <label> <pattern>
 fresh; rm "$WORK/repo/core/evals/invariants/group-set-anchor/graders/skill-ran.md"
 expect_problem "missing positive skill grader is rejected" "group-set-anchor: no positive grader"
 
+fresh; sed -i 's/managing-tasks"/detecting-provider"/' "$WORK/repo/core/evals/invariants/group-set-anchor/graders/skill-ran.md"
+expect_problem "a positive Skill grader for another skill is rejected" "group-set-anchor: no positive Skill grader's input_match matches"
+
 fresh; sed -i 's/^min: 1$/min: 0/' "$WORK/repo/core/evals/invariants/monitor-mutual-blocked-by/graders/skill-ran.md"
 expect_problem "a Skill grader with min 0 does not count as positive" "monitor-mutual-blocked-by: no positive grader"
 
@@ -135,7 +138,7 @@ json.dump({"claudeVersion": "fake", "costUsd": 1, "partial": False,
 PY
 SH
 chmod +x "$WORK/bin/claude"
-runner() { PATH="$WORK/bin:$PATH" FAKE_LOG="$WORK/fake.log" EVAL_TMPDIR="$WORK/tmp" \
+runner() { rm -rf "$WORK/out"; PATH="$WORK/bin:$PATH" FAKE_LOG="$WORK/fake.log" EVAL_TMPDIR="$WORK/tmp" \
   "$ROOT/scripts/run-evals.sh" --base HEAD --plugin core --runs 1 --out "$WORK/out" "$@" >"$WORK/run.log" 2>&1; }
 
 : >"$WORK/fake.log"; runner --case 'health-*'; rc=$?
@@ -150,6 +153,9 @@ runner --case 'health-extension-only' --runs 2; rc=$?
 : >"$WORK/fake.log"; FAKE_MODE=bad runner --case 'health-*'; rc=$?
 [ "$rc" = 2 ] && [ "$(wc -l <"$WORK/fake.log")" = 1 ] && ok "runner fails on an unreadable result and stops launching (spend unknown)" \
   || ng "runner bad result (exit $rc, $(wc -l <"$WORK/fake.log") launched)"
+mkdir -p "$WORK/out/base"; PATH="$WORK/bin:$PATH" FAKE_LOG="$WORK/fake.log" EVAL_TMPDIR="$WORK/tmp" \
+  "$ROOT/scripts/run-evals.sh" --base HEAD --plugin core --case 'health-*' --out "$WORK/out" >"$WORK/run.log" 2>&1; rc=$?
+[ "$rc" = 2 ] && [ -d "$WORK/out/base" ] && grep -q 'use a fresh --out' "$WORK/run.log" && ok "runner refuses an --out that already holds a run" || ng "runner reused --out (exit $rc)"
 echo keep >"$WORK/baseline.json"; runner --case 'health-*' --max-cost-usd 1.5 --baseline-out "$WORK/baseline.json"
 [ "$(cat "$WORK/baseline.json")" = keep ] && ok "an incomplete base run does not overwrite the baseline" || ng "baseline overwritten"
 runner --case 'health-extension-only' --baseline-out "$WORK/baseline.json"

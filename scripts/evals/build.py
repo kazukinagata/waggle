@@ -24,7 +24,10 @@ def fingerprint(path):
     """Hash of what a grader checks: its front matter, plus the body for an llm grader (the rubric).
     The prose under other graders is a description and may be edited freely."""
     meta, body = common.read_frontmatter(path)
-    key = json.dumps(meta, sort_keys=True) + (body if meta.get("type") == "llm" else "")
+    with open(path, encoding="utf-8") as f:
+        text = f.read()
+    raw = text[: len(text) - len(body)] if body else text  # the front matter exactly as written
+    key = raw + (body if meta.get("type") == "llm" else "")
     return hashlib.sha256(key.encode("utf-8")).hexdigest()[:16]
 
 
