@@ -4,6 +4,15 @@ All notable changes to the Waggle project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## waggle-turso 4.0.1 — setup runs init through the provider skill — unreleased
+
+- **`waggle-turso` 4.0.0 → 4.0.1** (PATCH): the setup guide no longer launches the
+  init script from a path in a reference file (never substituted, so the shell could not reach it).
+  It invokes the provider skill, which runs its own script blocks, and stops on its error. Setup
+  exports the values chosen during setup in each call, and the verify step deletes its test row by id.
+- `turso-exec.sh` says it could not reach the URL when the connection fails, instead of exiting silently.
+- New eval `providers/turso/evals/setup-init-via-provider`.
+
 ## 7.0.0 — drop the SQLite provider — 2026-12-10
 
 - **`waggle-sqlite` is removed** from the marketplace, along with `providers/sqlite/` and its CI workflow.
@@ -22,6 +31,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 - `waggle-turso` is unchanged.
 - **Upgrading from SQLite:** the database file (default `~/.waggle/tasks.db`) is left in place and no longer
   read. Export what you need with `sqlite3` before switching providers. Uninstall `waggle-sqlite`.
+
 ## 6.2.0 — claim + lease for running tasks; execution mode from the request — unreleased
 
 - **`waggle` 6.1.0 → 6.2.0**:
@@ -60,7 +70,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 - **`waggle-notion` 5.0.1 → 5.0.2** (PATCH): the Session Reference description and the dispatch note no longer name
   tmux or Scheduled Tasks.
 - New eval `exec-parallel-goal-not-means`.
-
 ## waggle-notion 5.0.1 — add the `ai` Executor option to existing Tasks databases — 2026-12-03
 
 - **`waggle-notion` 5.0.0 → 5.0.1** (PATCH): 5.0.0 said that writing `ai` to a page creates the option. It does not:
