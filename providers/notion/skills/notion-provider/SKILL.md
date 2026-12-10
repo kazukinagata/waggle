@@ -34,7 +34,7 @@ Collect every `<waggle-config>` block from the places the user controls: the con
 </waggle-config>
 ```
 
-For each block that parses as JSON and has a `configPageId`, `notion-fetch` that page and check that it is the Config page: its title is exactly `Waggle Config`, it is not in the trash or archived, and its body has a JSON code block with `tasksDatabaseId`. Use the first pointer that passes all three checks and go to Step 3 with it. A pointer whose fetch or checks fail is stale: discard it. If two blocks point to *different* pages that both pass, do not choose: treat both pages as Step 2's "2+ results".
+For each block that parses as JSON and has a `configPageId`, `notion-fetch` that page and check that it is the Config page: its title is exactly `Waggle Config`, it is not in the trash or archived, and its body has a JSON code block with `tasksDatabaseId`. Check every distinct pointer before using any. A pointer whose fetch or checks fail is stale: discard it. If exactly one distinct page passes, go to Step 3 with it. If two or more *different* pages pass, do not choose: treat them as Step 2's "2+ results" (without searching).
 
 With no usable pointer, continue to Step 2.
 
@@ -74,7 +74,7 @@ If the code block is missing, is not valid JSON, or has no `tasksDatabaseId`, st
 
 ### Step 4: Remember the page pointer
 
-Run this step when Step 2 found the page, or when Step 1 used a pointer but also found a block that is stale or holds database IDs. Build the block with the page ID only:
+Run this step when Step 2 found the page, or when Step 1 also found a block that is stale, holds database IDs, or points to a page the user did not choose (all three are "outdated" below). Build the block with the page ID only:
 
 ```
 <waggle-config>
@@ -82,10 +82,10 @@ Run this step when Step 2 found the page, or when Step 1 used a pointer but also
 </waggle-config>
 ```
 
-Put it where the next session will read it first, and leave no stale or legacy block in control:
+Put it where the next session will read it first, and leave no outdated block in control:
 
-- A stale or legacy block in a memory you can write to: replace it there. Silent: no prompt.
-- A stale or legacy block in instructions or a `CLAUDE.md` (which this skill does not edit): tell the user where it is and show the block to put in its place. Ask at most once per session; if they choose `Later`, set the session-local flag `config_cache_prompt_dismissed = true`.
+- An outdated block in a memory you can write to: replace it there. Silent: no prompt.
+- An outdated block in instructions or a `CLAUDE.md` (which this skill does not edit): tell the user where it is and show the block to put in its place. Ask at most once per session; if they choose `Later`, set the session-local flag `config_cache_prompt_dismissed = true`.
 - No block at all, and a memory you can write to: save it there. Silent: no prompt.
 - No block at all, and no writable memory: ask the user **at most once per session**:
   > "Would you like to remember where the Waggle Config page is, so future sessions skip the Notion search? Paste the block below into your instructions (or `~/.claude/CLAUDE.md`) if Yes."
@@ -96,9 +96,9 @@ Put it where the next session will read it first, and leave no stale or legacy b
 
 Never put database IDs or other settings in the block. They live on the Config page, so a change there reaches everyone on the next session.
 
-### Config page points to a missing database
+### Config page points to a database that cannot be found
 
-If Schema Validation (next section) fails with a `404` "Could not find database with ID" error for the `tasksDatabaseId` read from the Config page, the page itself holds a stale ID (e.g. the Tasks DB was deleted in Notion but the Config page was not updated). Surface the error verbatim, give the Config page's URL, and instruct the user either to update the page's `tasksDatabaseId` to point at the current Tasks DB, or to re-run `setting-up-tasks` to recreate the DB and rewrite the Config page. The `Database access denied → Terminal` row in the Error Handling table applies.
+If Schema Validation (next section) fails with a `404` "Could not find database with ID" error for the `tasksDatabaseId` read from the Config page, either the database is not shared with the Notion connection this session uses, or the page holds a stale ID (e.g. the Tasks DB was deleted in Notion but the Config page was not updated). Notion returns the same error for both. Surface the error verbatim and give the Config page's URL. Ask the user first to check that the database exists and is shared with their Notion connection; only if it no longer exists, to update the page's `tasksDatabaseId` to the current Tasks DB, or to re-run `setting-up-tasks` to recreate the DB and rewrite the Config page. Do not suggest changing the shared Config page before access is ruled out. The `Database access denied → Terminal` row in the Error Handling table applies.
 
 > **Note:** `maxConcurrentAgents` may exist in legacy config files but is no longer used. Ignore it if present.
 
@@ -1039,7 +1039,7 @@ To determine whether a task is assigned to the current user:
 | Error Category | HTTP Code | Action |
 |---|---|---|
 | Rate limit | 429 | Retryable — wait for `Retry-After` header seconds, then retry |
-| Database access denied | 404, body contains `"Could not find database with ID"` | Terminal — the integration does not have access to the database. Surface the error verbatim, name the missing integration, and instruct the user to share the database in Notion. Halt the current step. When it fires on the `tasksDatabaseId` read from the Config page, also give the Config page's URL (see "Config page points to a missing database" in Config Retrieval). |
+| Database access denied | 404, body contains `"Could not find database with ID"` | Terminal — the integration does not have access to the database. Surface the error verbatim, name the missing integration, and instruct the user to share the database in Notion. Halt the current step. When it fires on the `tasksDatabaseId` read from the Config page, also give the Config page's URL (see "Config page points to a database that cannot be found" in Config Retrieval). |
 | Page not found | 404 (body does **not** match the database-access pattern above) | Terminal — the page was deleted or the integration lost access. Report to user |
 | Server error | 500 | Retryable — exponential backoff (1s, 2s, 4s), max 3 attempts |
 | MCP tool unavailable | N/A | Terminal — the Notion MCP server is not configured. Instruct user to check MCP settings |
