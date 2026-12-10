@@ -34,7 +34,7 @@ Collect every `<waggle-config>` block from the places the user controls: the con
 </waggle-config>
 ```
 
-For each block that parses as JSON and has a `configPageId`, `notion-fetch` that page and check that it is the Config page: its title is exactly `Waggle Config`, it is not in the trash or archived, and its body has a JSON code block with `tasksDatabaseId`. Check every distinct pointer before using any. A pointer whose fetch or checks fail is stale: discard it. If exactly one distinct page passes, go to Step 3 with it. If two or more *different* pages pass, do not choose: treat them as Step 2's "2+ results" (without searching).
+For each block that parses as JSON and has a `configPageId`, `notion-fetch` that page and check that it is the Config page: its title is exactly `Waggle Config`, it is not in the trash or archived, and its body has a JSON code block with `tasksDatabaseId`. Check every distinct pointer before using any. A pointer is stale only when Notion says the page does not exist or is not accessible (404), or the fetched page fails a check: discard it. A transient error (429, 5xx) proves nothing about the pointer: retry it as the Error Handling table says, and if it still fails, stop and report the error instead of searching. If exactly one distinct page passes, go to Step 3 with it. If two or more *different* pages pass, do not choose: treat them as Step 2's "2+ results" (without searching).
 
 With no usable pointer, continue to Step 2.
 

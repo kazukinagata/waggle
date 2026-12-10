@@ -249,6 +249,8 @@ The Config page is the only source of the settings: every session reads the data
 
 Never put database IDs in this block.
 
+If another `<waggle-config>` block already exists — one that holds database IDs or points to a different page — replace it where it is, so it does not compete with this one: in a memory you can write to, replace it yourself; in instructions or a `CLAUDE.md`, tell the user where it is and show the block to put in its place.
+
 - If this session has a memory you can write to, save the block there.
 - Otherwise show it and ask the user to paste it into their instructions (claude.ai or Cowork Global Instructions) or `~/.claude/CLAUDE.md`.
 
