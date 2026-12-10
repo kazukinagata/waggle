@@ -440,7 +440,7 @@ This entire step is **opt-in and gated**. If any of the prerequisites below fail
    - `interactive` (e.g. "run ingest in interactive mode") → clarification is allowed (still subject to user approval in Step 2.3d)
    - `unattended`, or `scheduled` (the name used before 6.2.0) → **never send Slack messages**, always fall through to `[Hearing]` task creation
    - **No mode stated → unattended** (safe default). Do not infer the mode from whether someone seems to be chatting with you.
-   - Until 7.0, if the request states no mode and the shell has `WAGGLE_EXECUTION_MODE=interactive`, treat the run as interactive and warn once that the variable will stop being read in 7.0 — say "interactive mode" in the request instead. Check it in one Bash call: `[ "${WAGGLE_EXECUTION_MODE:-}" = interactive ] && echo interactive`. Any other value, or none, means unattended.
+   - Until 7.0, if the request states no mode and the shell has `WAGGLE_EXECUTION_MODE=interactive`, treat the run as interactive and warn once that the variable will stop being read in 7.0 — say "interactive mode" in the request instead. Check it in one Bash call: `[ "${WAGGLE_EXECUTION_MODE:-}" = interactive ] && echo interactive || echo unattended`. Any output other than `interactive`, or a failed call, means unattended.
 
    Why this is a hard gate: inference-based detection ("was this run started by a schedule?" "is a person watching?") is unreliable — a schedule can start a run whose transcript looks like a conversation, and a person can start a run and walk away. Only an explicit mode avoids that class of mistake.
 
