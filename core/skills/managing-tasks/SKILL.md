@@ -128,6 +128,10 @@ Cascading runs when:
 
 ### Cascading Rules
 
+Every cascading status write also empties the parent's `Claimed By` and `Lease Until` when the task has
+them (the `waggle-protocol` skill, § Execution Claim and Lease): a cascade ends any claim, and a parent
+reopened by a cascade has no claim.
+
 **Rule A — All subtasks Done → Parent auto-transitions to Done:**
 1. After updating a subtask to `Done`, fetch all sibling tasks (tasks sharing the same `parentTask`)
 2. If every sibling's Status is `Done`, update the parent's Status to `Done`

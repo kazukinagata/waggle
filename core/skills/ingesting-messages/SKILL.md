@@ -508,7 +508,7 @@ For each message, based on the user's choice:
 
 **Send reply**:
 1. Re-check the idempotency prerequisites (Active Threads `Clarification Sent At` within 24h, lock file) because the user may have spent time on the preview screen.
-2. Read the thread right before sending. If it already has a reply posted as the current user, after the message being clarified, that asks the original sender for the same missing information (sent by another run, or by the user by hand), do not send: mark the message processed as in step 4 below and move on. Any other later reply (an acknowledgment, an unrelated answer) does not count — send as approved.
+2. Read the thread right before sending. If the read fails or does not reach the replies after the message being clarified, do not send in this run: leave the message unprocessed (no Intake Log entry) so the next run tries again. If it already has a reply posted as the current user, after the message being clarified, that asks the original sender for the same missing information (sent by another run, or by the user by hand), do not send: mark the message processed as in step 4 below and move on. Any other later reply (an acknowledgment, an unrelated answer) does not count — send as approved.
 3. Call `slack_send_message` with `channel_id`, `thread_ts = thread_ts || ts`, and the composed reply text. Send once: if the call's outcome is unclear (a timeout, no message id returned), do not resend — read the thread once; if the reply is not there, tell the user which thread to check and create no hearing task for it in this run.
 4. On success:
    - Create an Intake Log entry with `Tool Name = "slack (clarification-sent)"` so the original message is marked processed and does not re-surface on the next run.

@@ -183,8 +183,8 @@ did instead.
 Progress` task that has no `Lease Until` (claimed before v6.2.0, or by a provider without these fields)
 is never taken over automatically: show it to the user, who decides.
 
-**Ending.** Writing the next status (`In Review`, `Done`, `Blocked`) ends the claim, and the same write
-empties `Claimed By` and `Lease Until`. A task that enters `In Progress` without a claim (a parent reopened
+**Ending.** Any write that moves a task out of `In Progress`, or into it without a claim (a cascade, a
+reopen), empties `Claimed By` and `Lease Until` in the same write. A task that enters `In Progress` without a claim (a parent reopened
 by a subtask, a hand edit) therefore has no lease and is never taken over automatically.
 
 **Known limit.** Without a conditional write in the store (Notion has none), two sessions that claim at

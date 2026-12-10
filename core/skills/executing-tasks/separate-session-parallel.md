@@ -94,5 +94,7 @@ in Step 4.
 Report, per task, the session it was handed to, when it starts, and its working directory.
 
 The started session is the one that writes the result. If you later learn that a session ended
-without writing one (the tool reports it stopped, or the user tells you), set its task to
-"Blocked" with Error Message "The session ended without a report." — never leave it In Progress.
+without writing one (the tool reports it stopped, or the user tells you), read the task back. If its
+claim is still held (Status In Progress and `Claimed By` the claim id you gave that session), set it to
+"Blocked" with Error Message "The session ended without a report." and empty the claim fields. If not,
+someone else holds or changed it: leave it alone.
