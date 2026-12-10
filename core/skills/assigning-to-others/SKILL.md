@@ -30,7 +30,7 @@ communication. Only errors, warnings, and prompts required to proceed may surfac
 
 ## Rules
 
-- **Issuer is preserved** — it tracks who originated the task, not the current assignee. Under v2.8.1+ this is enforced at the provider boundary: Notion's `created_by` column type is read-only, and SQLite/Turso providers do not include `issuer` in their Update Task templates. Skills do not need to take any action to "preserve" Issuer; just refrain from passing it in update payloads. See the `waggle-protocol` skill, § Issuer Auto-Populate Contract.
+- **Issuer is preserved** — it tracks who originated the task, not the current assignee. Under v2.8.1+ this is enforced at the provider boundary: Notion's `created_by` column type is read-only, and the Turso provider does not include `issuer` in their Update Task templates. Skills do not need to take any action to "preserve" Issuer; just refrain from passing it in update payloads. See the `waggle-protocol` skill, § Issuer Auto-Populate Contract.
 - **Assignee is set to exactly 1 person** — the recipient. NEVER set multiple people in Assignee, even if the user says "assign to team X" or "assign to everyone". If the user requests a team or group assignment, ask which specific member to assign, or suggest splitting the task into per-member subtasks.
 - These resets apply regardless of the task's current state. Even if the task previously had an AI executor, assigning to another person resets to `human`.
 
@@ -40,6 +40,7 @@ Before applying the field resets, invoke the `reviewing-quality` skill in **live
 
 Mode behavior:
 - Cache hit + PASS → proceed with the resets silently (no LLM wait, the 99% case for tasks created through the v2.8.0 pipeline).
+- A PASS produced under a previous review perspective (`perspective_current: false`) is a cache hit like any other here; do not re-review it.
 - Cache hit + NEEDS_REFINEMENT / REJECT → surface the cached gaps + suggested fixes to the user; ask `[Refine via /planning-tasks] [Assign anyway]`. On "Refine", abort the assignment so the user can plan first. On "Assign anyway", proceed.
 - Cache miss → invoke the Reviewer live (~10–20s). Assignment is rare enough that this latency is acceptable. Branch on the live verdict the same way.
 

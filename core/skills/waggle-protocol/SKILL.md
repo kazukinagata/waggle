@@ -34,7 +34,7 @@ Every Waggle-compatible task board MUST support these 16 fields:
 | Requires Review | boolean | If true, task must pass In Review before Done |
 | Execution Plan | rich_text | Step-by-step plan written before dispatch. Write-once |
 | Working Directory | text | Absolute path the agent works in. Optional; empty means the task can run anywhere |
-| Session Reference | text | Runtime session identifier (tmux session name, Scheduled Task ID, etc.) |
+| Session Reference | text | ID or URL of where the work runs (a started session, a subagent; any mechanism) |
 | Dispatched At | datetime | Timestamp when the task was dispatched |
 | Agent Output | rich_text | Execution result written by the agent on completion |
 | Error Message | rich_text | Written on failure only |
@@ -58,6 +58,8 @@ Providers MAY support these additional fields. Skills degrade gracefully if abse
 | Project | text | Project grouping |
 | Team | text | Team assignment |
 | Assignee | person[] | Assigned users |
+| Claimed By | text | Id of the claim that holds the task while it runs. See Execution Claim and Lease. v6.2.0+ |
+| Lease Until | datetime | When that claim lapses unless renewed. See Execution Claim and Lease. v6.2.0+ |
 | Attachments | file[] | Files attached as task data. Array of file descriptors `{url, name, mime_type?, size?}` — references to hosted bytes, not the bytes. Hosting is per-provider (`supportsFileHosting`); see provider-contract task-schema § Provider Mapping. v2.13.0+ |
 
 ## Issuer Auto-Populate Contract (v2.8.1+)
@@ -73,24 +75,23 @@ Prior to v2.8.1, skills explicitly set `Issuer = current_user`. Field telemetry 
 | Provider | Mechanism |
 |---|---|
 | **Notion** | `Issuer` column is type `created_by`. Notion auto-populates with the API token's owning user on insert. Read-only via API. |
-| **SQLite** | `Issuer` column is `TEXT`. The provider's Create Task INSERT template substitutes `${current_user.id}` literally; the caller invokes the template without supplying Issuer. |
-| **Turso** | Same as SQLite. |
+| **Turso** | `Issuer` column is `TEXT`. The provider's Create Task INSERT template substitutes `${current_user.id}` literally; the caller invokes the template without supplying Issuer. |
 
 ### Provider preconditions
 
-Providers using template substitution (SQLite, Turso) MUST halt with an error before executing Create Task if `current_user.id` resolves to the unresolved-identity sentinel `"unknown"`. This enforces "no anonymous tasks" — every Issuer in the data store points to a real identity. (v2.7.x also halted on the literal `"local"`; v2.8.1 removed `"local"` from the identity chain entirely — providers now derive `id` from `$WAGGLE_USER_ID` → `$USER` → `"unknown"`, so the only remaining anonymous case is `"unknown"`.)
+Providers using template substitution (Turso) MUST halt with an error before executing Create Task if `current_user.id` resolves to the unresolved-identity sentinel `"unknown"`. This enforces "no anonymous tasks" — every Issuer in the data store points to a real identity. (v2.7.x also halted on the literal `"local"`; v2.8.1 removed `"local"` from the identity chain entirely — providers now derive `id` from `$WAGGLE_USER_ID` → `$USER` → `"unknown"`, so the only remaining anonymous case is `"unknown"`.)
 
 The Notion provider does not need this check because Notion's API binds `created_by` to the API token owner, which is always a real user.
 
 ### Write-once enforcement
 
-Notion's `created_by` is read-only after creation. SQLite/Turso providers MUST NOT include `issuer` in their Update Task templates. Delegation (`assigning-to-others` / `delegating-tasks`) updates `Assignee` but never touches `Issuer`.
+Notion's `created_by` is read-only after creation. SQL-based providers (Turso) MUST NOT include `issuer` in their Update Task templates. Delegation (`assigning-to-others` / `delegating-tasks`) updates `Assignee` but never touches `Issuer`.
 
 ### Filtering by Issuer
 
 Notion's API filters `created_by` columns using the `created_by:{contains: <user_id>}` operator (this is distinct from the `people` operator used for `person` columns — the operator key matches the column type). The notion-provider filter recipes in v2.8.1 use this syntax.
 
-SQLite/Turso providers filter via `WHERE issuer = '<user_id>'` for exact match (the column is now a single-value `TEXT`, not a JSON array, so the v2.7.x `LIKE '%<user_id>%'` pattern is unnecessary).
+SQL-based providers (Turso) filter via `WHERE issuer = '<user_id>'` for exact match (the column is now a single-value `TEXT`, not a JSON array, so the v2.7.x `LIKE '%<user_id>%'` pattern is unnecessary).
 
 ## Subtask Hierarchy
 
@@ -154,6 +155,45 @@ Any → Cancelled
 
 All transitions not listed above are invalid. Implementations MUST reject them.
 
+## Execution Claim and Lease (v6.2.0+)
+
+A task that an agent runs is held by one claim at a time. A claim has a holder and an expiry (the
+lease), both stored on the task, so any session — on any machine, started by any means — can see who
+holds the task and until when.
+
+| Field | Meaning |
+|---|---|
+| `Claimed By` | The claim id: a fresh random id made for this one claim (not a user id — one user can run several claims at once) |
+| `Lease Until` | When the claim lapses unless its holder renews it |
+
+**Claiming.** A task can be claimed when it is `Ready`, or when it is `In Progress` and its `Lease Until`
+is set and has passed. Re-read the task right before claiming and claim only if that still holds. The
+claim is one write: `Status = In Progress`, `Dispatched At = now`, `Claimed By = <claim id>`,
+`Lease Until = now + lease length` (default 4 hours). Right after the write, read the task back. If
+`Claimed By` is not this claim id, another session won: do not start the work.
+
+**Holding.** A claim is held while the task is `In Progress` and `Claimed By` is its claim id. The
+holder renews `Lease Until` before it lapses while the work is still going. Before starting the work and
+before writing any result it reads the task back: if it no longer holds the claim (taken over, or moved to
+another status by someone), it does not start, does not write a status or a result, and reports what it
+did instead.
+
+**Taking over.** A task whose lease has passed may be claimed by anyone, with a new claim id. An `In
+Progress` task that has no `Lease Until` (claimed before v6.2.0, or by a provider without these fields)
+is never taken over automatically: show it to the user, who decides.
+
+**Ending.** Any write that moves a task out of `In Progress`, or into it without a claim (a cascade, a
+reopen), empties `Claimed By` and `Lease Until` in the same write. A task that enters `In Progress` without a claim (a parent reopened
+by a subtask, a hand edit) therefore has no lease and is never taken over automatically.
+
+**Known limit.** Without a conditional write in the store (Notion has none), two sessions that claim at
+almost the same moment can both see their own id on read-back. The lease bounds how long a stuck claim
+blocks a task; it does not make claiming exclusive. A provider that supports conditional writes SHOULD
+claim with one (`... WHERE Status = 'Ready' OR (Status = 'In Progress' AND Lease Until < now)`).
+
+**Degradation.** A provider without these fields claims with `Status` and `Dispatched At` only, as before
+v6.2.0, and nothing is taken over.
+
 ## Dispatch Readiness Check
 
 Before transitioning a task from Ready → In Progress, the orchestrator MUST verify:
@@ -193,7 +233,7 @@ Applied at every status transition into Ready or beyond. No LLM involvement. Lay
 | Description | Non-empty; ≥50 characters at Ready+ |
 | Acceptance Criteria | Non-empty; no reserved placeholder (`[DRAFT-AC]` / `[DRAFT-EP]` / `[NEEDS-REFINE]` / `[INFERRED]`) remaining |
 | Execution Plan | Non-empty; no reserved placeholder remaining |
-| Quality Verdict | When supplied, well-formed per the cache format below; must be `PASS` for Ready+, and format `v2` at Ready (`v1` still accepted at In Progress and beyond during the migration window) |
+| Quality Verdict | When supplied, well-formed per the cache format below; must be `PASS` for Ready+, and format `v2` or `v3` at Ready (`v1` still accepted at In Progress and beyond during the migration window) |
 | Executor | Executor set at In Progress |
 
 > **v3.0.0 breaking change**: v2.8.x defined semantic rules at this layer (R-AC1–R-AC3, R-EP1–R-EP4: verifiable-indicator keyword lists, echo-of-title detection, step-count/step-richness thresholds, concrete-artifact detection). They were removed. Keyword heuristics cannot judge semantics language-independently — the shipped check hard-rejected well-specified non-English ACs while passing vague English prose — and every axis those rules approximated is evaluated by Layer 2. Implementations MUST NOT gate status transitions on semantic keyword heuristics.
@@ -269,13 +309,17 @@ Skills MUST NOT introduce additional reserved prefixes. Other tags (e.g., `worth
 
 > **Rejected alternative**: an authorship tag vocabulary (`[USER]` / `[KNOWLEDGE:topic]` / `[INFERRED]`) inside AC text. AC is the field the executor reads; every additional reserved prefix couples Layer 1, the dispatch prompt, and the monitoring scripts to a growing vocabulary. And under this release an unsourced inferred line must not reach a Ready task at all, so labelling it as metadata to carry forward is the wrong shape. Knowledge-derived lines cite their source inline instead of being tagged.
 
-### Quality Verdict Cache Format (v2)
+### Quality Verdict Cache Format (v2, v3)
 
-The `Quality Verdict` core field stores at most one line in the format:
+The `Quality Verdict` core field stores at most one line in one of two current formats:
 
 ```
 {verdict} hash=<review-input hash [:8]> @<iso8601> v2
+{verdict} hash=<review-input hash [:8]> @<iso8601> v3 rp=<review perspective id>
 ```
+
+`v3` is written only when a review perspective is active (§ Review Perspective below); without one,
+producers write `v2` exactly as before, so a session with no perspective changes no verdict.
 
 - `verdict` ∈ `PASS`, `NEEDS_REFINEMENT`, `REJECT`
 - `hash` is the first 8 lowercase hex chars of SHA-256 over the **normalized review input** defined below.
@@ -295,7 +339,7 @@ exactly. It is these **six components, in this order, joined by a single `|`**:
 | 3 | `Acceptance Criteria` |
 | 4 | `Execution Plan` |
 | 5 | reviewer-visible `Context` |
-| 6 | the rubric identifier literal `irc-6axis` |
+| 6 | the rubric identifier: the literal `irc-6axis` for `v2`; for `v3`, `irc-6axis+<id>` where `<id>` is the line's `rp=` value, or `irc-skip` when `rp=skip` |
 
 Normalization, applied to each component before joining:
 
@@ -340,16 +384,16 @@ indistinguishable from one produced under six.
 
 | Transition | Accepted verdict format |
 |---|---|
-| Backlog → Ready | current `v2` PASS only |
-| Ready → In Progress / In Review / Done | `v2` PASS, **or** a legacy `v1` PASS |
+| Backlog → Ready | `v2` or `v3` PASS only |
+| Ready → In Progress / In Review / Done | `v2` or `v3` PASS, **or** a legacy `v1` PASS |
 
-New verdict producers emit `v2` only; `v1` is never written again.
+New verdict producers emit `v3` when a review perspective is active and `v2` otherwise; `v1` is never written again.
 
 Dispatch is cache-only and cannot fall back to a live review, so invalidating `v1`
 wholesale would make every existing Ready task undispatchable. A `v1` line is therefore
 still *usable* on the cache-only path, validated against the legacy hash it was produced
 under (`Title|Description|AC|EP`) rather than against the v2 hash it can never match. On
-any path that performs a live review, a `v1` line is not a hit and a `v2` verdict is
+any path that performs a live review, a `v1` line is not a hit and a current-format verdict is
 produced instead — so every caller that pays for a review upgrades the task it touches,
 and the daily health check and monitoring sweep the rest. That is what makes this a
 migration window rather than a cutover.
@@ -362,6 +406,61 @@ been evaluated on Fidelity, until the daily sweep reaches it.
 > shipped parser accepts any `v[0-9]+` with arbitrary trailing keys. Giving normative
 > meaning to a token the contract declares ignorable would require changing every one
 > of those parsers while the contract still says the token means nothing.
+
+#### Review Perspective (v3)
+
+An installation may add its own review perspective to the Reviewer (for example, team
+conventions injected into `task-quality-reviewer-agent` by a hook). When that perspective is
+recalibrated, a `PASS` produced under the old one no longer means the same thing. `v3` records
+which perspective a verdict was produced under, so that:
+
+- a task **newly promoted to Ready** is reviewed under the current perspective, and
+- a task **already at Ready or beyond keeps running** — recalibrating must not stop every
+  in-flight task.
+
+**Where the id comes from.** The plugin that owns the perspective sets the environment variable
+`WAGGLE_REVIEW_PERSPECTIVE` for the session (in Claude Code, a SessionStart hook writing
+`export WAGGLE_REVIEW_PERSPECTIVE=<id>` to `CLAUDE_ENV_FILE`). The shell step that computes the
+hash reads the variable itself; the model never reads, writes, or copies the id. Unset or empty
+means no perspective, and the producer writes `v2`. The owning plugin chooses the id and changes
+it whenever the perspective text changes (a digest of that text is the intended choice).
+Waggle core never sets it.
+
+**Shape.** `rp=` is a defined field of `v3`, not an ignorable trailing key. It appears exactly
+once, and its value matches `[a-z0-9][a-z0-9-]{0,39}`. The value `skip` is reserved (below) and is
+never a perspective id. A `v3` line with no `rp=`, two of them, or a malformed value is malformed.
+Unknown trailing keys other than `rp=` are still ignored. A set but malformed
+`WAGGLE_REVIEW_PERSPECTIVE` is an error: the producer writes nothing rather than falling back to
+`v2`.
+
+**Purpose.** A cached verdict is read for one of two purposes, and they treat a verdict produced
+under another perspective (a `v3` line whose `rp=` differs from the current id, a `v2` line while a
+perspective is active, or a `v3` line while none is) differently. The content hash is checked
+first in every case — the line's own rubric identifier is used for that, so a content-stale line
+is stale whatever its perspective.
+
+| Purpose | Who | Content unchanged, other perspective |
+|---|---|---|
+| promotion | promoting a task from Backlog to Ready | cache miss: re-reviewed under the current perspective |
+| anything else | dispatch, carrying a verdict forward, the daily sweep, `monitoring-tasks --deep`, delegation | cache hit, reported as produced under a previous perspective; **never rewritten** |
+
+Not rewriting outside promotion is the point, not an omission: a re-review under the new
+perspective that returns non-PASS would overwrite the only verdict a Ready task has and stop it.
+To re-review such a task, edit its spec or move it back to Backlog and promote it again.
+
+**Worthiness skip.** A worthiness-tagged task skips the Reviewer. When such a task is promoted
+while a perspective is active, the producer writes a dedicated line
+`PASS hash=<8hex> @<iso8601> v3 rp=skip`, hashed with the rubric identifier `irc-skip`, instead of
+carrying forward a line from another perspective (which the promotion check would reject). A
+`rp=skip` line on a task that no longer carries a worthiness tag is a cache miss.
+
+**Enforcement** of "Ready is entered with the current perspective" belongs to the plugin that owns
+the perspective, since only it knows the current id. Layer 1 checks the shape and accepts `v2`
+and `v3` alike at Ready.
+
+> **Rejected alternative**: asking the model to copy the id from the conversation into the
+> verdict. A copying mistake is caught by the promotion check, but costs a re-promotion; an
+> environment variable read by the shell step cannot be miscopied.
 
 Live Reviewer invocation is allowed at: `planning-tasks`, `managing-tasks` planning-assisted creation, `ingesting-messages` Phase A.5, `running-daily-tasks` Step 2.6, `delegating-tasks` (cache miss), `monitoring-tasks --deep`.
 
@@ -439,7 +538,7 @@ A Waggle provider is any backend that implements the following operations:
 
 ### Provider Registration
 
-Providers are delivered as separate plugins (e.g., waggle-notion, waggle-sqlite, waggle-turso). Detection looks for a `{provider}-provider` skill in the session's skill list, then in `installed_plugins.json`. See the detecting-provider skill for the detection algorithm.
+Providers are delivered as separate plugins (e.g., waggle-notion, waggle-turso). Detection looks for a `{provider}-provider` skill in the session's skill list, then in `installed_plugins.json`. See the detecting-provider skill for the detection algorithm.
 
 ## Where Tasks Run
 
@@ -449,9 +548,8 @@ task starts. Parallel execution is offered by what the session can do at that mo
 
 | Capability present | Parallel Method |
 |---|---|
-| The shell runs inside a tmux session (`$TMUX` set) | tmux panes |
-| A Scheduled Task tool is available | Scheduled Tasks |
 | A subagent tool is available | Subagents in the current session |
+| A tool that starts another agent session from a prompt is available | Separate sessions |
 
 Every session supports single-task execution in the current session.
 

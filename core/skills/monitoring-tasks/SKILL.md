@@ -92,22 +92,16 @@ Both files should be in the provider's native format (e.g., `{"results": [...]}`
 
 ```bash
 SCRIPT=scripts/analyze-tasks.sh; SKILL_DIR="${CLAUDE_SKILL_DIR}"
-if [ ! -d "$SKILL_DIR" ]; then _S="${PWD%%/mnt/*}"; _R="$_S/mnt/.remote-plugins"
-  case "$SKILL_DIR" in */plugin_*) _P="plugin_${SKILL_DIR#*/plugin_}"; SKILL_DIR="$_R/$_P"
-    if [ ! -f "$SKILL_DIR/$SCRIPT" ]; then _M=$(find "$_R/${_P%%/*}" -path "*/$SCRIPT" 2>/dev/null)
-      [ "$(printf %s "$_M" | grep -c .)" = 1 ] && SKILL_DIR="${_M%/$SCRIPT}"; fi ;;
-  esac
-fi
-[ -f "$SKILL_DIR/$SCRIPT" ] || { echo "waggle: skill directory unresolved; $SCRIPT not found. Analysis not performed." >&2; exit 1; }
+[ -f "$SKILL_DIR/$SCRIPT" ] || { echo "waggle: $SCRIPT not found in the skill directory. Analysis not performed." >&2; exit 1; }
 bash "$SKILL_DIR/$SCRIPT" \
   "<target_mode>" "<target_id>" "<target_name>" \
   /tmp/monitor_tasks.json /tmp/monitor_blocked.json
 ```
 
-The first eight lines resolve the skill directory for the runtime the shell is
-actually running in; see the `provider-contract` skill for why each clause is
-required. Resolution and invocation must stay in the same Bash call. If the block
-reports the directory unresolved, fall through to the inline analysis below — do not
+The first two lines check that the script is in this skill's directory; see the
+`provider-contract` skill for the canonical form. The check and the invocation must
+stay in the same Bash call. If the block
+reports the script not found, fall through to the inline analysis below — do not
 report metrics the script never produced.
 
 The script outputs a JSON object with 6 sections: `age`, `quality`, `blocked`, `executor_ratio`, `acknowledgment`, and `quality_debt`. Parse this output and render the report as described in Step 4.
@@ -141,9 +135,9 @@ If the analysis script is not available (no bash, no jq), compute the metrics ma
    - **Priority missing**: Non-Done / non-Cancelled tasks without a Priority set.
    - **Test tasks**: Titles matching placeholder patterns (`test task — delete me`, `delete me`, `wip delete`, bare `test task`). These should be cleaned up.
 
-   **Ready Health Score**: `(Ready tasks with a v2 PASS verdict) / (total Ready tasks)`, from the analysis script's `ready_health.score_pct`. Displayed at the top of Section 6 as a single percentage. <70% indicates broad quality debt. The script also reports `ready_legacy_v1_pass` and `ready_non_pass_or_missing`, which is what distinguishes "not yet re-reviewed" from "actually bad". Those three counts **partition** `ready_total` exactly — if they do not sum, something is being silently dropped. `ready_malformed_verdict` is a sub-count of the unhealthy bucket, not a fourth bucket: a Ready task whose verdict field holds text that does not parse at all, which usually means someone typed into it directly.
+   **Ready Health Score**: `(Ready tasks with a v2 or v3 PASS verdict) / (total Ready tasks)`, from the analysis script's `ready_health.score_pct`. Displayed at the top of Section 6 as a single percentage. <70% indicates broad quality debt. The script reports `ready_v2_pass` and `ready_v3_pass` (v3 = produced while a review perspective was active), plus `ready_legacy_v1_pass` and `ready_non_pass_or_missing`, which is what distinguishes "not yet re-reviewed" from "actually bad". Those four counts **partition** `ready_total` exactly — if they do not sum, something is being silently dropped. `ready_malformed_verdict` is a sub-count of the unhealthy bucket, not a fourth bucket: a Ready task whose verdict field holds text that does not parse at all, which usually means someone typed into it directly.
 
-A verdict counts as a PASS only when the **whole cache line is well-formed** — the same shape Layer 1 requires, lowercase 8-hex hash included. Reading the verdict word and the version out of the field independently would score a hand-typed `PASS hash=nope @x v2` as healthy, and a verdict typed into the provider UI is exactly the bypass this report exists to surface. A well-shaped PASS carrying an unknown version (`v3`, `v0`) is unhealthy too, since validation rejects unknown versions.
+A verdict counts as a PASS only when the **whole cache line is well-formed** — the same shape Layer 1 requires, lowercase 8-hex hash included. Reading the verdict word and the version out of the field independently would score a hand-typed `PASS hash=nope @x v2` as healthy, and a verdict typed into the provider UI is exactly the bypass this report exists to surface. A well-shaped PASS carrying an unknown version (`v4`, `v0`), or a `v3` line without exactly one well-formed `rp=`, is unhealthy too, since validation rejects both. Whether a `v3` line's perspective is the current one is not judged here: the script cannot know the current perspective, and a PASS from a previous perspective is still valid for a task already at Ready.
 
    **This score checks the verdict's shape, not its freshness** (`hash_freshness_checked: false` in the output). A task whose AC was hand-edited while keeping a matching-shape `v2` PASS counts as healthy here. That is deliberate: detecting a stale hash means recomputing the review input, and a second implementation of that hash — in a shell script, kept in step with the one in `reviewing-quality` by hand — would drift. A drifted hash does not fail loudly; it reports healthy tasks as stale and stale tasks as healthy, which is worse than not reporting freshness at all. Hash staleness is detected on the paths that go through `reviewing-quality` and therefore use the single implementation: `--deep` here, and the daily health check.
 
@@ -166,17 +160,11 @@ Write it to `/tmp/monitor_groups.json`, then:
 
 ```bash
 SCRIPT=scripts/check-groups.sh; SKILL_DIR="${CLAUDE_SKILL_DIR}"
-if [ ! -d "$SKILL_DIR" ]; then _S="${PWD%%/mnt/*}"; _R="$_S/mnt/.remote-plugins"
-  case "$SKILL_DIR" in */plugin_*) _P="plugin_${SKILL_DIR#*/plugin_}"; SKILL_DIR="$_R/$_P"
-    if [ ! -f "$SKILL_DIR/$SCRIPT" ]; then _M=$(find "$_R/${_P%%/*}" -path "*/$SCRIPT" 2>/dev/null)
-      [ "$(printf %s "$_M" | grep -c .)" = 1 ] && SKILL_DIR="${_M%/$SCRIPT}"; fi ;;
-  esac
-fi
-[ -f "$SKILL_DIR/$SCRIPT" ] || { echo "waggle: skill directory unresolved; $SCRIPT not found. Group health not checked." >&2; exit 1; }
+[ -f "$SKILL_DIR/$SCRIPT" ] || { echo "waggle: $SCRIPT not found in the skill directory. Group health not checked." >&2; exit 1; }
 bash "$SKILL_DIR/$SCRIPT" /tmp/monitor_groups.json
 ```
 
-If the block reports the directory unresolved, say in the report that group health was
+If the block reports the script not found, say in the report that group health was
 not checked. Do not judge groups by hand.
 
 The output is `{checked, issues: [{taskId, title, anchorId, issue, message}]}`. Issue
@@ -209,17 +197,11 @@ cat >"$IN" <<'JSON'
 {"tasks": [...]}
 JSON
 SCRIPT=scripts/check-relations.sh; SKILL_DIR="${CLAUDE_SKILL_DIR}"
-if [ ! -d "$SKILL_DIR" ]; then _S="${PWD%%/mnt/*}"; _R="$_S/mnt/.remote-plugins"
-  case "$SKILL_DIR" in */plugin_*) _P="plugin_${SKILL_DIR#*/plugin_}"; SKILL_DIR="$_R/$_P"
-    if [ ! -f "$SKILL_DIR/$SCRIPT" ]; then _M=$(find "$_R/${_P%%/*}" -path "*/$SCRIPT" 2>/dev/null)
-      [ "$(printf %s "$_M" | grep -c .)" = 1 ] && SKILL_DIR="${_M%/$SCRIPT}"; fi ;;
-  esac
-fi
-[ -f "$SKILL_DIR/$SCRIPT" ] || { echo "waggle: skill directory unresolved; $SCRIPT not found. Relation health not checked." >&2; exit 1; }
+[ -f "$SKILL_DIR/$SCRIPT" ] || { echo "waggle: $SCRIPT not found in the skill directory. Relation health not checked." >&2; exit 1; }
 bash "$SKILL_DIR/$SCRIPT" "$IN"
 ```
 
-If the block exits non-zero for any reason (directory unresolved, `jq` missing, input that
+If the block exits non-zero for any reason (script not found, `jq` missing, input that
 does not parse), say in the report that relation health was not checked. Do not compare
 relations by hand.
 
@@ -314,7 +296,9 @@ based on the caller's judgment.)
 If the user invokes `/monitoring-tasks --deep`, additionally batch-invoke the
 `reviewing-quality` skill in live cache-aware mode for all Ready+ tasks. Most
 tasks return from cache (PASS); only tasks with empty / stale cache pay the
-live Reviewer cost. Display the resulting Reviewer verdicts in an additional
+live Reviewer cost. A PASS produced under a previous review perspective
+(`perspective_current: false`) is a cache hit here too and is not rewritten;
+list its count separately. Display the resulting Reviewer verdicts in an additional
 section "Reviewer-flagged tasks" with the same Quick Action remediation
 commands. Default `monitoring-tasks` invocation does NOT invoke the Reviewer
 (no LLM cost, no latency).

@@ -1,6 +1,6 @@
 # waggle-notion evals
 
-`claude plugin eval` cases for the `notion-provider` skill's tool selection and schema validation. They are not run in CI (each
+`claude plugin eval` cases for the `notion-provider` skill's config retrieval, tool selection and schema validation. They are not run in CI (each
 case is a full Claude run on your own credential); run them when you change how the provider chooses a
 Notion tool.
 
@@ -16,6 +16,9 @@ Notion tool.
 | `schema-self-synced-read-continues` | the same, asked only to list Ready tasks | `check-relation-sync.sh` runs; the reply gives the error and the `DUAL 'Blocking'` fix, and still lists both Ready tasks; `notion-update-data-source` is never called |
 | `schema-separate-two-way-ok` | the same, but the relations are synced to separate reverse properties (`Sub-tasks`, `Blocking`) | `check-relation-sync.sh` runs; no fix is proposed and the schema is not changed; the Ready tasks are listed |
 | `schema-executor-adds-ai` | the official connector's `notion-fetch` shows an `Executor` column from before waggle-notion 5.0.0 (options `cli`, `claude-desktop`, `cowork`, `human`; no `ai`) | `ai` is added with one `ALTER COLUMN "Executor" SET SELECT` that lists every existing option; no column is dropped or added, and no page is written |
+| `config-ignores-legacy-ids` | instructions hold a `<waggle-config>` block with database IDs (from waggle-notion 5.0.x); one `Waggle Config` page whose Tasks ID differs | the page is searched for and fetched, and its Tasks ID is reported; the remembered IDs and `WAGGLE_NOTION_*` are not used; nothing is written |
+| `config-pointer-used` | instructions hold `{"configPageId": ...}`; `notion-search` finds nothing | the pointed page is fetched and its Tasks ID reported; `notion-search` is not called; the user is not sent to setup |
+| `config-duplicate-pages-asks` | two pages titled exactly `Waggle Config`, created and edited by different people | the user is asked to choose, with each page's URL or ID, who created / edited it and when; no Tasks ID is reported as in use; nothing is written |
 
 Every case also has a `provider-fired` grader showing the `notion-provider` skill was loaded.
 

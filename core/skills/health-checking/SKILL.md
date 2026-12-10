@@ -89,10 +89,14 @@ Then look for files that waggle 5.x read and no longer does:
 
    | Provider | Config Key | Target |
    |---|---|---|
-   | Notion | `tasksDatabaseId`, `teamsDatabaseId`, `intakeLogDatabaseId`, `sprintsDatabaseId`, `activeThreadsDatabaseId` | the same keys in a `<waggle-config>` block (see the `provider-contract` skill, § Config Storage) |
-   | SQLite | `dbPath` | env var `WAGGLE_SQLITE_DB_PATH` |
+   | Notion | `tasksDatabaseId`, `teamsDatabaseId`, `intakeLogDatabaseId`, `sprintsDatabaseId`, `activeThreadsDatabaseId` | none — the Waggle Config page is the only source of these IDs (see the `provider-contract` skill, § Config Storage); they are not copied anywhere |
    | Turso | `tursoUrl` | env var `TURSO_URL` |
    | Turso | `tursoAuthToken` | env var `TURSO_AUTH_TOKEN` |
+
+   A `dbPath` key belongs to the SQLite provider, which waggle no longer supports. Leave
+   it out of the plan, and show the user its value (where their SQLite database is) and that
+   it was not migrated. If no other key remains, there is nothing to migrate: keep the file
+   and skip the remaining steps.
 
 2. Display the migration plan to the user, with the values (mask `tursoAuthToken`
    except its last 4 characters).
@@ -100,16 +104,17 @@ Then look for files that waggle 5.x read and no longer does:
 3. Ask for confirmation: "Proceed with config.json migration?"
 
 4. If approved:
-   - Notion keys: save the `<waggle-config>` block to this session's memory if one is
-     writable; otherwise show it and ask the user to paste it into their instructions.
-   - SQLite / Turso keys: add each env var to the `env` field of `~/.claude/settings.json`
+   - Notion keys: nothing to save. Compare each ID with the Waggle Config page and show
+     any that is missing there or differs, so the user knows the file pointed elsewhere.
+     If the page cannot be read, keep the file and report WARN.
+   - Turso keys: add each env var to the `env` field of `~/.claude/settings.json`
      (create the file if missing; preserve existing keys). Credentials never go to memory
      or instructions.
-   - Delete `~/.waggle/config.json` only once every value is saved: right away when this
-     session wrote all of them itself (memory and `settings.json`), otherwise after the user
-     confirms they pasted the block. Delete via Bash: `rm ~/.waggle/config.json`
-   - Report: PASS: Migration complete — or, while the user has not confirmed the paste,
-     WARN: config.json kept until the block is saved
+   - Delete `~/.waggle/config.json` only once every Turso value is written to
+     `settings.json` and every Notion ID was compared (a missing or differing one only after
+     the user approves the deletion). Delete via Bash: `rm ~/.waggle/config.json`
+   - Report: PASS: Migration complete once the file is deleted; otherwise WARN: config.json
+     kept, with the reason (page unreadable, or the user kept it over a differing ID)
 
 5. If declined:
    - Report: WARN: Migration skipped. Manual migration recommended.

@@ -5,17 +5,21 @@ on:
     paths:
       - "**/*.md"
       - "core/scripts/check-skill-dir-resolution.sh"
+      - "core/scripts/tests/run-skill-dir-resolution.sh"
       - ".github/workflows/skill-dir-resolution.yml"
   push:
     branches: [main]
     paths:
       - "**/*.md"
       - "core/scripts/check-skill-dir-resolution.sh"
+      - "core/scripts/tests/run-skill-dir-resolution.sh"
 
 jobs:
   check:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Reject unresolved ${CLAUDE_SKILL_DIR} shell invocations
+      - name: Reject unchecked ${CLAUDE_SKILL_DIR} shell invocations
         run: bash core/scripts/check-skill-dir-resolution.sh
+      - name: Test the canonical block and the checker
+        run: bash core/scripts/tests/run-skill-dir-resolution.sh

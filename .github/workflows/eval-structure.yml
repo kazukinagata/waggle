@@ -12,6 +12,7 @@ on:
       - "core/.claude-plugin/**"
       - "providers/*/.claude-plugin/**"
       - "evals/**"
+      - "eval-fixtures/**"
       - "scripts/evals/**"
       - "scripts/run-evals.sh"
       - ".github/workflows/eval-structure.yml"
@@ -25,6 +26,7 @@ on:
       - "core/.claude-plugin/**"
       - "providers/*/.claude-plugin/**"
       - "evals/**"
+      - "eval-fixtures/**"
       - "scripts/evals/**"
       - "scripts/run-evals.sh"
 

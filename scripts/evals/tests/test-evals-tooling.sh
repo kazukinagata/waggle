@@ -13,7 +13,7 @@ ng() { echo "FAIL: $1" >&2; fail=1; }
 # A copy of the repository's plugins and evals to mutate.
 fresh() {
   rm -rf "$WORK/repo"; mkdir -p "$WORK/repo"
-  (cd "$ROOT" && git ls-files -z -- core providers evals | xargs -0 -I{} cp --parents {} "$WORK/repo/")
+  (cd "$ROOT" && git ls-files -z -- core providers evals eval-fixtures | xargs -0 -I{} cp --parents {} "$WORK/repo/")
 }
 
 # --- check_cases -------------------------------------------------------------------------------

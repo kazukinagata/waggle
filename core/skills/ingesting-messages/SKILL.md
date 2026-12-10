@@ -22,7 +22,7 @@ user-invocable: true
 Reads incoming messages from messaging tools addressed to the current user and auto-converts them into Notion tasks.
 
 **Primary mode**: creates tasks from messages.
-**Opt-in mode**: can send Slack thread replies to ask for clarification on ambiguous messages. This mode is strictly user-approved and is disabled by default in any non-interactive run (see `WAGGLE_EXECUTION_MODE` in Step 2.3).
+**Opt-in mode**: can send Slack thread replies to ask for clarification on ambiguous messages. This mode is strictly user-approved and is disabled unless the run is explicitly started in `interactive` mode (see Step 2.3).
 
 ## Output Discipline
 
@@ -39,12 +39,16 @@ Emit user-facing text only when it changes something for the user:
   the gaps behind it — it explains why a task lands at a different status than expected)
 - the final result summary
 
-## Scheduled Task Setup (Claude Desktop)
+## Running Unattended on a Schedule
 
-To run automatically every morning via Claude Desktop:
-1. Claude Desktop → Scheduled Tasks → New
-2. Trigger: Daily / 09:00 (user's timezone)
-3. Prompt: `Run the ingesting-messages skill`
+Goal: intake runs at a regular interval with nobody watching. Waggle does not name the trigger —
+anything that can start an agent session with the prompt below at that interval will do. Pick one
+the user has.
+
+- Prompt: `Run the ingesting-messages skill in unattended mode`
+- Suggested interval: daily at 09:00 in the user's timezone
+- The run is unattended (Step 2.3), so it never sends Slack messages and turns ambiguous messages
+  into `[Hearing]` tasks instead. A prompt that names no mode is treated the same way.
 
 ---
 
@@ -90,7 +94,9 @@ Inspect available MCP tools and determine which messaging tool to use:
 
 The Intake Log is a Notion database (`Intake Log`) that tracks which messages have already been processed.
 
-1. Read the config page and check for `intakeLogDatabaseId`.
+Both preparations below read and write the Config page that detection chose. If `headless_config.configPageId` is not set (a waggle-notion older than this core), stop before creating anything and tell the user to update waggle-notion.
+
+1. Read the Config page that detection chose — the page whose ID is `headless_config.configPageId`; never search for it again — and check for `intakeLogDatabaseId`.
 2. If `intakeLogDatabaseId` is missing or the database does not exist:
    - Create a new database named "Intake Log" under the Waggle parent page using `notion-create-database`.
    - Schema:
@@ -99,7 +105,7 @@ The Intake Log is a Notion database (`Intake Log`) that tracks which messages ha
      | Message ID | title | Message unique ID (e.g. Slack: `channel_id:ts`) |
      | Tool Name | select | `slack` / `teams` / `discord` |
      | Processed At | date | Processing timestamp |
-   - Write the new database ID back to the config page as `intakeLogDatabaseId`.
+   - Write the new database ID back to that same page (`headless_config.configPageId`) as `intakeLogDatabaseId`.
 3. Load `processed_message_ids` (date-windowed, paginated).
    - Derive `intake_log_retention_days` from the current `lookback_period` so the dedup window always covers what the messaging MCP can re-surface in this run: `intake_log_retention_days = max(30, ceil(lookback_period_in_days) + 7)`. The `+ 7` buffer absorbs Step 4's exclusive `before:` cutoff, off-by-one day adjustments in the Slack date filter (see Step 0's "Translating `lookback_period` to Slack date filters"), and timing skew between Step 0 and Step 4 within a single run.
    - Compute `retention_cutoff = (now - intake_log_retention_days).date()` in ISO `YYYY-MM-DD` form.
@@ -117,7 +123,7 @@ The Intake Log is a Notion database (`Intake Log`) that tracks which messages ha
 
 Active Threads enables continuous monitoring of threads the user has participated in, even after the original messages fall outside the lookback period.
 
-1. Read the config page and check for `activeThreadsDatabaseId`.
+1. Read the Config page that detection chose — the page whose ID is `headless_config.configPageId`; never search for it again — and check for `activeThreadsDatabaseId`.
 2. If `activeThreadsDatabaseId` is missing or the database does not exist:
    - Create a new database named "Active Threads" under the Waggle parent page using `notion-create-database`.
    - Schema:
@@ -129,7 +135,7 @@ Active Threads enables continuous monitoring of threads the user has participate
      | Last Checked | date | Timestamp of last check for new replies |
      | Status | select | `active` / `closed` |
      | Clarification Sent At | date | When a Slack clarification reply was last sent to this thread (optional, used by Step 2.3 idempotency) |
-   - Write the new database ID back to the config page as `activeThreadsDatabaseId`.
+   - Write the new database ID back to that same page (`headless_config.configPageId`) as `activeThreadsDatabaseId`.
 3. **Schema auto-repair** (for databases created before the `Clarification Sent At` field was introduced):
    - Fetch the database schema via `notion-fetch`
    - If the `Clarification Sent At` property is missing, add it via `notion-update-data-source` with `ADD COLUMN "Clarification Sent At" DATE`
@@ -283,20 +289,14 @@ For each item retrieved from a custom source, first detect whether it is a stub 
 ```bash
 echo '<item_json>' > /tmp/item.json
 SCRIPT=scripts/detect-stub-import.sh; SKILL_DIR="${CLAUDE_SKILL_DIR}"
-if [ ! -d "$SKILL_DIR" ]; then _S="${PWD%%/mnt/*}"; _R="$_S/mnt/.remote-plugins"
-  case "$SKILL_DIR" in */plugin_*) _P="plugin_${SKILL_DIR#*/plugin_}"; SKILL_DIR="$_R/$_P"
-    if [ ! -f "$SKILL_DIR/$SCRIPT" ]; then _M=$(find "$_R/${_P%%/*}" -path "*/$SCRIPT" 2>/dev/null)
-      [ "$(printf %s "$_M" | grep -c .)" = 1 ] && SKILL_DIR="${_M%/$SCRIPT}"; fi ;;
-  esac
-fi
-[ -f "$SKILL_DIR/$SCRIPT" ] || { echo "waggle: skill directory unresolved; $SCRIPT not found. Stub detection not performed." >&2; exit 1; }
+[ -f "$SKILL_DIR/$SCRIPT" ] || { echo "waggle: $SCRIPT not found in the skill directory. Stub detection not performed." >&2; exit 1; }
 bash "$SKILL_DIR/$SCRIPT" /tmp/item.json
 ```
 
-The resolver lines are required: `${CLAUDE_SKILL_DIR}` expands to a path in the agent
-loop's filesystem, which the shell cannot always reach. See the `provider-contract`
-skill for the rationale. Resolution and invocation must stay in the same Bash call.
-If the block reports the directory unresolved, skip stub enrichment for this item and
+The check line is required: it stops the block when the script is not in this skill's
+directory. See the `provider-contract` skill for the canonical form. The check and the
+invocation must stay in the same Bash call.
+If the block reports the script not found, skip stub enrichment for this item and
 treat it as a non-stub — do not hand-roll the detector.
 
 The output JSON has this shape:
@@ -432,12 +432,13 @@ This entire step is **opt-in and gated**. If any of the prerequisites below fail
 
 2. **The message has a `thread_ts` or is repliable** (has both `channel_id` and `ts`). If the message is a DM without a thread, use `ts` as the thread root for the reply.
 
-3. **The current run is explicitly interactive** — gated by the `WAGGLE_EXECUTION_MODE` environment variable:
-   - `WAGGLE_EXECUTION_MODE=interactive` → clarification is allowed (still subject to user approval in Step 2.3d)
-   - `WAGGLE_EXECUTION_MODE=scheduled` or `unattended` → **never send Slack messages**, always fall through to `[Hearing]` task creation
-   - **Unset → treat as scheduled** (safe default). Users running ingest interactively must explicitly set `WAGGLE_EXECUTION_MODE=interactive` in their shell profile. Claude Desktop Scheduled Tasks and cron jobs must NOT set it. The `setting-up-tasks` skill documents this during initial setup.
+3. **The current run is explicitly interactive** — the mode is stated in the request that started this run:
+   - `interactive` (e.g. "run ingest in interactive mode") → clarification is allowed (still subject to user approval in Step 2.3d)
+   - `unattended`, or `scheduled` (the name used before 6.2.0) → **never send Slack messages**, always fall through to `[Hearing]` task creation
+   - **No mode stated → unattended** (safe default). Do not infer the mode from whether someone seems to be chatting with you.
+   - Until 7.0, if the request states no mode and the shell has `WAGGLE_EXECUTION_MODE=interactive`, treat the run as interactive and warn once that the variable will stop being read in 7.0 — say "interactive mode" in the request instead. Check it in one Bash call: `[ "${WAGGLE_EXECUTION_MODE:-}" = interactive ] && echo interactive || echo unattended`. Any output other than `interactive`, or a failed call, means unattended.
 
-   Why this is a hard gate: inference-based detection ("are we inside a Claude Desktop Scheduled Task?") is unreliable because a user can SSH into the same machine and manually run ingest. An explicit env var avoids that class of bypass entirely.
+   Why this is a hard gate: inference-based detection ("was this run started by a schedule?" "is a person watching?") is unreliable — a schedule can start a run whose transcript looks like a conversation, and a person can start a run and walk away. Only an explicit mode avoids that class of mistake.
 
 4. **The sender is not a bot or system account**. Skip clarification if the message has `bot_id`, `subtype: bot_message`, or if the sender's display name contains obvious bot indicators (`bot`, `-bot`, `app`, `notification`). Bots do not read Slack replies — sending them a clarification is spam. Fall through to a `[Hearing]` task instead.
 
@@ -503,12 +504,13 @@ For each message, based on the user's choice:
 
 **Send reply**:
 1. Re-check the idempotency prerequisites (Active Threads `Clarification Sent At` within 24h, lock file) because the user may have spent time on the preview screen.
-2. Call `slack_send_message` with `channel_id`, `thread_ts = thread_ts || ts`, and the composed reply text.
-3. On success:
+2. Read the thread right before sending. If the read fails or does not reach the replies after the message being clarified, do not send in this run: leave the message unprocessed (no Intake Log entry) so the next run tries again. If it already has a reply posted as the current user, after the message being clarified, that asks the original sender for the same missing information (sent by another run, or by the user by hand), do not send: mark the message processed as in step 4 below and move on. Any other later reply (an acknowledgment, an unrelated answer) does not count — send as approved.
+3. Call `slack_send_message` with `channel_id`, `thread_ts = thread_ts || ts`, and the composed reply text. Send once: if the call's outcome is unclear (a timeout, no message id returned), do not resend — read the thread once; if the reply is there, handle it as a success (step 4); if not, tell the user which thread to check and create no hearing task for it in this run. On every path out of this step that does not send, release the concurrency lock as well.
+4. On success:
    - Create an Intake Log entry with `Tool Name = "slack (clarification-sent)"` so the original message is marked processed and does not re-surface on the next run.
    - Create or update the Active Threads record for `{channel_id}:{thread_root_ts}`, setting `Status = active`, `Last Checked = now`, and `Clarification Sent At = now`. This registers the thread for continuous monitoring so the sender's follow-up reply is picked up in the next ingest run.
    - Release the concurrency lock.
-4. On failure (network, rate limit, permission): proceed to the fallback chain in Step 2.3e.
+5. On a clear failure — the tool says the message was not posted (permission denied, channel not found, rate-limited before sending): proceed to the fallback chain in Step 2.3e. A network error or timeout is not a clear failure: handle it as an unclear outcome (step 3).
 
 **Create hearing task instead**: Fall through to the existing Step 3 Category A flow. The `[Hearing]` task template is defined in `task-creation-templates.md`.
 
@@ -731,7 +733,7 @@ Custom sources: {list of sources processed, or "none configured"}
   → {stub_count} stub items detected, {stub_enriched} enriched successfully
 Thread context: {T} messages enriched with thread history
 Attachments: {I} images detected, {S} read successfully, {F} unread or skipped
-Execution mode: {"interactive" | "scheduled"} (from WAGGLE_EXECUTION_MODE)
+Execution mode: {"interactive" | "unattended"} (from the request; or from WAGGLE_EXECUTION_MODE, deprecated)
 ```
 
 If any Step 2.3 fallbacks fired (Slack send failed, hearing-task creation failed), list them below the summary so the user can investigate:

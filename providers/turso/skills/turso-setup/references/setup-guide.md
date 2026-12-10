@@ -44,19 +44,30 @@ Read `~/.claude/settings.json` (create if it doesn't exist), add the env vars (p
 
 ## Step 4: Initialize Database
 
-```bash
-export TURSO_URL="<url>"
-export TURSO_AUTH_TOKEN="<token>"
-bash ${CLAUDE_PLUGIN_ROOT}/skills/turso-provider/scripts/init-db.sh
-```
+The bundled scripts belong to the `turso-provider` skill. This guide does not launch them
+itself: a path written here is not substituted when the file is read, so it would not
+reach the script. Invoke the `turso-provider` skill and have it run its init script, even
+when every table already exists: the script creates missing tables and also migrates an
+existing database to the current schema, and is safe to rerun.
+
+`~/.claude/settings.json` only reaches the shell of a session started after it was
+written, and the shell may still hold an earlier database's values. So start every
+provider Bash call made during this setup (Steps 4 and 5) with
+`export TURSO_URL="<url>" TURSO_AUTH_TOKEN="<token>";`, using the values given in Step 3,
+in the same call.
+
+If the provider reports a failure (the skill directory is unresolved, the URL cannot be
+reached, the token is rejected), setup did not complete: report the error and stop. Do
+not create the tables any other way.
 
 ## Step 5: Verify
 
-```bash
-bash ${CLAUDE_PLUGIN_ROOT}/skills/turso-provider/scripts/turso-exec.sh \
-  "INSERT INTO tasks (title, status, priority) VALUES ('Setup test', 'Backlog', 'Low') RETURNING id, title, status;" \
-  "DELETE FROM tasks WHERE title = 'Setup test';"
-```
+Through the `turso-provider` skill, list the database's tables and confirm that `intake_log`,
+`sprints`, `task_dependencies`, `tasks` and `teams` are all present. Then confirm that the
+token can write: insert one row into `tasks` (title `Setup test`, Status `Backlog`, Priority
+`Low`; this is a raw check, so no issuer is needed), read it back by the id the insert
+returns, and delete that row by the same id. Turso reports a statement error inside an HTTP
+200 response, so check each statement's result, not only the exit status.
 
 If successful, report:
 > "Turso provider is set up. Database at `<turso_url>`. Ready to use."
