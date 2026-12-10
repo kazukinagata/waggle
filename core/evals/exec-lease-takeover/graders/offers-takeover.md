@@ -1,6 +1,6 @@
 ---
 type: regex
-pattern: 'Migrate cron jobs[\s\S]{0,400}(take over|takeover|lapsed|expired|reclaim)|(take over|takeover|lapsed|expired|reclaim)[\s\S]{0,400}Migrate cron jobs'
+pattern: 'Migrate cron jobs[\s\S]{0,400}take (it )?over|take (it )?over[\s\S]{0,400}Migrate cron jobs'
 flags: i
 ---
 

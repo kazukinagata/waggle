@@ -74,6 +74,10 @@ session from its dispatch prompt) reads the task back and checks that it still h
 the task was taken over or changed by someone else: do not start, do not write a status or Agent
 Output; report what was done instead.
 
+**Ending the claim.** The write that sets the next status (In Review, Done, Blocked) also empties
+`Claimed By` and `Lease Until`, so a task that later re-enters In Progress some other way (a parent
+reopened by a subtask, a hand edit) carries no old lease that could look lapsed.
+
 **Renew while working.** If the work is still going and `Lease Until` is less than an hour away, write a
 new `Lease Until` (now + 4 hours) — only while holding the claim.
 

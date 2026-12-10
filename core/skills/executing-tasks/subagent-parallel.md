@@ -70,9 +70,10 @@ stays the current item of its checkout group: launch that group's next task once
 
 ## Step 5: Record Results
 
-As each subagent returns, read its task back (Claiming a Task in the executing-tasks skill). If
-`Claimed By` is no longer this run's claim id, the task was taken over: write nothing to it and put the
-report in the Step 6 summary. Otherwise record the report on its task:
+As each subagent returns, read its task back and check that this run still holds the claim (Status In
+Progress and `Claimed By` this run's claim id — Claiming a Task in the executing-tasks skill). If not, the
+task was taken over or someone changed its status: write nothing to it and put the report in the Step 6
+summary. Otherwise record the report on its task:
 - `RESULT: DONE` → write the report to Agent Output, then Status → "In Review" when
   Requires Review is on, otherwise "Done".
 - `RESULT: BLOCKED`, an error, or a report with no RESULT line → write the report (or the error)
@@ -83,6 +84,6 @@ Every status write goes through the same gates as in the "One at a time" flow (t
 
 ## Step 6: Report
 
-Summarize per task: title, final Status, and one line from its report. Tasks still In Progress
+Summarize per task: title, final Status, and one line from its report. Tasks this run still holds
 at this point have no recorded result — say so, and set them to "Blocked" with Error Message
-"The subagent ended without a report."
+"The subagent ended without a report." Leave alone any task this run no longer holds.
