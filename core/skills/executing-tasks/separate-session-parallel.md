@@ -1,0 +1,78 @@
+# Separate Session Parallel Flow
+
+Loaded when the user chooses "Separate session parallel execution" in executing-tasks. Offered only
+when this session has a tool that starts another agent session from a prompt — now or at a set
+time. Which tool that is does not matter; waggle names no particular one. Use the one this session
+has.
+
+Each task runs in its own session, and that session writes its own result to the task (the
+provider's On Completion Template in its dispatch prompt).
+
+## Guarantees
+
+Whatever tool starts the sessions, keep these:
+
+- **Claim before start.** A task is In Progress before anything is asked to run it, so no other
+  session picks it up too.
+- **The prompt stands on its own.** The started session has none of this conversation and may not
+  share this session's filesystem. Everything it needs is in the dispatch prompt (see the
+  precondition on resolved paths in the executing-tasks skill).
+- **Every task ends with a result on it.** The started session writes Agent Output and the next
+  Status, or Error Message and Blocked. A task whose start request failed is handled here (Step 4).
+
+## Step 1: Dispatch Prompt Generation
+
+For each task, use the Dispatch Prompt Template (see `dispatch-prompt.md` in this directory) to build the prompt text.
+
+## Step 2: When to Start
+
+If the tool starts sessions at a given time rather than right away, ask the user when the tasks should start:
+> "What time should the tasks start? (e.g. 14:30)"
+
+Convert the answer to an ISO 8601 timestamp with the user's timezone offset for today's date (or
+tomorrow if the time has already passed). Example: `2026-04-01T14:30:00+09:00`. All tasks share the
+same start time. Skip this step when the tool starts sessions right away.
+
+## Step 3: Claim Tasks
+
+For each task:
+- Status → "In Progress" (carry the Quality Verdict forward, as in the main flow)
+- Dispatched At → current time in ISO 8601
+
+Ask to start only the tasks whose claim was written. A task whose write failed stays out of this
+run (say so in the report): starting it while it is still Ready would let another session pick it
+up too.
+
+## Step 4: Start the Sessions
+
+For each claimed task, ask the tool to start a session with the task's dispatch prompt (and the
+start time from Step 2, if any). Where the tool takes a name or label, use
+`<task-title-slug>-<task-id-4char>` (see Slug Generation Rules below), and `Waggle: <task-title>`
+for a description.
+
+If a start request fails, keep the claim and run that task in this session, one at a time, as the
+main flow's fallback does.
+
+### Slug Generation Rules
+
+To generate `<task-title-slug>` from the task title:
+
+1. Lowercase the text
+2. Replace non-alphanumeric characters with hyphens
+3. Collapse consecutive hyphens
+4. Trim leading/trailing hyphens
+5. Truncate to 30 characters (break at hyphen boundary if possible)
+
+`<task-id-4char>` is the first 4 characters of the task ID (for uniqueness).
+
+Example: "Implement Login API" with ID `b2dc0275...` → `implement-login-api-b2dc`
+
+## Step 5: Session Reference
+
+After a start request succeeds, write to the task's Session Reference whatever the tool returned
+that points to the started session (an ID or a URL). If it returned nothing, write the name used
+in Step 4.
+
+## Step 6: Report
+
+Report, per task, the session it was handed to, when it starts, and its working directory.

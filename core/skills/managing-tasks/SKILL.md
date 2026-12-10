@@ -180,7 +180,7 @@ Group tasks by Status and display in the following order:
 #### In Progress
 For each task, show:
 - Title, Priority
-- Executor / Session Reference (display as-is if present: whether tmux session name or scheduled:xxx)
+- Executor / Session Reference (display as-is if present, whatever mechanism wrote it)
 - `Dispatched At` (if set)
 
 #### Ready

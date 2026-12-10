@@ -3,9 +3,8 @@
 Loaded when the user chooses "Subagent parallel execution" in executing-tasks. Offered only when
 the subagent tool is available in the session.
 
-Parallelism stays inside the current session, as one subagent per task. This is the
-method that works where the user cannot watch tmux panes and there are no Scheduled Tasks (a
-claude.ai project, for one). The orchestrator — this session — owns every write to the data
+Parallelism stays inside the current session, as one subagent per task. It needs no tool
+beyond the subagent tool itself. The orchestrator — this session — owns every write to the data
 store; the subagents only do the work and report back. Every task here passed the Working
 Directory check in this session, and subagents share this session's filesystem, so the same
 folders are reachable to them.
@@ -60,7 +59,7 @@ Use a subagent type that can edit files and run commands without asking for appr
 approval that this flow has no step for. The task's Execution Plan was approved when it became
 Ready, and the dispatch prompt carries it. After a launch succeeds, write
 `subagent:<task-title-slug>` to the task's Session Reference (slug rules as in
-`desktop-parallel.md`). If a launch fails, keep the claim and run that task in this session after the
+`separate-session-parallel.md`). If a launch fails, keep the claim and run that task in this session after the
 other groups' running subagents have returned, as the main flow's sequential fallback does. It
 stays the current item of its checkout group: launch that group's next task once it finishes.
 

@@ -1,6 +1,6 @@
 # Dispatch Prompt Template
 
-Content of `$SDIR/task-{i}.md`. The `<ON_COMPLETION_BLOCK>` placeholder is replaced at generation time by the active provider's On Completion Template (rendered with actual task IDs, database paths, and absolute script paths).
+The prompt handed to the agent that executes a task. The `<ON_COMPLETION_BLOCK>` placeholder is replaced at generation time by the active provider's On Completion Template (rendered with actual task IDs, database paths, and absolute script paths).
 
 The template below uses placeholders in angle brackets. Omit sections whose source field is empty.
 

@@ -34,7 +34,7 @@ Every Waggle-compatible task board MUST support these 16 fields:
 | Requires Review | boolean | If true, task must pass In Review before Done |
 | Execution Plan | rich_text | Step-by-step plan written before dispatch. Write-once |
 | Working Directory | text | Absolute path the agent works in. Optional; empty means the task can run anywhere |
-| Session Reference | text | Runtime session identifier (tmux session name, Scheduled Task ID, etc.) |
+| Session Reference | text | ID or URL of where the work runs (a started session, a subagent; any mechanism) |
 | Dispatched At | datetime | Timestamp when the task was dispatched |
 | Agent Output | rich_text | Execution result written by the agent on completion |
 | Error Message | rich_text | Written on failure only |
@@ -449,9 +449,8 @@ task starts. Parallel execution is offered by what the session can do at that mo
 
 | Capability present | Parallel Method |
 |---|---|
-| The shell runs inside a tmux session (`$TMUX` set) | tmux panes |
-| A Scheduled Task tool is available | Scheduled Tasks |
 | A subagent tool is available | Subagents in the current session |
+| A tool that starts another agent session from a prompt is available | Separate sessions |
 
 Every session supports single-task execution in the current session.
 
