@@ -49,7 +49,7 @@ while [ $# -gt 0 ]; do
   esac
 done
 [ -n "$BASE" ] || usage
-[ ${#PLUGINS[@]} -gt 0 ] || PLUGINS=(core providers/notion)
+[ -n "${PLUGINS[*]+x}" ] || PLUGINS=(core providers/notion)
 
 REPO=$(git rev-parse --show-toplevel)
 TOOLS="$REPO/scripts/evals"
@@ -62,7 +62,7 @@ mkdir -p "$TMPDIR"
 
 SPENT=0
 WORKTREES=()
-cleanup() { for w in "${WORKTREES[@]}"; do git -C "$REPO" worktree remove --force "$w" >/dev/null 2>&1 || true; done; }
+cleanup() { for w in ${WORKTREES[@]+"${WORKTREES[@]}"}; do git -C "$REPO" worktree remove --force "$w" >/dev/null 2>&1 || true; done; }
 trap cleanup EXIT
 
 # Gated tools a case needs, from its prompt.md front matter (`allowed_tools`).
@@ -112,7 +112,7 @@ run_side() {
       local rc=0
       (cd "$wt" && claude plugin eval . --eval-dir "$plugin/eval-build" --case "$case" \
           --trust-plugin --runs "$RUNS" -j "$CONC" --ablation none --no-publish --mocks record \
-          --model "$MODEL" --judge-model "$JUDGE" --max-cost-usd "$remaining" "${allow[@]}" \
+          --model "$MODEL" --judge-model "$JUDGE" --max-cost-usd "$remaining" ${allow[@]+"${allow[@]}"} \
           --json "$res/$case.json" >"$res/$case.log" 2>&1) || rc=$?
       if [ "$rc" = 2 ]; then echo "  cost ceiling reached" >&2; STOPPED=1; incomplete=1; fi
       if [ -f "$res/$case.json" ]; then
@@ -145,7 +145,7 @@ json.dump({"model": sys.argv[2], "judge_model": sys.argv[3], "runs_per_case": in
 PY
   local flag=()
   [ "$incomplete" = 0 ] || flag=(--incomplete)
-  python3 "$TOOLS/summarize.py" --ref "$sha" --meta "$OUT/$side-meta.json" --out "$OUT/$side.json" "${flag[@]}" "${specs[@]}" || return 1
+  python3 "$TOOLS/summarize.py" --ref "$sha" --meta "$OUT/$side-meta.json" --out "$OUT/$side.json" ${flag[@]+"${flag[@]}"} "${specs[@]}" || return 1
   if python3 -c "import json,sys; sys.exit(0 if json.load(open(sys.argv[1]))['incomplete'] else 1)" "$OUT/$side.json"; then
     incomplete=1
   fi
