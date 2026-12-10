@@ -4,6 +4,22 @@ All notable changes to the Waggle project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 7.0.0 — drop the SQLite provider — 2026-12-10
+
+- **`waggle-sqlite` is removed** from the marketplace, along with `providers/sqlite/` and its CI workflow.
+  It kept tasks in a database file on one machine, which no other session, teammate, or cloud runtime can
+  reach. Use `waggle-notion`, or `waggle-turso` for a SQL store.
+- **`waggle` 6.0.0 → 7.0.0** (MAJOR — a provider that 6.x detected is no longer supported):
+  - `detecting-provider` no longer selects SQLite. When it finds only the old `sqlite-provider` skill or a
+    `waggle-sqlite` install, it says that SQLite is no longer supported and stops, instead of loading it.
+  - `setting-up-tasks` no longer offers SQLite. `health-checking` does not migrate a legacy `dbPath` key and
+    tells the user so.
+  - `provider-contract`, `waggle-protocol`, and the task schema describe Notion and Turso only; the naming
+    examples use `waggle-turso`.
+- `waggle-turso` is unchanged.
+- **Upgrading from SQLite:** the database file (default `~/.waggle/tasks.db`) is left in place and no longer
+  read. Export what you need with `sqlite3` before switching providers. Uninstall `waggle-sqlite`.
+
 ## waggle-notion 5.0.1 — add the `ai` Executor option to existing Tasks databases — 2026-12-03
 
 - **`waggle-notion` 5.0.0 → 5.0.1** (PATCH): 5.0.0 said that writing `ai` to a page creates the option. It does not:

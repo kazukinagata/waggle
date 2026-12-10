@@ -54,7 +54,6 @@ Or browse interactively — run `/plugin`, go to **Discover**, and select **wagg
 ```
 
 Choose your provider:
-- **SQLite** — instant local setup, zero external dependencies
 - **Notion** — team collaboration via Notion workspace
 - **Turso** — remote SQLite for multi-agent sync (requires Turso account)
 
@@ -83,7 +82,6 @@ See [`core/skills/waggle-protocol/`](core/skills/waggle-protocol/) for the full 
 
 | Provider | Use Case | Status |
 |---|---|---|
-| **SQLite** | Local, instant, zero-setup | Available |
 | **Notion** | Team collaboration via Notion workspace | Available |
 | **Turso** | Remote SQLite, multi-agent sync | Available |
 
@@ -124,7 +122,6 @@ core/agents/
 └── task-quality-reviewer-agent.md  # Layer 2 quality review (6-axis IRC)
 providers/
 ├── notion/                   # Notion provider
-├── sqlite/                   # SQLite provider
 └── turso/                    # Turso provider
 ```
 

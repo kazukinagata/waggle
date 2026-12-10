@@ -90,9 +90,11 @@ Then look for files that waggle 5.x read and no longer does:
    | Provider | Config Key | Target |
    |---|---|---|
    | Notion | `tasksDatabaseId`, `teamsDatabaseId`, `intakeLogDatabaseId`, `sprintsDatabaseId`, `activeThreadsDatabaseId` | the same keys in a `<waggle-config>` block (see the `provider-contract` skill, § Config Storage) |
-   | SQLite | `dbPath` | env var `WAGGLE_SQLITE_DB_PATH` |
    | Turso | `tursoUrl` | env var `TURSO_URL` |
    | Turso | `tursoAuthToken` | env var `TURSO_AUTH_TOKEN` |
+
+   A `dbPath` key belongs to the SQLite provider, which waggle no longer supports. Leave
+   it out of the plan and tell the user it was not migrated.
 
 2. Display the migration plan to the user, with the values (mask `tursoAuthToken`
    except its last 4 characters).
@@ -102,7 +104,7 @@ Then look for files that waggle 5.x read and no longer does:
 4. If approved:
    - Notion keys: save the `<waggle-config>` block to this session's memory if one is
      writable; otherwise show it and ask the user to paste it into their instructions.
-   - SQLite / Turso keys: add each env var to the `env` field of `~/.claude/settings.json`
+   - Turso keys: add each env var to the `env` field of `~/.claude/settings.json`
      (create the file if missing; preserve existing keys). Credentials never go to memory
      or instructions.
    - Delete `~/.waggle/config.json` only once every value is saved: right away when this

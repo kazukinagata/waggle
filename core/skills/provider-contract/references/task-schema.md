@@ -22,7 +22,7 @@ Every waggle-compatible task board MUST support these fields. Providers MUST aut
 | Dispatched At | datetime | `dispatchedAt` | ISO 8601 timestamp when the task was dispatched |
 | Agent Output | rich_text | `agentOutput` | Execution result written by the agent on completion |
 | Error Message | rich_text | `errorMessage` | Written on failure only |
-| Issuer | provider-managed | `issuer` | Who created/initiated this task. **Auto-populated by the provider on create (Notion: `created_by` column type; SQLite/Turso: `TEXT` with caller-substituted `${current_user.id}` in the provider's Create Task template). Read-only after creation. Skills MUST NOT include Issuer in create payloads.** See waggle-protocol § Issuer Auto-Populate Contract. v2.8.1+ |
+| Issuer | provider-managed | `issuer` | Who created/initiated this task. **Auto-populated by the provider on create (Notion: `created_by` column type; Turso: `TEXT` with caller-substituted `${current_user.id}` in the provider's Create Task template). Read-only after creation. Skills MUST NOT include Issuer in create payloads.** See waggle-protocol § Issuer Auto-Populate Contract. v2.8.1+ |
 
 ### Executor Values
 
@@ -76,7 +76,7 @@ does not carry a reverse list. A group's members are the tasks whose `groupAncho
   re-pointed automatically. Members may have any status.
 - **No cascading, no gating.** Group Anchor never changes a status and never blocks execution.
 - **Checked at write time.** These constraints are checked before writing. Providers that can write
-  conditionally (SQLite, Turso) re-check the structural rules inside the write itself. Providers that cannot
+  conditionally (Turso) re-check the structural rules inside the write itself. Providers that cannot
   (Notion) are best effort: two sessions writing opposite links at the same moment can still produce an
   invalid shape, and monitoring-tasks reports it.
 - **Missing property.** Group Anchor is Extended. If the active data source does not have it and it cannot be
@@ -170,14 +170,14 @@ The following fields are used in query results but are not part of the canonical
 Different providers store Issuer in different native shapes:
 
 - **Notion**: a `created_by` property value, which the API returns as `{ "id": "<uuid>", "name": "<full name>", "type": "person", "person": { "email": "..." } }`.
-- **SQLite / Turso**: a single `TEXT` column holding a user ID string (typically `$USER` or a `WAGGLE_USER_ID` override).
+- **Turso**: a single `TEXT` column holding a user ID string (typically `$USER` or a `WAGGLE_USER_ID` override).
 
 To keep downstream consumers (monitoring scripts, validators) provider-agnostic, **each provider normalizes Issuer into the same `{ id, name }` shape at the boundary**:
 
 | Provider | Native value | Normalized canonical value |
 |---|---|---|
 | Notion | `{id, name, person.email, ...}` | `{ id, name }` (other fields dropped) |
-| SQLite / Turso | `"alice"` (plain string) | `{ id: "alice", name: "alice" }` (id and name both set to the string; `email` is omitted) |
+| Turso | `"alice"` (plain string) | `{ id: "alice", name: "alice" }` (id and name both set to the string; `email` is omitted) |
 
 This means consumers of the canonical JSON can always assume `issuer.id` exists and is a string. If they need a human-readable label, they can use `issuer.name`. Provider implementations are responsible for performing this normalization in their query/get paths.
 
@@ -186,7 +186,7 @@ This means consumers of the canonical JSON can always assume `issuer.id` exists 
 Each provider maps its native field representation to the canonical JSON keys above. For example:
 
 - **Notion**: `properties.Title.title[0].plain_text` maps to `title`
-- **SQLite/Turso**: Column `title` maps directly to `title`
+- **Turso**: Column `title` maps directly to `title`
 
 The mapping logic lives in each provider's SKILL.md under the "Schema" or "CRUD Operations" section.
 
@@ -200,8 +200,7 @@ hosting. This is declared per provider as `supportsFileHosting`. Waggle has no r
 | Provider | supportsFileHosting | Mechanism |
 |---|---|---|
 | Notion | true | Native `files` property. Local files are uploaded via the Notion File Upload API and Notion hosts them; uploaded entries read back as `type:"file"` with a **signed URL that expires (~1h)**. External-URL entries are stored as-is and are stable. |
-| SQLite | false | `attachments TEXT` column holding a JSON array. No hosting — the `url` of each descriptor must be an externally-hosted, caller-supplied URL. |
-| Turso | false | Same as SQLite (libSQL). No hosting — externally-hosted URLs only. |
+| Turso | false | `attachments TEXT` column holding a JSON array. No hosting — the `url` of each descriptor must be an externally-hosted, caller-supplied URL. |
 
 **Skill guidance:** when the active provider's `supportsFileHosting` is `false`, skills MUST require an
 externally-hosted `url` for each attachment and MUST NOT attempt to upload a local file. When it is `true`,

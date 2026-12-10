@@ -84,7 +84,7 @@ resolution at all.
 
 ### File System Access
 
-- **Terminal / desktop app**: Full local filesystem access. SQLite databases, local config files, and script execution all work.
+- **Terminal / desktop app**: Full local filesystem access. Local config files and script execution work.
 - **claude.ai projects**: the container's filesystem is complete but temporary; only
   `/mnt/project-files` and repositories pushed elsewhere outlive the thread.
 - **Cowork**: two layers, with different persistence.
@@ -93,9 +93,6 @@ resolution at all.
   - A **connected folder** is host-backed and mounted into the VM, so writes there do
     survive across sessions. Concurrent access to one connected folder from two
     sessions is untested — do not rely on it for locking.
-
-  `sqlite3` is not installed in the VM, so the SQLite provider's capability check fails
-  there. Notion works through MCP tools.
 
 ### Environment Variables
 

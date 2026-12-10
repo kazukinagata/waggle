@@ -34,7 +34,6 @@ Emit user-facing text only when it changes something for the user:
 
 Inspect available MCP tools to detect any already-configured providers:
 - `notion-*` tools present → Notion MCP is already configured
-- SQLite/database tools present → SQLite is already configured
 
 ### If a single provider MCP is already present
 Confirm with the user:
@@ -62,7 +61,6 @@ Continue to Step 2 to guide the user through MCP setup.
 
 Ask which data source the user wants to use:
 > "Which data source would you like to use for waggle?
-> - **SQLite** — instant local setup, zero external dependencies
 > - **Notion** — team collaboration via Notion workspace
 > - **Turso** — remote SQLite for multi-agent sync (requires Turso account)"
 
@@ -87,10 +85,6 @@ After adding, authenticate by visiting `https://mcp.notion.com/mcp` in a browser
 **Notion:**
 Open Claude Desktop settings → MCP Servers → Add Server → Enter `https://mcp.notion.com/mcp`.
 Authenticate with your Notion account when prompted. Then run the setup skill again.
-
-### SQLite — No MCP Required
-
-SQLite requires no external MCP server. Proceed directly to Step 3.
 
 ## Step 3: Run Provider-Specific Setup
 

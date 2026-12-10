@@ -73,24 +73,23 @@ Prior to v2.8.1, skills explicitly set `Issuer = current_user`. Field telemetry 
 | Provider | Mechanism |
 |---|---|
 | **Notion** | `Issuer` column is type `created_by`. Notion auto-populates with the API token's owning user on insert. Read-only via API. |
-| **SQLite** | `Issuer` column is `TEXT`. The provider's Create Task INSERT template substitutes `${current_user.id}` literally; the caller invokes the template without supplying Issuer. |
-| **Turso** | Same as SQLite. |
+| **Turso** | `Issuer` column is `TEXT`. The provider's Create Task INSERT template substitutes `${current_user.id}` literally; the caller invokes the template without supplying Issuer. |
 
 ### Provider preconditions
 
-Providers using template substitution (SQLite, Turso) MUST halt with an error before executing Create Task if `current_user.id` resolves to the unresolved-identity sentinel `"unknown"`. This enforces "no anonymous tasks" — every Issuer in the data store points to a real identity. (v2.7.x also halted on the literal `"local"`; v2.8.1 removed `"local"` from the identity chain entirely — providers now derive `id` from `$WAGGLE_USER_ID` → `$USER` → `"unknown"`, so the only remaining anonymous case is `"unknown"`.)
+Providers using template substitution (Turso) MUST halt with an error before executing Create Task if `current_user.id` resolves to the unresolved-identity sentinel `"unknown"`. This enforces "no anonymous tasks" — every Issuer in the data store points to a real identity. (v2.7.x also halted on the literal `"local"`; v2.8.1 removed `"local"` from the identity chain entirely — providers now derive `id` from `$WAGGLE_USER_ID` → `$USER` → `"unknown"`, so the only remaining anonymous case is `"unknown"`.)
 
 The Notion provider does not need this check because Notion's API binds `created_by` to the API token owner, which is always a real user.
 
 ### Write-once enforcement
 
-Notion's `created_by` is read-only after creation. SQLite/Turso providers MUST NOT include `issuer` in their Update Task templates. Delegation (`assigning-to-others` / `delegating-tasks`) updates `Assignee` but never touches `Issuer`.
+Notion's `created_by` is read-only after creation. SQL-based providers (Turso) MUST NOT include `issuer` in their Update Task templates. Delegation (`assigning-to-others` / `delegating-tasks`) updates `Assignee` but never touches `Issuer`.
 
 ### Filtering by Issuer
 
 Notion's API filters `created_by` columns using the `created_by:{contains: <user_id>}` operator (this is distinct from the `people` operator used for `person` columns — the operator key matches the column type). The notion-provider filter recipes in v2.8.1 use this syntax.
 
-SQLite/Turso providers filter via `WHERE issuer = '<user_id>'` for exact match (the column is now a single-value `TEXT`, not a JSON array, so the v2.7.x `LIKE '%<user_id>%'` pattern is unnecessary).
+SQL-based providers (Turso) filter via `WHERE issuer = '<user_id>'` for exact match (the column is now a single-value `TEXT`, not a JSON array, so the v2.7.x `LIKE '%<user_id>%'` pattern is unnecessary).
 
 ## Subtask Hierarchy
 
@@ -439,7 +438,7 @@ A Waggle provider is any backend that implements the following operations:
 
 ### Provider Registration
 
-Providers are delivered as separate plugins (e.g., waggle-notion, waggle-sqlite, waggle-turso). Detection looks for a `{provider}-provider` skill in the session's skill list, then in `installed_plugins.json`. See the detecting-provider skill for the detection algorithm.
+Providers are delivered as separate plugins (e.g., waggle-notion, waggle-turso). Detection looks for a `{provider}-provider` skill in the session's skill list, then in `installed_plugins.json`. See the detecting-provider skill for the detection algorithm.
 
 ## Where Tasks Run
 

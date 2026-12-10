@@ -177,7 +177,7 @@ When generating the dispatch prompt for each task, replace the `<ON_COMPLETION_B
 1. Read the "On Completion Template" section from the provider SKILL.md (already loaded in conversation context)
 2. Replace placeholders in the template with actual values:
    - `<task_id>` → the actual task page ID / row ID
-   - `<db_path>` → the actual database path (SQLite/Turso providers)
+   - `<db_path>` → the actual database path (SQL-based providers such as Turso)
    - Provider-specific script paths (e.g. Turso's exec helper) are the provider's responsibility: the provider's On Completion Template documents any `${CLAUDE_SKILL_DIR}` substitutions the dispatcher must resolve. To obtain each absolute path, run the **printing** variant of the resolver — the one that ends in `printf '%s\n' "$SKILL_DIR/$SCRIPT"` rather than in an invocation — and capture its stdout. The `provider-contract` skill defines it under § Resolving the Skill Directory. Do not run the ordinary resolver block for this: it ends by executing the script, and its shell variables are gone once that Bash call exits, so there is nothing left to read the path out of. If it exits non-zero, the path is unresolved — do not emit a template.
 3. Inject the rendered block into the dispatch prompt, replacing `<ON_COMPLETION_BLOCK>`
 4. **All paths MUST be absolute** — no `${CLAUDE_SKILL_DIR}`, no `${CLAUDE_PLUGIN_ROOT}`, and no `$SKILL_DIR` or `$SCRIPT` reference should remain in the final dispatch prompt. `$SKILL_DIR` is a shell variable of the *dispatcher's* resolver block; a dispatched agent runs in its own session where that variable is unset, so leaving it in silently expands to an empty path.

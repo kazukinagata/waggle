@@ -23,8 +23,10 @@ Look in the list of skills available to this session (the skill listing in the s
 prompt or system reminders, including an `<available_skills>` block where there is one) for
 skills named, with or without a `waggle-{provider}:` plugin prefix:
 - `notion-provider` → `active_provider = "notion"`
-- `sqlite-provider` → `active_provider = "sqlite"`
 - `turso-provider` → `active_provider = "turso"`
+
+A `sqlite-provider` skill is not a match: waggle no longer supports the SQLite provider
+(see Step 3).
 
 If 1 match → skip to Step 5.
 If 2+ matches → Step 4 (conflict resolution).
@@ -34,9 +36,8 @@ If 0 matches → Step 2.
 
 Some sessions do not list plugin skills up front. Read
 `~/.claude/plugins/installed_plugins.json` (via Bash: `cat ~/.claude/plugins/installed_plugins.json 2>/dev/null`)
-and find keys matching `waggle-notion@*`, `waggle-sqlite@*`, or `waggle-turso@*`:
+and find keys matching `waggle-notion@*` or `waggle-turso@*`:
 - `waggle-notion` → `active_provider = "notion"`
-- `waggle-sqlite` → `active_provider = "sqlite"`
 - `waggle-turso` → `active_provider = "turso"`
 
 Do NOT extract `installPath` or derive path variables — path resolution is handled by the Skill tool in Step 6.
@@ -49,9 +50,13 @@ Otherwise → skip to Step 5.
 ## Step 3: No Provider Found
 
 Error — inform the user:
-> "No waggle provider plugin found. Install one: waggle-notion, waggle-sqlite, or waggle-turso."
+> "No waggle provider plugin found. Install one: waggle-notion or waggle-turso."
 
-Then stop.
+If a `sqlite-provider` skill or a `waggle-sqlite@*` key was seen, say instead:
+> "waggle no longer supports the SQLite provider (waggle-sqlite). Its database file is not
+> read. Install waggle-notion or waggle-turso and run setup again."
+
+Then stop. Do not load the SQLite provider's skill.
 
 ## Step 4: Conflict Resolution
 
@@ -64,13 +69,11 @@ If multiple provider plugins are detected:
 Before loading the provider:
 - **Notion**: verify `notion-*` MCP tools are available. If not → "waggle-notion is installed but Notion MCP server is not configured. Run 'setup notion' to configure."
 - **Turso**: verify `TURSO_URL` and `TURSO_AUTH_TOKEN` env vars are set. If not → "TURSO_URL and TURSO_AUTH_TOKEN must be set. Run 'setup turso' to configure."
-- **SQLite**: verify `sqlite3` is on the shell's PATH (`command -v sqlite3`). If not → "The SQLite provider needs the `sqlite3` command, which this session's shell does not have. Use waggle-notion here, or run waggle where `sqlite3` is installed."
 
 ## Step 6: Load Provider SKILL.md
 
 Load the provider skill using the Skill tool:
 - Notion: `waggle-notion:notion-provider`
-- SQLite: `waggle-sqlite:sqlite-provider`
 - Turso: `waggle-turso:turso-provider`
 
 **REQUIRED — Load this skill now via the Skill tool.**

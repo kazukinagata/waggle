@@ -11,7 +11,7 @@
     {
       "name": "waggle",
       "source": "./core",
-      "description": "AI-native task management for agents and humans. Natural language CRUD and autonomous task execution. Requires a provider plugin: waggle-notion, waggle-sqlite, or waggle-turso.",
+      "description": "AI-native task management for agents and humans. Natural language CRUD and autonomous task execution. Requires a provider plugin: waggle-notion or waggle-turso.",
       "license": "MIT",
       "category": "productivity",
       "tags": ["tasks", "agent", "ai-native", "headless"]
@@ -23,14 +23,6 @@
       "license": "MIT",
       "category": "productivity",
       "tags": ["notion", "provider"]
-    },
-    {
-      "name": "waggle-sqlite",
-      "source": "./providers/sqlite",
-      "description": "SQLite provider for waggle. Local zero-config task management.",
-      "license": "MIT",
-      "category": "productivity",
-      "tags": ["sqlite", "provider", "local"]
     },
     {
       "name": "waggle-turso",
