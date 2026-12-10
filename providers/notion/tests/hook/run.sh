@@ -6,9 +6,9 @@
 # the Waggle Tasks data source without a fetch. It is replaced by a non-blocking
 # SessionStart hook (session-guidance.sh) that injects standing guidance.
 #
-# This suite asserts: the script emits a well-formed SessionStart decision, embeds the
-# Tasks data-source id only when WAGGLE_NOTION_TASKS_DB_ID is set, fails open on bad
-# input, the hooks.json wrapper fails open on an unresolved CLAUDE_PLUGIN_ROOT, and the
+# This suite asserts: the script emits a well-formed SessionStart decision, does not read
+# the legacy WAGGLE_NOTION_TASKS_DB_ID variable (the Waggle Config page is the only source
+# of the database IDs), fails open on bad input, the hooks.json wrapper fails open on an unresolved CLAUDE_PLUGIN_ROOT, and the
 # SessionStart matcher fires on the intended sources.
 #
 # Exit 0 only if every case passes.
@@ -36,21 +36,19 @@ assert_session_json() {
 
 echo "== session-guidance.sh =="
 
-# 1. With the env var: valid SessionStart JSON, and the id is embedded.
-OUT="$(printf '%s' '{"source":"startup"}' | WAGGLE_NOTION_TASKS_DB_ID=ds-1234 bash "$SCRIPT" 2>/dev/null)"
-assert_session_json "env-set: well-formed SessionStart context" "$OUT"
-if printf '%s' "$OUT" | jq -er '.hookSpecificOutput.additionalContext | test("ds-1234")' >/dev/null 2>&1; then
-  ok "env-set: data source id embedded"; else bad "env-set: id NOT embedded: $OUT"; fi
+# 1. Well-formed SessionStart context.
+OUT="$(printf '%s' '{"source":"startup"}' | env -u WAGGLE_NOTION_TASKS_DB_ID bash "$SCRIPT" 2>/dev/null)"
+assert_session_json "well-formed SessionStart context" "$OUT"
 
 # 1b. The guidance carries the reviewing-quality bypass-prevention clause (Ready+ promotions).
 if printf '%s' "$OUT" | jq -er '.hookSpecificOutput.additionalContext | test("reviewing-quality") and test("Ready\\+")' >/dev/null 2>&1; then
   ok "guidance: reviewing-quality + Ready+ clause present"; else bad "guidance: missing reviewing-quality/Ready+ clause: $OUT"; fi
 
-# 2. Without the env var: still valid, but the id must be absent.
-OUT="$(printf '%s' '{"source":"compact"}' | env -u WAGGLE_NOTION_TASKS_DB_ID bash "$SCRIPT" 2>/dev/null)"
-assert_session_json "env-unset: well-formed SessionStart context" "$OUT"
-if printf '%s' "$OUT" | jq -er '.hookSpecificOutput.additionalContext | test("data source id")' >/dev/null 2>&1; then
-  bad "env-unset: id leaked: $OUT"; else ok "env-unset: no id in context"; fi
+# 2. The legacy env var is ignored: the output is the same with it set, and its value
+#    does not appear (the Waggle Config page is the only source of the database IDs).
+OUT_SET="$(printf '%s' '{"source":"startup"}' | WAGGLE_NOTION_TASKS_DB_ID=ds-1234 bash "$SCRIPT" 2>/dev/null)"
+if [ "$OUT_SET" = "$OUT" ] && ! printf '%s' "$OUT_SET" | grep -q 'ds-1234'; then
+  ok "legacy env var ignored"; else bad "legacy env var changed the output: $OUT_SET"; fi
 
 # 3. The script reads no stdin (jq -n / null input): arbitrary stdin is ignored and it
 #    still exits 0 with valid JSON.

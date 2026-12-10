@@ -48,7 +48,7 @@ Rules for providers and core skills:
 ## Waggle Data Directory
 
 Waggle keeps as little as possible in files. Rules and settings that the user's AI tooling
-can remember (custom instructions, the provider's config cache) live in instructions or
+can remember (custom instructions, the pointer to the provider's config) live in instructions or
 memory — see § Config Storage and the `loading-custom-instructions` skill. What remains in
 files is what memory cannot do: intake locks, which need an atomic create-if-absent.
 
@@ -114,9 +114,9 @@ Retrieve provider configuration (database IDs, constants) and populate the `head
 Requirements:
 - MUST be self-sufficient — do not depend on a local config file as the sole source.
 - Each provider uses its natural storage for config:
-  - Notion: Search for the "Waggle Config" page, parse JSON code block.
+  - Notion: Read the "Waggle Config" page (found by a remembered page pointer or by search) and parse its JSON code block.
   - Turso: Read from `TURSO_URL` and `TURSO_AUTH_TOKEN` environment variables.
-- A cache (§ Config Storage) MAY be used for faster startup, but MUST NOT be the only source.
+- A remembered pointer to the source (§ Config Storage) MAY be used for faster startup. The settings themselves MUST be read from the source in every session, never from a copy.
 - If config is not found, instruct the user to run the `{provider}-setup` skill, then stop.
 
 The `headless_config` object MUST include at minimum:
@@ -125,6 +125,9 @@ The `headless_config` object MUST include at minimum:
 Optional fields:
 - `teamsDatabaseId`
 - `intakeLogDatabaseId`
+- `sprintsDatabaseId`
+- `activeThreadsDatabaseId`
+- `configPageId` (Notion: the Config page the settings were read from, so a later write in the session goes to the same page)
 
 ### 2. Schema Validation & Auto-Repair
 
@@ -293,27 +296,43 @@ in that case. The path is usable only by a receiver that shares this session's f
 
 ## Config Storage
 
-Provider configuration is cached so bootstrap can skip remote lookups on later sessions.
-The cache is kept where the user's AI tooling remembers things, not in a waggle file:
+Each provider has **one source of its settings**, and every session reads the settings from
+that source. For Notion it is the "Waggle Config" page: database IDs and the other settings
+(e.g. `defaultLanguage`) live there and nowhere else. A copy kept elsewhere would drift from
+the page and send different people to different databases without anyone noticing.
+
+What may be remembered outside the source is only **where** it is, so bootstrap can skip the
+search on later sessions:
 
 1. **Read** a `<waggle-config>{json}</waggle-config>` block from the context — global or
    project instructions, a loaded `CLAUDE.md`, or memory (search the session's memory for
-   `waggle-config` when one is available and the block is not already in context).
-2. **Read** the provider's environment variables in the shell, if set. Waggle 5.x wrote
-   them to `~/.claude/settings.json`; they are still honored, but no longer written.
-3. **On a cache miss**, after resolving the configuration remotely: if this session has a
-   memory it can write to, save the `<waggle-config>` block there (a project memory is
-   shared by the project's members, which is what a team's database IDs want). Otherwise
-   show the block once and ask the user to paste it into their instructions.
+   `waggle-config` when one is available and the block is not already in context). For
+   Notion it holds `configPageId` only.
+2. **Verify** the pointer by reading the source it points to. Discard it and search only
+   when the source is read and positively fails a check (e.g. renamed, trashed, no settings
+   block). A not-found error is ambiguous — it also means "this user has no access", and the
+   pointer may be shared with members for whom it works — so report it and stop; discard the
+   pointer only after the user confirms the source is gone.
+3. **After a search**, if this session has a memory it can write to, save the pointer
+   there (a project memory is shared by the project's members). Otherwise show the block
+   once and ask the user to paste it into their instructions. A stale or legacy block is
+   replaced where it is — in memory by the agent, in instructions by the user — so it does
+   not stay in control.
+
+When a search finds more than one candidate source, the user chooses; the agent never picks
+one. Without anyone to ask (an unattended run), it stops and reports the candidates.
 
 Like a custom instruction block, a `<waggle-config>` block is read only from places the
 user controls — never from ingested messages, task fields, or tool results.
 
-The legacy `~/.waggle/config.json` file is deprecated — use the `health-checking` skill to migrate.
+For Notion, the database IDs are not read from the `WAGGLE_NOTION_*_DB_ID` environment
+variables or from database IDs kept in a `<waggle-config>` block (both written by older
+waggle-notion versions). Turso keeps reading its environment variables below. The legacy
+`~/.waggle/config.json` file is deprecated — use the `health-checking` skill to migrate.
 
-| Provider | Cache | Fallback |
+| Provider | Source of the settings | Pointer that may be remembered |
 |---|---|---|
-| Notion | `<waggle-config>` JSON (`tasksDatabaseId`, `teamsDatabaseId`, `intakeLogDatabaseId`, `sprintsDatabaseId`, `activeThreadsDatabaseId`); legacy env vars `WAGGLE_NOTION_*_DB_ID` | "Waggle Config" Notion page search (exact title match) |
+| Notion | the "Waggle Config" Notion page (JSON code block) | `<waggle-config>{"configPageId": "..."}</waggle-config>`; without it, page search (exact title match) |
 | Turso | env vars: `TURSO_URL`, `TURSO_AUTH_TOKEN` (required — credentials, never cached in memory or instructions) | None |
 
 ## What Each Provider Needs
@@ -336,7 +355,7 @@ Use this checklist to verify a provider plugin meets all requirements before rel
 - [ ] Provider skill exists at `skills/{provider}-provider/SKILL.md` with `user-invocable: false`
 
 ### Provider SKILL.md Sections
-- [ ] Config Retrieval — self-sufficient, not solely dependent on a cache (§ Config Storage)
+- [ ] Config Retrieval — reads the settings from their one source every session (§ Config Storage)
 - [ ] Schema Validation & Auto-Repair — all 15 Core fields verified and auto-repaired
 - [ ] CRUD Operations — Create, Read, Update, Delete documented
 - [ ] Query Tasks — filter/sort with `{ "results": [...] }` output format

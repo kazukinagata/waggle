@@ -4,6 +4,25 @@ All notable changes to the Waggle project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## Unreleased — the Waggle Config page is the only source of the Notion settings
+
+- **`waggle-notion`**: every session reads the database IDs and other settings from the Waggle Config page.
+  - Outside Notion, waggle remembers only where the page is: a `<waggle-config>{"configPageId": "..."}</waggle-config>`
+    block in memory or instructions. It is checked on every read (title, not trashed, a JSON block with
+    `tasksDatabaseId`); a stale pointer falls back to the search.
+  - Database IDs kept in an older `<waggle-config>` block, and the `WAGGLE_NOTION_*_DB_ID` environment variables,
+    are no longer read. A block with database IDs triggers a one-time note and is replaced by the pointer after the
+    next search. The SessionStart guidance hook no longer reads `WAGGLE_NOTION_TASKS_DB_ID`.
+    **Action after upgrading:** replace a `<waggle-config>` block with database IDs in your instructions by the
+    pointer block waggle shows. Until you do, each session searches for the page and asks you once to replace it.
+  - When more than one page is titled `Waggle Config`, the user chooses, seeing each page's URL, parent, and who
+    created and last edited it and when. Waggle never picks one; an unattended run stops and lists them. Setup does
+    the same.
+- **`waggle`**: `provider-contract` § Config Storage now says each provider has one source of its settings, and only a
+  pointer to it may be remembered. `health-checking` no longer copies the Notion IDs from `~/.waggle/config.json`.
+- New evals `config-ignores-legacy-ids`, `config-pointer-used`, `config-duplicate-pages-asks`; the
+  `detect-provider-from-skill-list` eval now uses a page pointer.
+
 ## Unreleased — bundled scripts run from the substituted skill path
 
 Targets `waggle` 6.1 (with `waggle-notion` / `waggle-turso` patch releases); version numbers are set when
