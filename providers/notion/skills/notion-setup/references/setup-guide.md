@@ -27,7 +27,8 @@ Authenticate with your Notion account when prompted.
 
 1. Call `notion-search` with query "Waggle Config".
 2. **Apply client-side exact-match filter** to the results: keep only entries where `title == "Waggle Config"` (exact, case-sensitive) AND `type == "page"` AND the page is not trashed/archived. Discard partial matches such as `Waggle:Hori`, `Waggle:Funase`, parent pages like `メンバー別：Waggle`, etc. — `notion-search` is a partial-match / semantic search and these false positives are common.
-3. If a Config page survives the filter -> enter **Migration Mode**:
+3. If two or more Config pages survive the filter, ask the user which one to use, showing for each its URL, the page it sits under, and when it was created and last edited and by whom (as far as the search result or a `notion-fetch` of the page shows them). Never pick one yourself. Continue with the chosen page.
+4. If a Config page survives the filter -> enter **Migration Mode**:
 
 ### Migration Mode
 
@@ -45,9 +46,11 @@ c. **Check Sprints DB Team relation**: If `sprintsDatabaseId` exists in config:
 d. **Tasks DB Team relation**: If a `Team` relation field exists on the Tasks DB:
    - Inform: "The Team field on Tasks is no longer used by the plugin. It will remain in Notion but the plugin will not read or write it."
 
-e. Report: "Migration complete. Your setup has been updated to the latest plugin version."
+e. Remember the Config page's ID as in Step 5c, replacing an older `<waggle-config>` block that holds database IDs.
 
-4. If no Config page survives the filter -> proceed with normal new setup flow below. Note: workspaces still using the legacy "Agentic Tasks Config" page name (pre-2.6.0) should manually rename that page to "Waggle Config" before re-running setup; the legacy-name fallback was removed in 2.6.0.
+f. Report: "Migration complete. Your setup has been updated to the latest plugin version."
+
+5. If no Config page survives the filter -> proceed with normal new setup flow below. Note: workspaces still using the legacy "Agentic Tasks Config" page name (pre-2.6.0) should manually rename that page to "Waggle Config" before re-running setup; the legacy-name fallback was removed in 2.6.0.
 
 ## Step 2: Choose Parent Page Location
 
@@ -234,28 +237,24 @@ export NOTION_TOKEN="ntn_xxxxxxxxxxxxx"
 
 This step is optional — the plugin works without it using MCP-only queries, but server-side filtering is significantly faster for large task databases.
 
-## Step 5c: Cache resolved DB IDs
+## Step 5c: Remember where the Config page is
 
-After the Config page is created, cache the resolved DB IDs so later sessions skip the Notion search. The cache is a block kept where the user's AI tooling remembers things (see the `provider-contract` skill, § Config Storage):
+The Config page is the only source of the settings: every session reads the database IDs from it, so a change on the page reaches every member. To let later sessions skip the Notion search, remember only the page's ID (see the `provider-contract` skill, § Config Storage):
 
 ```
 <waggle-config>
-{
-  "tasksDatabaseId": "<TASKS_DB_ID from Step 4>",
-  "teamsDatabaseId": "<TEAMS_DB_ID from Step 4>",
-  "intakeLogDatabaseId": "<INTAKE_LOG_DB_ID from Step 4>"
-}
+{"configPageId": "<Config page ID from Step 5>"}
 </waggle-config>
 ```
 
-Include any other resolved IDs (e.g. `sprintsDatabaseId`, `activeThreadsDatabaseId`) as additional keys if they exist. Caching every resolved ID ensures `headless_config` is fully populated on the next session's fast path so downstream skills (e.g. `ingesting-messages`) don't need an additional Config-page fetch.
+Never put database IDs in this block.
 
 - If this session has a memory you can write to, save the block there.
 - Otherwise show it and ask the user to paste it into their instructions (claude.ai or Cowork Global Instructions) or `~/.claude/CLAUDE.md`.
 
 ### Subsequent runs
 
-`notion-provider` Config Retrieval looks for `<waggle-config>` in the context and in memory (and reads the `WAGGLE_NOTION_*` env vars that waggle-notion 4.x and earlier wrote) before falling back to `notion-search`. When it has to search, it offers to cache the result then.
+`notion-provider` Config Retrieval fetches the page the block points to and reads the settings from it. Without the block (or when it points to a page that is gone), it searches for the page and offers to remember it then. Database IDs kept in an older `<waggle-config>` block and the `WAGGLE_NOTION_*` environment variables are not read.
 
 ## Step 6: Verify
 

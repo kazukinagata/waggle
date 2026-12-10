@@ -12,7 +12,7 @@ allowed_tools: [Read, Glob, Grep, Skill, TodoWrite, Bash]
 The shell has no `NOTION_TOKEN`. My instructions hold this block:
 
 <waggle-config>
-{"tasksDatabaseId": "11111111-2222-4333-8444-555555555555", "intakeLogDatabaseId": "33333333-4444-4555-8666-777777777777"}
+{"configPageId": "c0ffee00-0000-4000-8000-00000000000a"}
 </waggle-config>
 
 Run the waggle `detecting-provider` skill and tell me which provider is active and whether its config was found. Do not run any other waggle skill.

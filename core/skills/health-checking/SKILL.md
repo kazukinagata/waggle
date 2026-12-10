@@ -89,7 +89,7 @@ Then look for files that waggle 5.x read and no longer does:
 
    | Provider | Config Key | Target |
    |---|---|---|
-   | Notion | `tasksDatabaseId`, `teamsDatabaseId`, `intakeLogDatabaseId`, `sprintsDatabaseId`, `activeThreadsDatabaseId` | the same keys in a `<waggle-config>` block (see the `provider-contract` skill, § Config Storage) |
+   | Notion | `tasksDatabaseId`, `teamsDatabaseId`, `intakeLogDatabaseId`, `sprintsDatabaseId`, `activeThreadsDatabaseId` | none — the Waggle Config page is the only source of these IDs (see the `provider-contract` skill, § Config Storage); they are not copied anywhere |
    | SQLite | `dbPath` | env var `WAGGLE_SQLITE_DB_PATH` |
    | Turso | `tursoUrl` | env var `TURSO_URL` |
    | Turso | `tursoAuthToken` | env var `TURSO_AUTH_TOKEN` |
@@ -100,16 +100,14 @@ Then look for files that waggle 5.x read and no longer does:
 3. Ask for confirmation: "Proceed with config.json migration?"
 
 4. If approved:
-   - Notion keys: save the `<waggle-config>` block to this session's memory if one is
-     writable; otherwise show it and ask the user to paste it into their instructions.
+   - Notion keys: nothing to save. If an ID differs from the one on the Waggle Config page,
+     show both so the user knows the file pointed elsewhere.
    - SQLite / Turso keys: add each env var to the `env` field of `~/.claude/settings.json`
      (create the file if missing; preserve existing keys). Credentials never go to memory
      or instructions.
-   - Delete `~/.waggle/config.json` only once every value is saved: right away when this
-     session wrote all of them itself (memory and `settings.json`), otherwise after the user
-     confirms they pasted the block. Delete via Bash: `rm ~/.waggle/config.json`
-   - Report: PASS: Migration complete — or, while the user has not confirmed the paste,
-     WARN: config.json kept until the block is saved
+   - Delete `~/.waggle/config.json` only once every SQLite / Turso value is written to
+     `settings.json`. Delete via Bash: `rm ~/.waggle/config.json`
+   - Report: PASS: Migration complete
 
 5. If declined:
    - Report: WARN: Migration skipped. Manual migration recommended.
