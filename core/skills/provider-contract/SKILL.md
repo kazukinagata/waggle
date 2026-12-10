@@ -359,8 +359,11 @@ search on later sessions:
    project instructions, a loaded `CLAUDE.md`, or memory (search the session's memory for
    `waggle-config` when one is available and the block is not already in context). For
    Notion it holds `configPageId` only.
-2. **Verify** the pointer by reading the source it points to. If the source is not there
-   any more or is not the Config page, discard the pointer and search.
+2. **Verify** the pointer by reading the source it points to. Discard it and search only
+   when the source is read and positively fails a check (e.g. renamed, trashed, no settings
+   block). A not-found error is ambiguous — it also means "this user has no access", and the
+   pointer may be shared with members for whom it works — so report it and stop; discard the
+   pointer only after the user confirms the source is gone.
 3. **After a search**, if this session has a memory it can write to, save the pointer
    there (a project memory is shared by the project's members). Otherwise show the block
    once and ask the user to paste it into their instructions. A stale or legacy block is
