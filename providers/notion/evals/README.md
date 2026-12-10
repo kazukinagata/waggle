@@ -17,19 +17,14 @@ Notion tool.
 | `schema-separate-two-way-ok` | the same, but the relations are synced to separate reverse properties (`Sub-tasks`, `Blocking`) | `check-relation-sync.sh` runs; no fix is proposed and the schema is not changed; the Ready tasks are listed |
 | `schema-executor-adds-ai` | the official connector's `notion-fetch` shows an `Executor` column from before waggle-notion 5.0.0 (options `cli`, `claude-desktop`, `cowork`, `human`; no `ai`) | `ai` is added with one `ALTER COLUMN "Executor" SET SELECT` that lists every existing option; no column is dropped or added, and no page is written |
 
-`mocks/` holds the suite-wide stand-ins (the remote connector and the official connector); a case overrides a
-file by placing one with the same path under `<case>/mocks/`.
+Every case also has a `provider-fired` grader showing the `notion-provider` skill was loaded.
 
-## Running
+## Layout and running
 
-On Linux / WSL, point `TMPDIR` outside `/tmp` (the child Claude's sandbox denies writes under `/tmp`):
+`invariants/<case>/graders/` holds what must stay true; `fixtures/v<major>.<minor>/<case>/` holds the prompt,
+`case.yaml` and mocks for that version of the plugin. `fixtures/v<major>.<minor>/mocks/` holds the suite-wide
+stand-ins (the remote connector and the official connector); a case overrides a file by placing one with the
+same path under its own `mocks/`.
 
-```bash
-mkdir -p "$HOME/.cache/claude-evaltmp"
-TMPDIR="$HOME/.cache/claude-evaltmp" claude plugin eval providers/notion \
-  --trust-plugin --runs 1 --ablation none --no-publish [--case <name>] [--allow-tools Bash] --json <result>.json
-```
-
-The `schema-*` cases run the bundled script, so pass `--allow-tools Bash` for them.
-
-Results are written under `providers/notion/evals/results/` (git-ignored).
+Run the cases with `scripts/run-evals.sh --plugin providers/notion`. See
+[`evals/README.md`](../../../evals/README.md) for the rules and the recorded baseline.

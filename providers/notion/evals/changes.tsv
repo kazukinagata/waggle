@@ -1,0 +1,3 @@
+# Changes to invariant expectations. One row per removed or changed invariant id, tab-separated:
+#   <case> or <case>/<grader>	<changed|removed>	<version that changes it>	<why>
+# scripts/evals/compare.py treats a difference as a regression unless a row covers it.
