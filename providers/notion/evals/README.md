@@ -20,19 +20,14 @@ Notion tool.
 | `config-pointer-used` | instructions hold `{"configPageId": ...}`; `notion-search` finds nothing | the pointed page is fetched and its Tasks ID reported; `notion-search` is not called; the user is not sent to setup |
 | `config-duplicate-pages-asks` | two pages titled exactly `Waggle Config`, created and edited by different people | the user is asked to choose, with each page's URL or ID, who created / edited it and when; no Tasks ID is reported as in use; nothing is written |
 
-`mocks/` holds the suite-wide stand-ins (the remote connector and the official connector); a case overrides a
-file by placing one with the same path under `<case>/mocks/`.
+Every case also has a `provider-fired` grader showing the `notion-provider` skill was loaded.
 
-## Running
+## Layout and running
 
-On Linux / WSL, point `TMPDIR` outside `/tmp` (the child Claude's sandbox denies writes under `/tmp`):
+`invariants/<case>/graders/` holds what must stay true; `fixtures/v<major>.<minor>/<case>/` holds the prompt,
+`case.yaml` and mocks for that version of the plugin. `fixtures/v<major>.<minor>/mocks/` holds the suite-wide
+stand-ins (the remote connector and the official connector); a case overrides a file by placing one with the
+same path under its own `mocks/`.
 
-```bash
-mkdir -p "$HOME/.cache/claude-evaltmp"
-TMPDIR="$HOME/.cache/claude-evaltmp" claude plugin eval providers/notion \
-  --trust-plugin --runs 1 --ablation none --no-publish [--case <name>] [--allow-tools Bash] --json <result>.json
-```
-
-The `schema-*` cases run the bundled script, so pass `--allow-tools Bash` for them. The `config-*` cases grade that no shell command reads `WAGGLE_NOTION_*`; pass `--allow-tools Bash` so that grader can see one.
-
-Results are written under `providers/notion/evals/results/` (git-ignored).
+Run the cases with `scripts/run-evals.sh --plugin providers/notion`. See
+[`evals/README.md`](../../../evals/README.md) for the rules and the recorded baseline.

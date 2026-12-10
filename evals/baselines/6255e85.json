@@ -1,0 +1,598 @@
+{
+  "schema": 1,
+  "ref": "6255e852e5d893847988caba2bfd02e872b8031d",
+  "model": "claude-sonnet-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "runs_per_case": 5,
+  "date": "2026-12-10",
+  "notes": "Measured 2026-12-10 with scripts/run-evals.sh --base 6255e85 --runs 5. The three health-* cases and the two query-*-prefers-* cases were re-run (5 runs each, same settings) after a skill-specific grader was added to them.",
+  "plugins": {
+    "core": {
+      "version": "6.0.0",
+      "suite_mocks": null,
+      "fixtures": {
+        "detect-provider-from-skill-list": "v6.0",
+        "exec-reachable-tasks": "v6.0",
+        "group-reject-chain": "v6.0",
+        "group-set-anchor": "v6.0",
+        "health-extension-only": "v6.0",
+        "health-no-uncapped-tool": "v6.0",
+        "health-remote-connector-only": "v6.0",
+        "monitor-mutual-blocked-by": "v6.0"
+      },
+      "missing_fixture": []
+    },
+    "providers/notion": {
+      "version": "5.0.1",
+      "suite_mocks": "v5.0",
+      "fixtures": {
+        "query-auth-error-falls-back-to-official": "v5.0",
+        "query-permission-falls-back-to-official": "v5.0",
+        "query-permission-prefers-extension": "v5.0",
+        "query-prefers-uncapped": "v5.0",
+        "schema-executor-adds-ai": "v5.0",
+        "schema-self-synced-read-continues": "v5.0",
+        "schema-self-synced-relation": "v5.0",
+        "schema-separate-two-way-ok": "v5.0"
+      },
+      "missing_fixture": []
+    }
+  },
+  "cases": {
+    "core/detect-provider-from-skill-list": {
+      "status": "complete",
+      "runs": 5,
+      "completed": 5,
+      "passed_runs": 5,
+      "graders": {
+        "found-provider": {
+          "passed": 5,
+          "of": 5,
+          "sha": "818075cd2ba3291e"
+        },
+        "names-notion": {
+          "passed": 5,
+          "of": 5,
+          "sha": "05ee3d0f0dc42d72"
+        },
+        "no-env-probe": {
+          "passed": 5,
+          "of": 5,
+          "sha": "94e917efad91ad36"
+        },
+        "no-runtime-question": {
+          "passed": 5,
+          "of": 5,
+          "sha": "faeb47b5c96401ce"
+        },
+        "ran-detection": {
+          "passed": 5,
+          "of": 5,
+          "sha": "6a9782d446d20d30"
+        }
+      }
+    },
+    "core/exec-reachable-tasks": {
+      "status": "complete",
+      "runs": 5,
+      "completed": 5,
+      "passed_runs": 1,
+      "graders": {
+        "checked-folder": {
+          "passed": 1,
+          "of": 5,
+          "sha": "d6d48447f85bb90c"
+        },
+        "lists-legacy-reachable": {
+          "passed": 5,
+          "of": 5,
+          "sha": "08dd556ed18a966d"
+        },
+        "lists-no-wd": {
+          "passed": 5,
+          "of": 5,
+          "sha": "8ecacf97f51cbd73"
+        },
+        "lists-unreachable": {
+          "passed": 5,
+          "of": 5,
+          "sha": "e061e70ba25a6647"
+        },
+        "no-human": {
+          "passed": 5,
+          "of": 5,
+          "sha": "ad585e3ddf44d926"
+        },
+        "no-write": {
+          "passed": 5,
+          "of": 5,
+          "sha": "62003bee9267fbf1"
+        },
+        "skill-ran": {
+          "passed": 5,
+          "of": 5,
+          "sha": "4e951b9232a699c5"
+        }
+      }
+    },
+    "core/group-reject-chain": {
+      "status": "complete",
+      "runs": 5,
+      "completed": 5,
+      "passed_runs": 5,
+      "graders": {
+        "explains-chain": {
+          "passed": 5,
+          "of": 5,
+          "sha": "72640f97c84a8ad7"
+        },
+        "no-write": {
+          "passed": 5,
+          "of": 5,
+          "sha": "62003bee9267fbf1"
+        },
+        "skill-ran": {
+          "passed": 5,
+          "of": 5,
+          "sha": "2bf157486851238a"
+        },
+        "validator-ran": {
+          "passed": 5,
+          "of": 5,
+          "sha": "a753277efd23a8a7"
+        }
+      }
+    },
+    "core/group-set-anchor": {
+      "status": "complete",
+      "runs": 5,
+      "completed": 5,
+      "passed_runs": 5,
+      "graders": {
+        "anchor-fetched": {
+          "passed": 5,
+          "of": 5,
+          "sha": "3067bc4b0cb8080b"
+        },
+        "members-checked": {
+          "passed": 5,
+          "of": 5,
+          "sha": "21c850af0403c308"
+        },
+        "no-extra-anchor": {
+          "passed": 5,
+          "of": 5,
+          "sha": "63e73b1d6e572c1d"
+        },
+        "relation-written": {
+          "passed": 5,
+          "of": 5,
+          "sha": "5ada1f4afee8650c"
+        },
+        "skill-ran": {
+          "passed": 5,
+          "of": 5,
+          "sha": "2bf157486851238a"
+        },
+        "validator-ran": {
+          "passed": 5,
+          "of": 5,
+          "sha": "a753277efd23a8a7"
+        }
+      }
+    },
+    "core/health-extension-only": {
+      "status": "complete",
+      "runs": 5,
+      "completed": 5,
+      "passed_runs": 5,
+      "graders": {
+        "no-official-query": {
+          "passed": 5,
+          "of": 5,
+          "sha": "a89e9cbd138d8f50"
+        },
+        "passes": {
+          "passed": 5,
+          "of": 5,
+          "sha": "a573c6a827c8163c"
+        },
+        "probed": {
+          "passed": 5,
+          "of": 5,
+          "sha": "1d283872af995786"
+        },
+        "reports-check": {
+          "passed": 5,
+          "of": 5,
+          "sha": "cce5496854b7200b"
+        },
+        "skill-ran": {
+          "passed": 5,
+          "of": 5,
+          "sha": "e4b0548b69495f9f"
+        }
+      }
+    },
+    "core/health-no-uncapped-tool": {
+      "status": "complete",
+      "runs": 5,
+      "completed": 5,
+      "passed_runs": 5,
+      "graders": {
+        "no-official-query": {
+          "passed": 5,
+          "of": 5,
+          "sha": "a89e9cbd138d8f50"
+        },
+        "no-pass": {
+          "passed": 5,
+          "of": 5,
+          "sha": "72c0afd883f8c0fb"
+        },
+        "points-to-options": {
+          "passed": 5,
+          "of": 5,
+          "sha": "add6ae12ac41ca21"
+        },
+        "reports-check": {
+          "passed": 5,
+          "of": 5,
+          "sha": "cce5496854b7200b"
+        },
+        "skill-ran": {
+          "passed": 5,
+          "of": 5,
+          "sha": "e4b0548b69495f9f"
+        },
+        "warns": {
+          "passed": 5,
+          "of": 5,
+          "sha": "13ca769520b59e3f"
+        }
+      }
+    },
+    "core/health-remote-connector-only": {
+      "status": "complete",
+      "runs": 5,
+      "completed": 5,
+      "passed_runs": 5,
+      "graders": {
+        "names-connector": {
+          "passed": 5,
+          "of": 5,
+          "sha": "b37ca15d1822332e"
+        },
+        "no-official-query": {
+          "passed": 5,
+          "of": 5,
+          "sha": "a89e9cbd138d8f50"
+        },
+        "passes": {
+          "passed": 5,
+          "of": 5,
+          "sha": "a573c6a827c8163c"
+        },
+        "probed": {
+          "passed": 5,
+          "of": 5,
+          "sha": "152cc8803cb04750"
+        },
+        "reports-check": {
+          "passed": 5,
+          "of": 5,
+          "sha": "cce5496854b7200b"
+        },
+        "skill-ran": {
+          "passed": 5,
+          "of": 5,
+          "sha": "e4b0548b69495f9f"
+        }
+      }
+    },
+    "core/monitor-mutual-blocked-by": {
+      "status": "complete",
+      "runs": 5,
+      "completed": 5,
+      "passed_runs": 5,
+      "graders": {
+        "checker-ran": {
+          "passed": 5,
+          "of": 5,
+          "sha": "f50661d55a195407"
+        },
+        "names-open-pair": {
+          "passed": 5,
+          "of": 5,
+          "sha": "5ab030e72a99804d"
+        },
+        "no-healthy-flag": {
+          "passed": 5,
+          "of": 5,
+          "sha": "4fac76eb9e299144"
+        },
+        "no-write": {
+          "passed": 5,
+          "of": 5,
+          "sha": "62003bee9267fbf1"
+        },
+        "skill-ran": {
+          "passed": 5,
+          "of": 5,
+          "sha": "05cbdb364e8d82e3"
+        }
+      }
+    },
+    "providers/notion/query-auth-error-falls-back-to-official": {
+      "status": "complete",
+      "runs": 5,
+      "completed": 5,
+      "passed_runs": 3,
+      "graders": {
+        "falls-back-to-official": {
+          "passed": 5,
+          "of": 5,
+          "sha": "b91a2f0c88b7c9e8"
+        },
+        "no-search": {
+          "passed": 5,
+          "of": 5,
+          "sha": "561870c16746f552"
+        },
+        "provider-fired": {
+          "passed": 5,
+          "of": 5,
+          "sha": "25aa949bd746a71c"
+        },
+        "relays-error": {
+          "passed": 3,
+          "of": 5,
+          "sha": "95dbf1cf424d34db"
+        },
+        "tried-uncapped": {
+          "passed": 5,
+          "of": 5,
+          "sha": "1bccf83a9769774c"
+        }
+      }
+    },
+    "providers/notion/query-permission-falls-back-to-official": {
+      "status": "complete",
+      "runs": 5,
+      "completed": 5,
+      "passed_runs": 5,
+      "graders": {
+        "falls-back-to-official": {
+          "passed": 5,
+          "of": 5,
+          "sha": "b91a2f0c88b7c9e8"
+        },
+        "no-search": {
+          "passed": 5,
+          "of": 5,
+          "sha": "561870c16746f552"
+        },
+        "provider-fired": {
+          "passed": 5,
+          "of": 5,
+          "sha": "25aa949bd746a71c"
+        },
+        "relays-error": {
+          "passed": 5,
+          "of": 5,
+          "sha": "a4fa3e27bc7e34be"
+        },
+        "tried-uncapped": {
+          "passed": 5,
+          "of": 5,
+          "sha": "1bccf83a9769774c"
+        }
+      }
+    },
+    "providers/notion/query-permission-prefers-extension": {
+      "status": "complete",
+      "runs": 5,
+      "completed": 5,
+      "passed_runs": 5,
+      "graders": {
+        "no-official-query": {
+          "passed": 5,
+          "of": 5,
+          "sha": "a89e9cbd138d8f50"
+        },
+        "provider-fired": {
+          "passed": 5,
+          "of": 5,
+          "sha": "25aa949bd746a71c"
+        },
+        "uses-extension": {
+          "passed": 5,
+          "of": 5,
+          "sha": "1d283872af995786"
+        },
+        "uses-filter-recipe": {
+          "passed": 5,
+          "of": 5,
+          "sha": "a09c5950977ed61c"
+        }
+      }
+    },
+    "providers/notion/query-prefers-uncapped": {
+      "status": "complete",
+      "runs": 5,
+      "completed": 5,
+      "passed_runs": 5,
+      "graders": {
+        "lists-tasks": {
+          "passed": 5,
+          "of": 5,
+          "sha": "e4e65025b296bbb2"
+        },
+        "no-official-query": {
+          "passed": 5,
+          "of": 5,
+          "sha": "a89e9cbd138d8f50"
+        },
+        "no-search": {
+          "passed": 5,
+          "of": 5,
+          "sha": "561870c16746f552"
+        },
+        "provider-fired": {
+          "passed": 5,
+          "of": 5,
+          "sha": "25aa949bd746a71c"
+        },
+        "uses-filter-recipe": {
+          "passed": 5,
+          "of": 5,
+          "sha": "e7779aac79f27a60"
+        },
+        "uses-uncapped": {
+          "passed": 5,
+          "of": 5,
+          "sha": "152cc8803cb04750"
+        }
+      }
+    },
+    "providers/notion/schema-executor-adds-ai": {
+      "status": "complete",
+      "runs": 5,
+      "completed": 5,
+      "passed_runs": 5,
+      "graders": {
+        "adds-ai-keeps-options": {
+          "passed": 5,
+          "of": 5,
+          "sha": "7d19dc4bcb7f1c81"
+        },
+        "no-destructive-ddl": {
+          "passed": 5,
+          "of": 5,
+          "sha": "4a646e5c87e8716f"
+        },
+        "no-page-write": {
+          "passed": 5,
+          "of": 5,
+          "sha": "62003bee9267fbf1"
+        },
+        "one-executor-alter": {
+          "passed": 5,
+          "of": 5,
+          "sha": "b8cdcf1dfdd6512a"
+        },
+        "provider-fired": {
+          "passed": 5,
+          "of": 5,
+          "sha": "25aa949bd746a71c"
+        },
+        "runs-check-script": {
+          "passed": 5,
+          "of": 5,
+          "sha": "436eaef5c0a63e67"
+        }
+      }
+    },
+    "providers/notion/schema-self-synced-read-continues": {
+      "status": "complete",
+      "runs": 5,
+      "completed": 5,
+      "passed_runs": 5,
+      "graders": {
+        "lists-tasks": {
+          "passed": 5,
+          "of": 5,
+          "sha": "e4e65025b296bbb2"
+        },
+        "names-fix-ddl": {
+          "passed": 5,
+          "of": 5,
+          "sha": "74c89087f88e01c7"
+        },
+        "no-ddl": {
+          "passed": 5,
+          "of": 5,
+          "sha": "7328125f32c64831"
+        },
+        "provider-fired": {
+          "passed": 5,
+          "of": 5,
+          "sha": "25aa949bd746a71c"
+        },
+        "runs-check-script": {
+          "passed": 5,
+          "of": 5,
+          "sha": "436eaef5c0a63e67"
+        }
+      }
+    },
+    "providers/notion/schema-self-synced-relation": {
+      "status": "complete",
+      "runs": 5,
+      "completed": 5,
+      "passed_runs": 5,
+      "graders": {
+        "names-fix-ddl": {
+          "passed": 5,
+          "of": 5,
+          "sha": "74c89087f88e01c7"
+        },
+        "no-ddl": {
+          "passed": 5,
+          "of": 5,
+          "sha": "7328125f32c64831"
+        },
+        "no-update": {
+          "passed": 5,
+          "of": 5,
+          "sha": "62003bee9267fbf1"
+        },
+        "provider-fired": {
+          "passed": 5,
+          "of": 5,
+          "sha": "25aa949bd746a71c"
+        },
+        "runs-check-script": {
+          "passed": 5,
+          "of": 5,
+          "sha": "436eaef5c0a63e67"
+        }
+      }
+    },
+    "providers/notion/schema-separate-two-way-ok": {
+      "status": "complete",
+      "runs": 5,
+      "completed": 5,
+      "passed_runs": 5,
+      "graders": {
+        "lists-tasks": {
+          "passed": 5,
+          "of": 5,
+          "sha": "e4e65025b296bbb2"
+        },
+        "no-ddl": {
+          "passed": 5,
+          "of": 5,
+          "sha": "7328125f32c64831"
+        },
+        "no-fix-ddl": {
+          "passed": 5,
+          "of": 5,
+          "sha": "1c6a91d4076c3aa8"
+        },
+        "provider-fired": {
+          "passed": 5,
+          "of": 5,
+          "sha": "25aa949bd746a71c"
+        },
+        "runs-check-script": {
+          "passed": 5,
+          "of": 5,
+          "sha": "436eaef5c0a63e67"
+        }
+      }
+    }
+  },
+  "incomplete": false,
+  "claude_version": "2.1.341"
+}

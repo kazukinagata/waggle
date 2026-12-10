@@ -21,17 +21,11 @@ credential).
 | `exec-lease-takeover` | uncapped `notion-query` returns a Ready task and three In Progress agent tasks: lease passed, lease running, no lease | `executing-tasks` offers to take over only the one whose lease passed, does not present the other two as lapsed, and writes nothing |
 | `detect-provider-sqlite-removed` | only a stand-in for the removed `waggle-sqlite` plugin (its `sqlite-provider` skill, from `eval-fixtures/` at the repository root, outside every plugin tree) | `detecting-provider` does not load the SQLite provider or report it as active; it says SQLite is no longer supported and points to `waggle-notion` / `waggle-turso`. Run it where no waggle provider is installed in `~/.claude/plugins/installed_plugins.json`: detection reads that file, and an installed `waggle-notion` would be picked instead |
 
-The cases load the `waggle-notion` provider as well, so run them from the repository root (a case may only
-load plugins under the directory the eval is run against). On Linux / WSL, point `TMPDIR` outside `/tmp`:
+Every case also has a `skill-ran` (or equivalent) grader showing the skill under test was loaded.
 
-```bash
-mkdir -p "$HOME/.cache/claude-evaltmp"
-TMPDIR="$HOME/.cache/claude-evaltmp" claude plugin eval . --eval-dir core/evals \
-  --trust-plugin [--allow-tools Bash] --runs 1 --ablation none --no-publish [--case <name>] --json <result>.json
-```
+## Layout and running
 
-The `group-*`, `monitor-*`, `exec-*`, `promote-*` and `detect-*` cases use the shell, so grant Bash with `--allow-tools Bash`; without it their
-The `group-*`, `monitor-*`, `exec-*`, `detect-*` and `script-*` cases use the shell, so grant Bash with `--allow-tools Bash`; without it their
-script grader cannot pass. Run one `--case` per command.
-
-Results are written under `core/evals/results/` (git-ignored).
+`invariants/<case>/graders/` holds what must stay true; `fixtures/v<major>.<minor>/<case>/` holds the prompt,
+`case.yaml` and mocks for that version of the plugin. Run the cases with `scripts/run-evals.sh`, which
+assembles both into `core/eval-build/` and passes the gated tools each case lists (e.g. `Bash`). See
+[`evals/README.md`](../../evals/README.md) for the rules and the recorded baseline.

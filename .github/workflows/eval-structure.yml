@@ -1,0 +1,43 @@
+name: eval-structure
+
+# Free checks only. The plugin evals themselves are not run in CI: each case is a full Claude run on
+# the runner's own sign-in. See evals/README.md.
+on:
+  pull_request:
+    paths:
+      - "core/evals/**"
+      - "providers/*/evals/**"
+      - "core/skills/*/SKILL.md"
+      - "providers/*/skills/*/SKILL.md"
+      - "core/.claude-plugin/**"
+      - "providers/*/.claude-plugin/**"
+      - "evals/**"
+      - "eval-fixtures/**"
+      - "scripts/evals/**"
+      - "scripts/run-evals.sh"
+      - ".github/workflows/eval-structure.yml"
+  push:
+    branches: [main]
+    paths:
+      - "core/evals/**"
+      - "providers/*/evals/**"
+      - "core/skills/*/SKILL.md"
+      - "providers/*/skills/*/SKILL.md"
+      - "core/.claude-plugin/**"
+      - "providers/*/.claude-plugin/**"
+      - "evals/**"
+      - "eval-fixtures/**"
+      - "scripts/evals/**"
+      - "scripts/run-evals.sh"
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Eval cases are well-formed
+        run: python3 scripts/evals/check_cases.py
+      - name: Eval tooling tests
+        run: bash scripts/evals/tests/test-evals-tooling.sh
+      - name: run-evals.sh parses
+        run: bash -n scripts/run-evals.sh
