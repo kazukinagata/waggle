@@ -13,12 +13,11 @@ for the right capability. Nothing here is a branch condition.
 
 ### Cowork
 
-- The agent loop runs natively on the host; code execution happens in an isolated Linux
-  VM. The same plugin exists at unrelated paths in each — see § Script Execution.
-- Bash in the VM does not inherit the host's `CLAUDE_*` environment variables.
-- The session home is per-session and unreachable from other sessions. A connected folder
-  is host-backed and survives across sessions.
-- `jq` is present in the VM; `sqlite3` is not.
+- Cowork sessions run in the same kind of cloud Linux container as claude.ai projects,
+  whichever desktop OS opened them. The agent loop and Bash share one filesystem.
+- Plugins are synced to `/root/.claude/plugins/synced/<org>_<account>/<plugin>`;
+  `${CLAUDE_SKILL_DIR}` in a SKILL.md or agent body is substituted with a path there,
+  and Bash can open it. Bash's environment has no `CLAUDE_*` variables.
 
 ### claude.ai projects
 
@@ -26,7 +25,9 @@ for the right capability. Nothing here is a branch condition.
   the next thread. The project's shared folder `/mnt/project-files` is shared by every thread
   and outlives them, which is why it is the waggle data directory when present.
 - Plugins are synced into the session without `~/.claude/plugins/installed_plugins.json`;
-  provider skills are visible only in the session's skill list.
+  provider skills are visible only in the session's skill list. Plugin files sit under
+  `/root/.claude/plugins/synced/`, and `${CLAUDE_SKILL_DIR}` is substituted with a path
+  there that Bash can open.
 - The subagent tool is available.
 
 ### Terminal and desktop app
@@ -38,8 +39,7 @@ for the right capability. Nothing here is a branch condition.
 ## Credentials
 
 **Turso.** The provider reaches the database over HTTPS, but it needs `TURSO_URL` and
-`TURSO_AUTH_TOKEN` in the shell's environment. Where the shell does not inherit them (for
-example Cowork's VM), the only injection routes available keep the token in plaintext,
+`TURSO_AUTH_TOKEN` in the shell's environment. Where the shell does not inherit them, the only injection routes available keep the token in plaintext,
 which is not an acceptable place for a database credential. This is a deliberate refusal:
 do not make Turso available there by pasting the token into instructions or a shared file.
 
@@ -52,41 +52,24 @@ rely solely on MCP tools for data access need no special handling.
 
 ### Script Execution
 
-Bash scripts run in every runtime, but not always in the same filesystem as
-the agent loop.
+Bash scripts run in every runtime, and in every runtime the agent loop and Bash share one
+filesystem. `${CLAUDE_SKILL_DIR}` in a SKILL.md or agent body is substituted with the
+skill's absolute path when the skill loads; it is not substituted inside `references/*`,
+and it is not in the shell's environment.
 
-- **Terminal / desktop app / claude.ai projects**: the agent loop and Bash share one filesystem. A path the
-  agent has is a path the shell can open.
-- **Cowork**: two privileged environments. The agent loop runs natively on the host
-  (Read, Grep, Glob, Skill, MCP); code execution happens in an isolated Linux VM
-  (Bash). The same plugin therefore exists at unrelated paths in each, and only the
-  `plugin_<id>/skills/<name>` tail is common to them. Scripts themselves are present
-  and executable in the VM — mounted read-only under
-  `/sessions/<session>/mnt/.remote-plugins/`, byte-identical to the host copy — so the
-  constraint is addressing, not availability.
+A skill therefore launches a bundled script from SKILL.md, checks in the same shell
+invocation that the file is at the substituted path, and fails closed if it is not. See
+the `provider-contract` skill, § Resolving the Skill Directory, for the canonical form.
 
-Consequently a skill MUST resolve `${CLAUDE_SKILL_DIR}` in the shell before invoking a
-bundled script, in the same shell invocation, and MUST fail closed if resolution does
-not land on the expected file. See the `provider-contract` skill,
-§ Resolving the Skill Directory, for the canonical resolver.
-
-Tool availability in the Cowork VM, as measured: `jq` is present;
-`sqlite3` is not.
-
-Providers MAY still prefer MCP tools over scripts, since an MCP tool needs no path
-resolution at all.
+Providers MAY still prefer MCP tools over scripts, since an MCP tool needs no script at
+all.
 
 ### File System Access
 
 - **Terminal / desktop app**: Full local filesystem access. Local config files and script execution work.
 - **claude.ai projects**: the container's filesystem is complete but temporary; only
   `/mnt/project-files` and repositories pushed elsewhere outlive the thread.
-- **Cowork**: two layers, with different persistence.
-  - The **session home** is created fresh per session, and another session's home is
-    permission-denied. Nothing written there survives or is shared.
-  - A **connected folder** is host-backed and mounted into the VM, so writes there do
-    survive across sessions. Concurrent access to one connected folder from two
-    sessions is untested — do not rely on it for locking.
+- **Cowork**: like claude.ai projects, a cloud container whose filesystem is temporary.
 
 ### Environment Variables
 
