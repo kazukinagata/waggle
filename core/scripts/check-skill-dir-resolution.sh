@@ -24,9 +24,10 @@
 #      before any use, and the failure branch must `exit`, unless the block declares
 #      `# waggle-ci: fail-open`.
 #
-#   4. NO SEARCH. The block must not rewrite or search for the directory (the retired
-#      `/mnt/.remote-plugins` conversion and `find` fallback). The substituted path is
-#      used as is; a missing file stops the block.
+#   4. NO SEARCH, NO REWRITE. The block must not reassign SKILL_DIR, nor convert or
+#      search for the directory (the retired `/mnt/.remote-plugins` conversion and
+#      `find` fallback). The substituted path is used as is; a missing file stops the
+#      block.
 #
 #   5. NOT IN REFERENCES. `${CLAUDE_SKILL_DIR}` is not substituted inside
 #      `references/*`, so a shell block there must not use it.
@@ -130,7 +131,15 @@ LEGACY_RESOLVER_CLAUSES = [
 GUARD = '[ -f "$SKILL_DIR/$SCRIPT" ] ||'
 # The guard's failure branch must end the block. A validator may print its
 # `valid: false` JSON and `exit 0`; a warning that lets the block continue is not a guard.
-GUARD_STOPS = re.compile(r'\|\|.*\bexit\b')
+QUOTED = re.compile(r"'[^']*'|\"(?:\\.|[^\"\\])*\"")
+EXIT_CMD = re.compile(r'(?:^|[;{&|]\s*|\s)exit(?:\s+\d+)?\s*(?:;|\}|$)')
+REASSIGN = re.compile(r'(?:^|[;&|{(]\s*|\s)SKILL_DIR=')
+
+
+def guard_stops(line):
+    """True when the code after `||` runs an `exit` command (not the word in a message)."""
+    tail = line.split('||', 1)[1] if '||' in line else ''
+    return bool(EXIT_CMD.search(QUOTED.sub("''", tail)))
 
 problems = []
 def flag(path, line, msg, detail=''):
@@ -193,8 +202,14 @@ for path in target_files():
         if uses and min(uses) < first_assign:
             flag(path, min(uses), 'uses "$SKILL_DIR" before the resolver assigns it')
 
-        # (4) no search
+        # (4) no search, no rewrite of the substituted path
         if path.as_posix() not in LEGACY_RESOLVER_FILES:
+            for n, l in block:
+                if COMMENT.match(l) or CANONICAL.match(l):
+                    continue
+                if REASSIGN.search(strip_comment(l)):
+                    flag(path, n, 'reassigns SKILL_DIR -- the guard must check the '
+                         'substituted path itself', l.strip())
             for label, frag in OBSOLETE:
                 if frag in code:
                     flag(path, first_assign,
@@ -207,7 +222,7 @@ for path in target_files():
 
         guard_lines = [n for n, l in block
                        if not COMMENT.match(l) and GUARD in strip_comment(l)
-                       and GUARD_STOPS.search(strip_comment(l))]
+                       and guard_stops(strip_comment(l))]
         if not guard_lines:
             flag(path, first_assign,
                  'no fail-closed guard (expected %s ... exit), and the block does not '

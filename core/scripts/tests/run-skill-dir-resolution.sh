@@ -75,6 +75,13 @@ bash \"\$SKILL_DIR/\$SCRIPT\""
 check "rejects a guard that does not stop the block" 1 "$F" "$ASSIGN
 [ -f \"\$SKILL_DIR/\$SCRIPT\" ] || echo 'warning: script missing' >&2
 bash \"\$SKILL_DIR/\$SCRIPT\""
+check "rejects a guard whose message only mentions exit" 1 "$F" "$ASSIGN
+[ -f \"\$SKILL_DIR/\$SCRIPT\" ] || echo 'cannot exit safely' >&2
+bash \"\$SKILL_DIR/\$SCRIPT\""
+check "rejects a reassigned SKILL_DIR" 1 "$F" "$ASSIGN
+SKILL_DIR=/somewhere/else
+$GUARD
+bash \"\$SKILL_DIR/\$SCRIPT\""
 check "accepts a validator guard that prints JSON and exits 0" 0 "$F" "$ASSIGN
 [ -f \"\$SKILL_DIR/\$SCRIPT\" ] || { printf '{\"valid\": false}\\n'; exit 0; }
 bash \"\$SKILL_DIR/\$SCRIPT\""
