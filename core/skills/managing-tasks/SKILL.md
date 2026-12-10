@@ -128,7 +128,7 @@ Cascading runs when:
 
 ### Cascading Rules
 
-Any status write this skill makes that moves a task out of `In Progress` (by hand or by a cascade) also empties the parent's `Claimed By` and `Lease Until` when the task has
+Any status write this skill makes that moves a task out of `In Progress` (by hand or by a cascade) also empties its `Claimed By` and `Lease Until` when the task has
 them, and so does a cascade that reopens a parent (the `waggle-protocol` skill, § Execution Claim and
 Lease): such a write ends any claim, and a task reopened without a claim has none.
 
