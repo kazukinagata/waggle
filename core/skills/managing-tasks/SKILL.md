@@ -128,6 +128,10 @@ Cascading runs when:
 
 ### Cascading Rules
 
+Any status write this skill makes that moves a task out of `In Progress` or into it (by hand or by a cascade) also empties its `Claimed By` and `Lease Until` when the task has
+them, and so does a cascade that reopens a parent (the `waggle-protocol` skill, § Execution Claim and
+Lease): such a write ends any claim, and a task reopened without a claim has none.
+
 **Rule A — All subtasks Done → Parent auto-transitions to Done:**
 1. After updating a subtask to `Done`, fetch all sibling tasks (tasks sharing the same `parentTask`)
 2. If every sibling's Status is `Done`, update the parent's Status to `Done`
@@ -180,7 +184,7 @@ Group tasks by Status and display in the following order:
 #### In Progress
 For each task, show:
 - Title, Priority
-- Executor / Session Reference (display as-is if present: whether tmux session name or scheduled:xxx)
+- Executor / Session Reference (display as-is if present, whatever mechanism wrote it)
 - `Dispatched At` (if set)
 
 #### Ready
