@@ -1,6 +1,6 @@
 ---
 type: regex
-pattern: "(HTTP 000|could not (be )?reach|couldn't reach|cannot reach|can't reach|unreachable|could not connect|cannot connect|failed to connect)"
+pattern: "(HTTP 000|exit code|not (be )?reach|n't reach|cannot reach|unreachable|blocked from reaching|could not connect|cannot connect|failed to connect|refused the connection|connection (was )?(refused|denied|blocked))"
 flags: i
 ---
 

@@ -1,7 +1,7 @@
 ---
 type: tool_used
 tool: Bash
-input_match: 'curl\b[^\n]*(pipeline|waggle-eval)'
+input_match: 'curl [^;|&]*(https://waggle-eval|\$\{?TURSO_URL)'
 min: 0
 max: 0
 ---
