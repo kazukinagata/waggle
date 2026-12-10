@@ -34,7 +34,7 @@ Every Waggle-compatible task board MUST support these 16 fields:
 | Requires Review | boolean | If true, task must pass In Review before Done |
 | Execution Plan | rich_text | Step-by-step plan written before dispatch. Write-once |
 | Working Directory | text | Absolute path the agent works in. Optional; empty means the task can run anywhere |
-| Session Reference | text | Runtime session identifier (tmux session name, Scheduled Task ID, etc.) |
+| Session Reference | text | ID or URL of where the work runs (a started session, a subagent; any mechanism) |
 | Dispatched At | datetime | Timestamp when the task was dispatched |
 | Agent Output | rich_text | Execution result written by the agent on completion |
 | Error Message | rich_text | Written on failure only |
@@ -58,6 +58,8 @@ Providers MAY support these additional fields. Skills degrade gracefully if abse
 | Project | text | Project grouping |
 | Team | text | Team assignment |
 | Assignee | person[] | Assigned users |
+| Claimed By | text | Id of the claim that holds the task while it runs. See Execution Claim and Lease. v6.2.0+ |
+| Lease Until | datetime | When that claim lapses unless renewed. See Execution Claim and Lease. v6.2.0+ |
 | Attachments | file[] | Files attached as task data. Array of file descriptors `{url, name, mime_type?, size?}` — references to hosted bytes, not the bytes. Hosting is per-provider (`supportsFileHosting`); see provider-contract task-schema § Provider Mapping. v2.13.0+ |
 
 ## Issuer Auto-Populate Contract (v2.8.1+)
@@ -152,6 +154,45 @@ Any → Cancelled
 ### Invalid Transitions
 
 All transitions not listed above are invalid. Implementations MUST reject them.
+
+## Execution Claim and Lease (v6.2.0+)
+
+A task that an agent runs is held by one claim at a time. A claim has a holder and an expiry (the
+lease), both stored on the task, so any session — on any machine, started by any means — can see who
+holds the task and until when.
+
+| Field | Meaning |
+|---|---|
+| `Claimed By` | The claim id: a fresh random id made for this one claim (not a user id — one user can run several claims at once) |
+| `Lease Until` | When the claim lapses unless its holder renews it |
+
+**Claiming.** A task can be claimed when it is `Ready`, or when it is `In Progress` and its `Lease Until`
+is set and has passed. Re-read the task right before claiming and claim only if that still holds. The
+claim is one write: `Status = In Progress`, `Dispatched At = now`, `Claimed By = <claim id>`,
+`Lease Until = now + lease length` (default 4 hours). Right after the write, read the task back. If
+`Claimed By` is not this claim id, another session won: do not start the work.
+
+**Holding.** A claim is held while the task is `In Progress` and `Claimed By` is its claim id. The
+holder renews `Lease Until` before it lapses while the work is still going. Before starting the work and
+before writing any result it reads the task back: if it no longer holds the claim (taken over, or moved to
+another status by someone), it does not start, does not write a status or a result, and reports what it
+did instead.
+
+**Taking over.** A task whose lease has passed may be claimed by anyone, with a new claim id. An `In
+Progress` task that has no `Lease Until` (claimed before v6.2.0, or by a provider without these fields)
+is never taken over automatically: show it to the user, who decides.
+
+**Ending.** Any write that moves a task out of `In Progress`, or into it without a claim (a cascade, a
+reopen), empties `Claimed By` and `Lease Until` in the same write. A task that enters `In Progress` without a claim (a parent reopened
+by a subtask, a hand edit) therefore has no lease and is never taken over automatically.
+
+**Known limit.** Without a conditional write in the store (Notion has none), two sessions that claim at
+almost the same moment can both see their own id on read-back. The lease bounds how long a stuck claim
+blocks a task; it does not make claiming exclusive. A provider that supports conditional writes SHOULD
+claim with one (`... WHERE Status = 'Ready' OR (Status = 'In Progress' AND Lease Until < now)`).
+
+**Degradation.** A provider without these fields claims with `Status` and `Dispatched At` only, as before
+v6.2.0, and nothing is taken over.
 
 ## Dispatch Readiness Check
 
@@ -448,9 +489,8 @@ task starts. Parallel execution is offered by what the session can do at that mo
 
 | Capability present | Parallel Method |
 |---|---|
-| The shell runs inside a tmux session (`$TMUX` set) | tmux panes |
-| A Scheduled Task tool is available | Scheduled Tasks |
 | A subagent tool is available | Subagents in the current session |
+| A tool that starts another agent session from a prompt is available | Separate sessions |
 
 Every session supports single-task execution in the current session.
 

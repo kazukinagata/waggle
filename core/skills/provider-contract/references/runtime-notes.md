@@ -18,13 +18,7 @@ for the right capability. Nothing here is a branch condition.
 - Bash in the VM does not inherit the host's `CLAUDE_*` environment variables.
 - The session home is per-session and unreachable from other sessions. A connected folder
   is host-backed and survives across sessions.
-- `tmux` and `jq` are present in the VM; `sqlite3` is not.
-- Scheduled Tasks are available as a tool.
-
-**On tmux specifically:** `tmux` *is* installed in Cowork's execution VM, but a pane
-created inside the VM is not visible to the user. Waggle offers tmux parallelism only when
-the shell itself runs inside a tmux session the user is attached to (`$TMUX` is set), so a
-VM that merely has the binary never gets it.
+- `jq` is present in the VM; `sqlite3` is not.
 
 ### claude.ai projects
 
@@ -33,7 +27,7 @@ VM that merely has the binary never gets it.
   and outlives them, which is why it is the waggle data directory when present.
 - Plugins are synced into the session without `~/.claude/plugins/installed_plugins.json`;
   provider skills are visible only in the session's skill list.
-- The subagent tool is available; Scheduled Tasks are not.
+- The subagent tool is available.
 
 ### Terminal and desktop app
 
@@ -76,7 +70,7 @@ bundled script, in the same shell invocation, and MUST fail closed if resolution
 not land on the expected file. See the `provider-contract` skill,
 § Resolving the Skill Directory, for the canonical resolver.
 
-Tool availability in the Cowork VM, as measured: `tmux` and `jq` are present;
+Tool availability in the Cowork VM, as measured: `jq` is present;
 `sqlite3` is not.
 
 Providers MAY still prefer MCP tools over scripts, since an MCP tool needs no path

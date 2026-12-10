@@ -9,7 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 - **`waggle-sqlite` is removed** from the marketplace, along with `providers/sqlite/` and its CI workflow.
   It kept tasks in a database file on one machine, which no other session, teammate, or cloud runtime can
   reach. Use `waggle-notion`, or `waggle-turso` for a SQL store.
-- **`waggle` 6.0.0 → 7.0.0** (MAJOR — a provider that 6.x detected is no longer supported):
+- **`waggle` 6.2.0 → 7.0.0** (MAJOR — a provider that 6.x detected is no longer supported):
   - `detecting-provider` no longer selects SQLite. When it finds only the old `sqlite-provider` skill or a
     `waggle-sqlite` install, it says that SQLite is no longer supported and stops, instead of loading it.
     `WAGGLE_PROVIDER` is honored only when it names a provider that was detected.
@@ -22,6 +22,44 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 - `waggle-turso` is unchanged.
 - **Upgrading from SQLite:** the database file (default `~/.waggle/tasks.db`) is left in place and no longer
   read. Export what you need with `sqlite3` before switching providers. Uninstall `waggle-sqlite`.
+## 6.2.0 — claim + lease for running tasks; execution mode from the request — unreleased
+
+- **`waggle` 6.1.0 → 6.2.0**:
+  - **Claim + lease.** A task being run carries `Claimed By` (a fresh id per claim) and `Lease Until`
+    (default 4 hours, renewed while the work goes on). Every method claims the same way: one write, then a
+    read-back that drops the task if another claim id won. Whoever writes the result reads the task back first
+    and writes nothing if the task was taken over. `executing-tasks` lists In Progress tasks whose lease has
+    passed and offers to take them over; tasks with a running lease, or no lease at all (claimed before 6.2.0),
+    are never taken over automatically. Known limit: without a conditional write, two near-simultaneous claims
+    can both pass the read-back (kazukinagata/waggle#100).
+  - **Execution mode comes from the request.** `ingesting-messages` sends Slack clarifications only when the
+    run is started in `interactive` mode. `unattended`, the old `scheduled`, or no mode means unattended.
+    `WAGGLE_EXECUTION_MODE=interactive` is still honored with a warning until 7.0.
+  - **Slack clarifications are sent once.** The thread is read right before sending, and an unclear send is
+    not retried.
+- **`waggle-notion` 5.0.2 → 5.1.0** (MINOR): Extended fields `Claimed By` (rich_text) and `Lease Until` (date),
+  added on first claim; if they cannot be added, claims work as before without a lease.
+- New eval `exec-lease-takeover`.
+
+## 6.1.0 — executing-tasks states goals, not means: no tmux, no terminal auto-open, no Scheduled Task flow — unreleased
+
+- **`waggle` 6.0.0 → 6.1.0**:
+  - **tmux parallel execution and terminal auto-open are removed**, with `launch-tmux.sh` and `open-terminal.sh`.
+    Waggle no longer probes `tmux`, `$TMUX` or `$TERM_PROGRAM` and never opens a terminal window on its own.
+  - **"Scheduled Task parallel creation" becomes "Separate session parallel execution"** (`separate-session-parallel.md`,
+    was `desktop-parallel.md`). It is offered when the session has any tool that starts another agent session from a
+    prompt; no tool is named. Claim before start, the prompt stands on its own, and every task ends with a result on it.
+  - `executing-tasks` states the guarantees every method keeps, and leaves watching the work to the user's request:
+    the agent picks a means the session offers and opens nothing the user did not ask for.
+  - `ingesting-messages`: the Claude Desktop setup steps become "Running Unattended on a Schedule" — the goal, the
+    prompt and a suggested interval; any trigger that can start a session will do.
+  - `Session Reference` is described as the ID or URL of where the work runs, whatever started it. Values written by
+    earlier versions (`tmux` session names, `scheduled:<id>`) are still shown as-is.
+  - The `health-checking` check for leftover Scheduled Task routines stays until 7.0 (it is a migration check and is
+    skipped where no listing tool exists).
+- **`waggle-notion` 5.0.1 → 5.0.2** (PATCH): the Session Reference description and the dispatch note no longer name
+  tmux or Scheduled Tasks.
+- New eval `exec-parallel-goal-not-means`.
 
 ## waggle-notion 5.0.1 — add the `ai` Executor option to existing Tasks databases — 2026-12-03
 

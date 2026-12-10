@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-**Waggle** is an async task coordination protocol for autonomous AI agents, implemented as a Claude Code plugin. It provides natural language CRUD operations and autonomous task execution via tmux parallel sessions or Scheduled Tasks. It supports any schema-definable data source through a provider abstraction (currently Notion).
+**Waggle** is an async task coordination protocol for autonomous AI agents, implemented as a Claude Code plugin. It provides natural language CRUD operations and autonomous task execution in the current session, subagents, or separate agent sessions. It supports any schema-definable data source through a provider abstraction (currently Notion).
 
 ## Architecture
 
@@ -27,7 +27,7 @@ core/                          # the `waggle` plugin
     ├── setting-up-tasks/      # Initial plugin setup and MCP configuration
     ├── troubleshooting/       # Diagnoses common issues, schema mismatches, post-upgrade problems
     ├── managing-tasks/        # Task CRUD + personal task dashboard
-    ├── executing-tasks/       # Task dispatch orchestration (single, tmux parallel, Scheduled Tasks)
+    ├── executing-tasks/       # Task dispatch orchestration (single, subagents, separate sessions)
     ├── delegating-tasks/      # Reassign tasks to other org members
     ├── ingesting-messages/    # Auto-convert Slack/Teams DMs into tasks
     ├── planning-tasks/        # AC/Execution Plan generation with brainstorming agents
@@ -106,15 +106,16 @@ The provider layer (`providers/{name}/skills/`) encapsulates all data-source-spe
 A task does not say where it runs. `executing-tasks` checks, right before dispatch, what this session can do:
 - **Working Directory**: empty means the task can run anywhere; set means it is picked up only by a session where `test -d` finds that folder (unreachable tasks are listed, never marked Blocked)
 - **One at a time** in the current session — always offered
-- **tmux panes** — when `tmux` is installed and the shell is in tmux or attached to the user's own terminal
-- **Scheduled Tasks** — when a scheduled-task creation tool is available
 - **Subagents** — when the subagent tool is available
+- **Separate sessions** — when a tool that starts another agent session from a prompt is available
+
+Waggle states the goal and the guarantees (claim before start, every task ends with a result on it), never a particular tool for running, scheduling or watching work; the agent picks the means the session offers. Skill text must not name such a tool (a scheduler, a terminal multiplexer, a terminal app). The one exception until 7.0 is `health-checking`'s check for leftover routines from before 6.1, which has to name what it looks for.
 
 Skills never branch on a runtime name (CLI, Desktop, Cowork, claude.ai). They choose by whether the tool or place they need is available. See `provider-contract` § Choosing by Capability, Not by Environment.
 
 ### Task Schema
 
-Tasks have 15 Core fields (auto-repaired if missing) and 12 Extended fields (graceful degradation). Key fields: Status (Backlog/Ready/In Progress/In Review/Done/Blocked/Cancelled), Executor (`ai` / `human`; the pre-6.0.0 values cli/claude-code/claude-desktop/cowork are read as `ai`), Working Directory (optional), Priority, Blocked By (dependency relation), Issuer (task creator/owner).
+Tasks have 15 Core fields (auto-repaired if missing) and 14 Extended fields (graceful degradation). Key fields: Status (Backlog/Ready/In Progress/In Review/Done/Blocked/Cancelled), Executor (`ai` / `human`; the pre-6.0.0 values cli/claude-code/claude-desktop/cowork are read as `ai`), Working Directory (optional), Priority, Blocked By (dependency relation), Issuer (task creator/owner).
 
 ## Development Commands
 
