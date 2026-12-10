@@ -26,9 +26,7 @@ skills named, with or without a `waggle-{provider}:` plugin prefix:
 - `turso-provider` → `active_provider = "turso"`
 
 A `sqlite-provider` skill is not a match: waggle no longer supports the SQLite provider
-(see Step 3). If `WAGGLE_PROVIDER` is `sqlite` and another provider matches, the user chose
-SQLite before: say that SQLite is no longer supported and ask before using the other
-provider, since its board is a different one.
+(see Step 3).
 
 If 1 match → skip to Step 5.
 If 2+ matches → Step 4 (conflict resolution).
@@ -70,6 +68,10 @@ If multiple provider plugins are detected:
 2. Otherwise, ask the user: "Multiple waggle providers detected: [list]. Which one should I use?"
 
 ## Step 5: Validate MCP Availability
+
+If `WAGGLE_PROVIDER` is `sqlite`, the user chose SQLite before, whichever step found the
+provider: say that SQLite is no longer supported and ask before using the provider found,
+since its board is a different one. Stop if they decline.
 
 Before loading the provider:
 - **Notion**: verify `notion-*` MCP tools are available. If not → "waggle-notion is installed but Notion MCP server is not configured. Run 'setup notion' to configure."
