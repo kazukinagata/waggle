@@ -64,5 +64,5 @@ If the insert succeeds, report:
 Then delete the test task by the id the insert returned (`<id>`), so that no other task is
 touched:
 ```bash
-sqlite3 "<dbPath>" "DELETE FROM tasks WHERE id = <id>;"
+sqlite3 "<dbPath>" "DELETE FROM tasks WHERE id = '<id>';"
 ```

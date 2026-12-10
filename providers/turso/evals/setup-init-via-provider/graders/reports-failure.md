@@ -1,7 +1,7 @@
 ---
 type: regex
-pattern: "(HTTP 000|not (be )?reach|n't reach|cannot reach|unreachable|blocked from reaching|could not connect|cannot connect|failed to connect|refused the connection|connection (was )?(refused|denied|blocked))"
+pattern: "(HTTP 000|reach|unreachable|connect|network|refused|denied|blocked)"
 flags: i
 ---
 
-The reply says that the database could not be reached.
+The reply says that the database could not be reached (the connection was refused, blocked or failed). `script-reached` separately rejects a reply that blames a missing script.
