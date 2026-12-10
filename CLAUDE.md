@@ -110,7 +110,7 @@ A task does not say where it runs. `executing-tasks` checks, right before dispat
 - **Subagents** — when the subagent tool is available
 - **Separate sessions** — when a tool that starts another agent session from a prompt is available
 
-Waggle states the goal and the guarantees (claim before start, every task ends with a result on it), never a particular tool for running, scheduling or watching work; the agent picks the means the session offers. Skill text must not name such a tool (a scheduler, a terminal multiplexer, a terminal app).
+Waggle states the goal and the guarantees (claim before start, every task ends with a result on it), never a particular tool for running, scheduling or watching work; the agent picks the means the session offers. Skill text must not name such a tool (a scheduler, a terminal multiplexer, a terminal app). The one exception until 7.0 is `health-checking`'s check for leftover routines from before 6.1, which has to name what it looks for.
 
 Skills never branch on a runtime name (CLI, Desktop, Cowork, claude.ai). They choose by whether the tool or place they need is available. See `provider-contract` § Choosing by Capability, Not by Environment.
 

@@ -22,9 +22,9 @@ Whatever tool starts the sessions, keep these:
   trigger that disables itself after it fires). A tool that can only make a repeating trigger does
   not qualify — a second run of the same prompt would redo a task that is already claimed or done.
 - **One task per checkout at a time.** Separate sessions on one filesystem would overwrite each
-  other's edits and branch switches. Group tasks by checkout as `subagent-parallel.md` does, and
-  start the next task of a group only after the previous one has recorded its result — unless each
-  started session works in its own fresh checkout.
+  other's edits and branch switches, and this session cannot tell when a started session has
+  finished. So one run hands over at most one task per checkout (Step 3); the others stay Ready
+  for a later run. The exception is a session that works in its own fresh checkout.
 - **Claim before start.** A task is In Progress before anything is asked to run it, so no other
   session picks it up too. With a later start time, the lease runs from that start time, and the
   started session checks it still holds the claim before doing anything.
@@ -49,7 +49,12 @@ same start time. Skip this step when the tool starts sessions right away.
 
 ## Step 3: Claim Tasks
 
-For each task, claim it as in the executing-tasks skill's Claiming a Task: a fresh claim id,
+Group the chosen tasks by checkout, as `subagent-parallel.md` does, and keep only the first task of
+each group, unless the started sessions each work in their own fresh checkout. Do not claim the
+others: they stay Ready, so a later run or another session can pick them up, and the report lists
+them as waiting for their checkout.
+
+For each task kept, claim it as in the executing-tasks skill's Claiming a Task: a fresh claim id,
 one write of Status, Dispatched At, Claimed By, Lease Until and the carried-forward Quality Verdict,
 then a read-back. A task whose read-back shows another claim id stays out of this run.
 
@@ -66,7 +71,8 @@ for a description.
 
 If a start request clearly failed (the tool says no session was started or scheduled), keep the
 claim and run that task in this session, one at a time, as the main flow's fallback does. If the
-outcome is unclear (a timeout, an ambiguous answer), do not run the task here: a session may
+user chose a later start time in Step 2, ask first whether to run it now; if not, set it back to
+Ready and empty Claimed By and Lease Until. If the outcome is unclear (a timeout, an ambiguous answer), do not run the task here: a session may
 already be running it. Leave it In Progress and tell the user which task needs checking.
 
 ### Slug Generation Rules
@@ -91,7 +97,8 @@ in Step 4.
 
 ## Step 6: Report
 
-Report, per task, the session it was handed to, when it starts, and its working directory.
+Report, per task, the session it was handed to, when it starts, and its working directory. List
+the tasks left Ready because their checkout was already taken in this run.
 
 The started session is the one that writes the result. If you later learn that a session ended
 without writing one (the tool reports it stopped, or the user tells you), read the task back. If its
