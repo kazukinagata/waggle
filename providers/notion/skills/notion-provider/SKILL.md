@@ -569,7 +569,7 @@ This removes the page from views but retains it in Notion's trash (recoverable f
 | Requires Review | checkbox | `task_requires_review` | On -> must pass In Review. Off -> can go directly to Done |
 | Execution Plan | rich_text | `task_execution_plan` | Orchestrator's plan written before dispatch. write-once |
 | Working Directory | rich_text | `task_working_directory` | Absolute path to the working directory |
-| Session Reference | rich_text | `task_session_ref` | Written after dispatch: tmux session name / Scheduled task ID |
+| Session Reference | rich_text | `task_session_ref` | Written after dispatch: ID or URL of where the work runs |
 | Dispatched At | date | `task_dispatched_at` | Dispatch timestamp. Used for timeout detection |
 | Agent Output | rich_text | `task_agent_output` | Execution result |
 | Error Message | rich_text | `task_error_message` | Written on failure only. Query with "Error Message is not empty" |
@@ -919,7 +919,7 @@ When referring to a task in dispatch prompts and completion instructions, use:
 - **Task ID**: the Notion page ID (from the `id` field when the task was created)
 - **Update instruction**: "Use `notion-update-page` with page ID `<Page ID>` to write results to Agent Output and update Status."
 
-When tasks are dispatched as Scheduled Tasks, the dispatch prompt is set as the Scheduled Task's prompt.
+When a task is handed to a separate agent session, the dispatch prompt is what that session is started with.
 Notion MCP tools (notion-update-page) work wherever the Notion connector is connected.
 
 ## On Completion Template

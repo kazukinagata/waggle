@@ -4,6 +4,26 @@ All notable changes to the Waggle project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 6.1.0 — executing-tasks states goals, not means: no tmux, no terminal auto-open, no Scheduled Task flow — unreleased
+
+- **`waggle` 6.0.0 → 6.1.0**:
+  - **tmux parallel execution and terminal auto-open are removed**, with `launch-tmux.sh` and `open-terminal.sh`.
+    Waggle no longer probes `tmux`, `$TMUX` or `$TERM_PROGRAM` and never opens a terminal window on its own.
+  - **"Scheduled Task parallel creation" becomes "Separate session parallel execution"** (`separate-session-parallel.md`,
+    was `desktop-parallel.md`). It is offered when the session has any tool that starts another agent session from a
+    prompt; no tool is named. Claim before start, the prompt stands on its own, and every task ends with a result on it.
+  - `executing-tasks` states the guarantees every method keeps, and leaves watching the work to the user's request:
+    the agent picks a means the session offers and opens nothing the user did not ask for.
+  - `ingesting-messages`: the Claude Desktop setup steps become "Running Unattended on a Schedule" — the goal, the
+    prompt and a suggested interval; any trigger that can start a session will do.
+  - `Session Reference` is described as the ID or URL of where the work runs, whatever started it. Values written by
+    earlier versions (`tmux` session names, `scheduled:<id>`) are still shown as-is.
+  - The `health-checking` check for leftover Scheduled Task routines stays until 7.0 (it is a migration check and is
+    skipped where no listing tool exists).
+- **`waggle-notion` 5.0.1 → 5.0.2** (PATCH): the Session Reference description and the dispatch note no longer name
+  tmux or Scheduled Tasks.
+- New eval `exec-parallel-goal-not-means`.
+
 ## waggle-notion 5.0.1 — add the `ai` Executor option to existing Tasks databases — 2026-12-03
 
 - **`waggle-notion` 5.0.0 → 5.0.1** (PATCH): 5.0.0 said that writing `ai` to a page creates the option. It does not:

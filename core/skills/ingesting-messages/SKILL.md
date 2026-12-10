@@ -39,12 +39,16 @@ Emit user-facing text only when it changes something for the user:
   the gaps behind it — it explains why a task lands at a different status than expected)
 - the final result summary
 
-## Scheduled Task Setup (Claude Desktop)
+## Running Unattended on a Schedule
 
-To run automatically every morning via Claude Desktop:
-1. Claude Desktop → Scheduled Tasks → New
-2. Trigger: Daily / 09:00 (user's timezone)
-3. Prompt: `Run the ingesting-messages skill`
+Goal: intake runs at a regular interval with nobody watching. Waggle does not name the trigger —
+anything that can start an agent session with the prompt below at that interval will do. Pick one
+the user has.
+
+- Prompt: `Run the ingesting-messages skill`
+- Suggested interval: daily at 09:00 in the user's timezone
+- The run is unattended: do not set `WAGGLE_EXECUTION_MODE=interactive` for it (Step 2.3), so it
+  never sends Slack messages and turns ambiguous messages into `[Hearing]` tasks instead.
 
 ---
 
@@ -435,9 +439,9 @@ This entire step is **opt-in and gated**. If any of the prerequisites below fail
 3. **The current run is explicitly interactive** — gated by the `WAGGLE_EXECUTION_MODE` environment variable:
    - `WAGGLE_EXECUTION_MODE=interactive` → clarification is allowed (still subject to user approval in Step 2.3d)
    - `WAGGLE_EXECUTION_MODE=scheduled` or `unattended` → **never send Slack messages**, always fall through to `[Hearing]` task creation
-   - **Unset → treat as scheduled** (safe default). Users running ingest interactively must explicitly set `WAGGLE_EXECUTION_MODE=interactive` in their shell profile. Claude Desktop Scheduled Tasks and cron jobs must NOT set it. The `setting-up-tasks` skill documents this during initial setup.
+   - **Unset → treat as scheduled** (safe default). Users running ingest interactively must explicitly set `WAGGLE_EXECUTION_MODE=interactive` in their shell profile. Unattended triggers (see Running Unattended on a Schedule) must NOT set it. The `setting-up-tasks` skill documents this during initial setup.
 
-   Why this is a hard gate: inference-based detection ("are we inside a Claude Desktop Scheduled Task?") is unreliable because a user can SSH into the same machine and manually run ingest. An explicit env var avoids that class of bypass entirely.
+   Why this is a hard gate: inference-based detection ("was this run started by a schedule?") is unreliable because a user can SSH into the same machine and manually run ingest. An explicit env var avoids that class of bypass entirely.
 
 4. **The sender is not a bot or system account**. Skip clarification if the message has `bot_id`, `subtype: bot_message`, or if the sender's display name contains obvious bot indicators (`bot`, `-bot`, `app`, `notification`). Bots do not read Slack replies — sending them a clarification is spam. Fall through to a `[Hearing]` task instead.
 

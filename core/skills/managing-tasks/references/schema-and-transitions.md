@@ -16,7 +16,7 @@
 | Requires Review | checkbox | On → must pass In Review. Off → can go directly to Done |
 | Execution Plan | rich_text | Orchestrator's plan written before dispatch. write-once |
 | Working Directory | rich_text | Absolute path to the working directory |
-| Session Reference | rich_text | Written after dispatch: tmux session name / Scheduled task ID |
+| Session Reference | rich_text | Written after dispatch: ID or URL of where the work runs |
 | Dispatched At | date | Dispatch timestamp. Used for timeout detection |
 | Agent Output | rich_text | Execution result |
 | Error Message | rich_text | Written on failure only. Query with "Error Message is not empty" |

@@ -18,7 +18,7 @@ Every waggle-compatible task board MUST support these fields. Providers MUST aut
 | Requires Review | boolean | `requiresReview` | If true, task must pass In Review before Done |
 | Execution Plan | rich_text | `executionPlan` | Step-by-step plan written before dispatch. Write-once |
 | Working Directory | text | `workingDirectory` | Absolute path the agent works in. Optional: empty means the task needs no particular folder and can run anywhere |
-| Session Reference | text | `sessionReference` | Runtime session identifier (tmux session name, Scheduled Task ID) |
+| Session Reference | text | `sessionReference` | ID or URL of where the work runs (a started session, a subagent; any mechanism) |
 | Dispatched At | datetime | `dispatchedAt` | ISO 8601 timestamp when the task was dispatched |
 | Agent Output | rich_text | `agentOutput` | Execution result written by the agent on completion |
 | Error Message | rich_text | `errorMessage` | Written on failure only |

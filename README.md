@@ -92,7 +92,7 @@ The provider abstraction means you can add your own backend. See [`core/skills/p
 ## Features
 
 - **Natural Language CRUD** — create, update, query, and delete tasks by talking to Claude
-- **Autonomous Execution** — dispatch tasks one at a time, or in parallel via tmux panes, Scheduled Tasks, or subagents — whichever this session has
+- **Autonomous Execution** — dispatch tasks one at a time, or in parallel via subagents or separate agent sessions — whichever this session has
 - **Task Planning** — generate Acceptance Criteria and Execution Plans with brainstorming agents
 - **Task Monitoring** — health checks on stagnation, field quality, blocked tasks, and executor ratio
 - **Task Delegation** — hand off tasks to other team members
@@ -110,7 +110,7 @@ core/skills/
 ├── validating-fields/        # (shared) Field validation for status transitions
 ├── setting-up-tasks/         # Setup wizard
 ├── managing-tasks/           # Task CRUD and state transitions
-├── executing-tasks/          # Task dispatch (one at a time / tmux / Scheduled Tasks / subagents)
+├── executing-tasks/          # Task dispatch (one at a time / subagents / separate sessions)
 ├── delegating-tasks/         # Task reassignment
 ├── ingesting-messages/       # Message-to-task conversion
 ├── planning-tasks/           # AC / Execution Plan generation
