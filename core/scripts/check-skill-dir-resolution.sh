@@ -116,16 +116,6 @@ OBSOLETE = [
     ('path conversion', '${SKILL_DIR#*/plugin_}'),
     ('directory search', 'find "$_R'),
 ]
-# Files that may still carry the retired resolver while they are being removed. Empty now:
-# tmux dispatch and the SQLite provider are gone.
-LEGACY_RESOLVER_FILES = {
-}
-# The retired resolver's own tests on $SKILL_DIR, which precede the guard in a legacy
-# block. Only these lines are exempt from the guard-before-use rule there.
-LEGACY_RESOLVER_CLAUSES = [
-    '[ ! -d "$SKILL_DIR" ]', '*/plugin_*)', '${SKILL_DIR#*/plugin_}',
-    '[ ! -f "$SKILL_DIR/$SCRIPT" ]', 'SKILL_DIR="${_M%/$SCRIPT}"',
-]
 GUARD = '[ -f "$SKILL_DIR/$SCRIPT" ] ||'
 # The guard's failure branch must end the block. A validator may print its
 # `valid: false` JSON and `exit 0`; a warning that lets the block continue is not a guard.
@@ -177,8 +167,7 @@ for path in target_files():
         # Only a SKILL.md (or agent) body is substituted; any other file in a skill is
         # read as-is, like references/.
         in_references = 'references' in path.parts or (
-            'skills' in path.parts and path.name != 'SKILL.md'
-            and path.as_posix() not in LEGACY_RESOLVER_FILES)
+            'skills' in path.parts and path.name != 'SKILL.md')
 
         # (1) no unchecked use; (5) not in references
         for n, l in block:
@@ -207,18 +196,17 @@ for path in target_files():
             flag(path, min(uses), 'uses "$SKILL_DIR" before the resolver assigns it')
 
         # (4) no search, no rewrite of the substituted path
-        if path.as_posix() not in LEGACY_RESOLVER_FILES:
-            for n, l in block:
-                if COMMENT.match(l) or CANONICAL.match(l):
-                    continue
-                if REASSIGN.search(strip_comment(l)):
-                    flag(path, n, 'reassigns SKILL_DIR -- the guard must check the '
-                         'substituted path itself', l.strip())
-            for label, frag in OBSOLETE:
-                if frag in code:
-                    flag(path, first_assign,
-                         'retired resolver %s -- use the substituted path as is' % label,
-                         frag)
+        for n, l in block:
+            if COMMENT.match(l) or CANONICAL.match(l):
+                continue
+            if REASSIGN.search(strip_comment(l)):
+                flag(path, n, 'reassigns SKILL_DIR -- the guard must check the '
+                     'substituted path itself', l.strip())
+        for label, frag in OBSOLETE:
+            if frag in code:
+                flag(path, first_assign,
+                     'retired resolver %s -- use the substituted path as is' % label,
+                     frag)
 
         # FAIL_OPEN is itself a comment, so it is matched against the full body.
         if FAIL_OPEN in body:
@@ -234,17 +222,13 @@ for path in target_files():
                  'declare "%s"' % (GUARD, FAIL_OPEN))
             continue
 
-        # The guard must precede the real use. In a legacy block the retired
-        # resolver's own tests on $SKILL_DIR also precede it; they are not a use.
+        # The guard must precede the real use.
         guard = guard_lines[0]
         for n, l in block:
             if CANONICAL.match(l) or COMMENT.match(l):
                 continue
             l = strip_comment(l)
             if n >= guard or not USES_SD.search(l):
-                continue
-            if (path.as_posix() in LEGACY_RESOLVER_FILES
-                    and any(frag in l for frag in LEGACY_RESOLVER_CLAUSES)):
                 continue
             flag(path, n,
                  'uses "$SKILL_DIR" at line %d, before the fail-closed guard at line '

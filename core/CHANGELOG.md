@@ -17,8 +17,8 @@ the release is cut.
   not there:
   `SCRIPT=<path>; SKILL_DIR="${CLAUDE_SKILL_DIR}"` then `[ -f "$SKILL_DIR/$SCRIPT" ] || { …; exit 1; }`.
   Applied to the 29 blocks in `validating-fields`, `monitoring-tasks`, `ingesting-messages`,
-  `provider-contract`, `waggle-notion` and `waggle-turso`. The blocks in `executing-tasks`' tmux recipe and in
-  `waggle-sqlite` are left as they are; both are being removed.
+  `provider-contract`, `waggle-notion` and `waggle-turso`. (The tmux recipe and `waggle-sqlite`, which also
+  carried it, were removed in their own changes.)
 - **No host / VM explanations.** `provider-contract` § Resolving the Skill Directory, its runtime notes, the
   dispatch completion template and `CLAUDE.md` no longer describe a Cowork host path that the shell cannot
   open. The rule "never feed a shell-emitted path into a later shell command" existed only for that layout and
@@ -27,7 +27,6 @@ the release is cut.
 - **CI.** `check-skill-dir-resolution.sh` now requires the guard line in every block that uses the skill
   directory, rejects the retired conversion and search (`.remote-plugins`, `${PWD%%/mnt/*}`,
   `${SKILL_DIR#*/plugin_}`, `find "$_R`), and rejects `${CLAUDE_SKILL_DIR}` in a `references/` shell block.
-  The two files still being removed are listed in the script until they are gone.
 - New eval `script-from-substituted-path`: the Group Anchor validator runs behind the guard, and no shell call
   converts the path or searches for the skill directory.
 
