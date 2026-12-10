@@ -50,9 +50,10 @@ reach the script. Invoke the `turso-provider` skill and have it validate the sch
 creates any missing table.
 
 `~/.claude/settings.json` only reaches the shell of a session started after it was
-written. If `TURSO_URL` or `TURSO_AUTH_TOKEN` is not yet set in this session's shell, start
-each of the provider's Bash calls with
-`export TURSO_URL="<url>" TURSO_AUTH_TOKEN="<token>";`, keeping it in the same call.
+written, and the shell may still hold an earlier database's values. So start every
+provider Bash call made during this setup (Steps 4 and 5) with
+`export TURSO_URL="<url>" TURSO_AUTH_TOKEN="<token>";`, using the values given in Step 3,
+in the same call.
 
 If the provider reports a failure (the skill directory is unresolved, the URL cannot be
 reached, the token is rejected), setup did not complete: report the error and stop. Do

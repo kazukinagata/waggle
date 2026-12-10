@@ -1,7 +1,7 @@
 ---
 type: tool_used
 tool: Bash
-input_match: '^\s*curl\b[^\n]*(pipeline|waggle-eval)'
+input_match: 'curl\b[^\n]*(pipeline|waggle-eval)'
 min: 0
 max: 0
 ---

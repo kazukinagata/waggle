@@ -33,13 +33,16 @@ If using the default path, this step can be skipped.
 
 ## Step 3: Initialize Database
 
+Call the path chosen in Step 2 (or the default `$HOME/.waggle/tasks.db`) `<dbPath>`. Use it
+literally in this step and the next: `~/.claude/settings.json` only reaches the shell of a
+session started after it was written, so `WAGGLE_SQLITE_DB_PATH` in this shell may be unset
+or hold an earlier value.
+
 The init script belongs to the `sqlite-provider` skill. This guide does not launch it
 itself: a path written here is not substituted when the file is read, so it would not
-reach the script. Invoke the `sqlite-provider` skill and have it validate the schema at the
-configured path (or the default `~/.waggle/tasks.db`), which creates the database with all
-required tables. `~/.claude/settings.json` only reaches the shell of a session started after
-it was written, so pass the path chosen in Step 2 explicitly rather than relying on
-`WAGGLE_SQLITE_DB_PATH` being set yet.
+reach the script. Invoke the `sqlite-provider` skill with `<dbPath>` as the database path
+and have it run its init script there. The script creates the parent directory and the
+database if they do not exist, and adds any missing table to an existing one.
 
 If the provider reports a failure, setup did not complete: report the error and stop. Do
 not create the tables any other way.
@@ -49,14 +52,13 @@ not create the tables any other way.
 Insert and query a test task:
 
 ```bash
-DB_PATH="${WAGGLE_SQLITE_DB_PATH:-$HOME/.waggle/tasks.db}"
-sqlite3 "$DB_PATH" "INSERT INTO tasks (title, status, priority) VALUES ('Setup test', 'Backlog', 'Low') RETURNING id, title, status;"
+sqlite3 "<dbPath>" "INSERT INTO tasks (title, status, priority) VALUES ('Setup test', 'Backlog', 'Low') RETURNING id, title, status;"
 ```
 
 If the insert succeeds, report:
-> "SQLite provider is set up. Database at `<DB_PATH>`. Ready to use."
+> "SQLite provider is set up. Database at `<dbPath>`. Ready to use."
 
 Then delete the test task:
 ```bash
-sqlite3 "$DB_PATH" "DELETE FROM tasks WHERE title = 'Setup test';"
+sqlite3 "<dbPath>" "DELETE FROM tasks WHERE title = 'Setup test';"
 ```
