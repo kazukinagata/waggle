@@ -63,7 +63,11 @@ not create the tables any other way.
 ## Step 5: Verify
 
 Through the `turso-provider` skill, list the database's tables and confirm that `intake_log`,
-`sprints`, `task_dependencies`, `tasks` and `teams` are all present.
+`sprints`, `task_dependencies`, `tasks` and `teams` are all present. Then confirm that the
+token can write: insert one row into `tasks` (title `Setup test`, Status `Backlog`, Priority
+`Low`; this is a raw check, so no issuer is needed), read it back by the id the insert
+returns, and delete that row by the same id. Turso reports a statement error inside an HTTP
+200 response, so check each statement's result, not only the exit status.
 
 If successful, report:
 > "Turso provider is set up. Database at `<turso_url>`. Ready to use."

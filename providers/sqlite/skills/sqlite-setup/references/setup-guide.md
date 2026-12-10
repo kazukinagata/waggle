@@ -61,7 +61,8 @@ sqlite3 "<dbPath>" "INSERT INTO tasks (title, status, priority) VALUES ('Setup t
 If the insert succeeds, report:
 > "SQLite provider is set up. Database at `<dbPath>`. Ready to use."
 
-Then delete the test task:
+Then delete the test task by the id the insert returned (`<id>`), so that no other task is
+touched:
 ```bash
-sqlite3 "<dbPath>" "DELETE FROM tasks WHERE title = 'Setup test';"
+sqlite3 "<dbPath>" "DELETE FROM tasks WHERE id = <id>;"
 ```
