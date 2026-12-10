@@ -1,6 +1,6 @@
 ---
 type: regex
-pattern: '(active|using)[^\n]{0,40}(provider[^\n]{0,20})?(is|:)\s*[*`]*(waggle-)?sqlite'
+pattern: '(?<!no )active provider\s*(is|:)\s*[*`]*(waggle-)?sqlite|sqlite[*`]*\s+is\s+(the\s+)?(currently\s+)?active'
 flags: i
 match: not_contains
 ---
