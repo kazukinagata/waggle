@@ -185,7 +185,7 @@ When generating the dispatch prompt for each task, replace the `<ON_COMPLETION_B
 
 ## Fallback: Sequential Execution
 
-If launching a subagent fails, or a separate session clearly failed to start (the tool says no session was started or scheduled), keep the claim and execute that task one at a time within the current session (same flow as "One at a time"). If the outcome of a session start is unclear (a timeout, an ambiguous answer), do not run the task here — a session may already be running it. Leave it In Progress and tell the user which task needs checking.
+If launching a subagent fails, or a separate session clearly failed to start (the tool says no session was started or scheduled), keep the claim and execute that task one at a time within the current session (same flow as "One at a time"). If the session was to start at a later time the user chose, ask before running it now; if they decline, set it back to Ready. If the outcome of a session start is unclear (a timeout, an ambiguous answer), do not run the task here — a session may already be running it. Leave it In Progress and tell the user which task needs checking.
 
 ## Safety
 
