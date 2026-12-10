@@ -1,0 +1,6 @@
+{
+  "name": "waggle-sqlite",
+  "version": "4.0.0",
+  "description": "Stand-in for the removed SQLite provider plugin, as a user who installed it before waggle 7.0.0 still has it.",
+  "license": "MIT"
+}

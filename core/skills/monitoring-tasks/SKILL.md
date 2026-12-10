@@ -92,22 +92,16 @@ Both files should be in the provider's native format (e.g., `{"results": [...]}`
 
 ```bash
 SCRIPT=scripts/analyze-tasks.sh; SKILL_DIR="${CLAUDE_SKILL_DIR}"
-if [ ! -d "$SKILL_DIR" ]; then _S="${PWD%%/mnt/*}"; _R="$_S/mnt/.remote-plugins"
-  case "$SKILL_DIR" in */plugin_*) _P="plugin_${SKILL_DIR#*/plugin_}"; SKILL_DIR="$_R/$_P"
-    if [ ! -f "$SKILL_DIR/$SCRIPT" ]; then _M=$(find "$_R/${_P%%/*}" -path "*/$SCRIPT" 2>/dev/null)
-      [ "$(printf %s "$_M" | grep -c .)" = 1 ] && SKILL_DIR="${_M%/$SCRIPT}"; fi ;;
-  esac
-fi
-[ -f "$SKILL_DIR/$SCRIPT" ] || { echo "waggle: skill directory unresolved; $SCRIPT not found. Analysis not performed." >&2; exit 1; }
+[ -f "$SKILL_DIR/$SCRIPT" ] || { echo "waggle: $SCRIPT not found in the skill directory. Analysis not performed." >&2; exit 1; }
 bash "$SKILL_DIR/$SCRIPT" \
   "<target_mode>" "<target_id>" "<target_name>" \
   /tmp/monitor_tasks.json /tmp/monitor_blocked.json
 ```
 
-The first eight lines resolve the skill directory for the runtime the shell is
-actually running in; see the `provider-contract` skill for why each clause is
-required. Resolution and invocation must stay in the same Bash call. If the block
-reports the directory unresolved, fall through to the inline analysis below — do not
+The first two lines check that the script is in this skill's directory; see the
+`provider-contract` skill for the canonical form. The check and the invocation must
+stay in the same Bash call. If the block
+reports the script not found, fall through to the inline analysis below — do not
 report metrics the script never produced.
 
 The script outputs a JSON object with 6 sections: `age`, `quality`, `blocked`, `executor_ratio`, `acknowledgment`, and `quality_debt`. Parse this output and render the report as described in Step 4.
@@ -166,17 +160,11 @@ Write it to `/tmp/monitor_groups.json`, then:
 
 ```bash
 SCRIPT=scripts/check-groups.sh; SKILL_DIR="${CLAUDE_SKILL_DIR}"
-if [ ! -d "$SKILL_DIR" ]; then _S="${PWD%%/mnt/*}"; _R="$_S/mnt/.remote-plugins"
-  case "$SKILL_DIR" in */plugin_*) _P="plugin_${SKILL_DIR#*/plugin_}"; SKILL_DIR="$_R/$_P"
-    if [ ! -f "$SKILL_DIR/$SCRIPT" ]; then _M=$(find "$_R/${_P%%/*}" -path "*/$SCRIPT" 2>/dev/null)
-      [ "$(printf %s "$_M" | grep -c .)" = 1 ] && SKILL_DIR="${_M%/$SCRIPT}"; fi ;;
-  esac
-fi
-[ -f "$SKILL_DIR/$SCRIPT" ] || { echo "waggle: skill directory unresolved; $SCRIPT not found. Group health not checked." >&2; exit 1; }
+[ -f "$SKILL_DIR/$SCRIPT" ] || { echo "waggle: $SCRIPT not found in the skill directory. Group health not checked." >&2; exit 1; }
 bash "$SKILL_DIR/$SCRIPT" /tmp/monitor_groups.json
 ```
 
-If the block reports the directory unresolved, say in the report that group health was
+If the block reports the script not found, say in the report that group health was
 not checked. Do not judge groups by hand.
 
 The output is `{checked, issues: [{taskId, title, anchorId, issue, message}]}`. Issue
@@ -209,17 +197,11 @@ cat >"$IN" <<'JSON'
 {"tasks": [...]}
 JSON
 SCRIPT=scripts/check-relations.sh; SKILL_DIR="${CLAUDE_SKILL_DIR}"
-if [ ! -d "$SKILL_DIR" ]; then _S="${PWD%%/mnt/*}"; _R="$_S/mnt/.remote-plugins"
-  case "$SKILL_DIR" in */plugin_*) _P="plugin_${SKILL_DIR#*/plugin_}"; SKILL_DIR="$_R/$_P"
-    if [ ! -f "$SKILL_DIR/$SCRIPT" ]; then _M=$(find "$_R/${_P%%/*}" -path "*/$SCRIPT" 2>/dev/null)
-      [ "$(printf %s "$_M" | grep -c .)" = 1 ] && SKILL_DIR="${_M%/$SCRIPT}"; fi ;;
-  esac
-fi
-[ -f "$SKILL_DIR/$SCRIPT" ] || { echo "waggle: skill directory unresolved; $SCRIPT not found. Relation health not checked." >&2; exit 1; }
+[ -f "$SKILL_DIR/$SCRIPT" ] || { echo "waggle: $SCRIPT not found in the skill directory. Relation health not checked." >&2; exit 1; }
 bash "$SKILL_DIR/$SCRIPT" "$IN"
 ```
 
-If the block exits non-zero for any reason (directory unresolved, `jq` missing, input that
+If the block exits non-zero for any reason (script not found, `jq` missing, input that
 does not parse), say in the report that relation health was not checked. Do not compare
 relations by hand.
 

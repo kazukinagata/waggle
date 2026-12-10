@@ -31,9 +31,9 @@ When the user explicitly names a value (e.g. "tag this as `hotfix`"), the explic
 **Do NOT set Issuer in your create payload.** The active provider auto-populates Issuer with the current user:
 
 - **Notion**: the `Issuer` column is type `created_by`. Notion fills it on insert with the API token's owning user. The column is read-only via the API.
-- **SQLite / Turso**: the provider's Create Task INSERT template substitutes `${current_user.id}` into the `issuer` column. The caller does not pass it explicitly.
+- **Turso**: the provider's Create Task INSERT template substitutes `${current_user.id}` into the `issuer` column. The caller does not pass it explicitly.
 
-For Notion specifically, **including an Issuer property in `notion-create-pages` will be rejected by the API** — `created_by` is read-only. For SQLite/Turso, the provider template already substitutes the value, so passing Issuer from the caller is redundant.
+For Notion specifically, **including an Issuer property in `notion-create-pages` will be rejected by the API** — `created_by` is read-only. For Turso, the provider template already substitutes the value, so passing Issuer from the caller is redundant.
 
 Issuer remains immutable after creation. Delegation (`assigning-to-others` / `delegating-tasks`) and reassignment update `Assignee` but never touch `Issuer`.
 

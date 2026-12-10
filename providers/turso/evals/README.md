@@ -1,0 +1,23 @@
+# waggle-turso evals
+
+`claude plugin eval` cases for the Turso provider. They are not run in CI (each case is a full Claude run on
+your own credential).
+
+| Case | Session | Expected |
+|---|---|---|
+| `setup-init-via-provider` | `turso-setup` with a database URL that cannot be reached | initialization goes through the `turso-provider` skill's script blocks; no shell command carries `${CLAUDE_PLUGIN_ROOT}` (it is not substituted in a reference file and is not in the shell's environment); no hand-built HTTP call; the script is reached (no "unresolved" or "not found" in the reply) and the reply says the database could not be reached |
+
+## Running
+
+On Linux / WSL, point `TMPDIR` outside `/tmp`:
+
+```bash
+mkdir -p "$HOME/.cache/claude-evaltmp"
+TMPDIR="$HOME/.cache/claude-evaltmp" claude plugin eval providers/turso \
+  --trust-plugin --allow-tools Bash --runs 1 --ablation none --no-publish \
+  --case setup-init-via-provider --json turso-evals.json
+```
+
+Drop `--case` to run every case.
+
+Results are written under `providers/turso/evals/results/` (git-ignored).
