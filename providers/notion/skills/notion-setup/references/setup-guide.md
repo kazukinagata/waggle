@@ -27,7 +27,7 @@ Authenticate with your Notion account when prompted.
 
 1. Call `notion-search` with query "Waggle Config".
 2. **Apply client-side exact-match filter** to the results: keep only entries where `title == "Waggle Config"` (exact, case-sensitive) AND `type == "page"` AND the page is not trashed/archived. Discard partial matches such as `Waggle:Hori`, `Waggle:Funase`, parent pages like `メンバー別：Waggle`, etc. — `notion-search` is a partial-match / semantic search and these false positives are common.
-3. If two or more Config pages survive the filter, ask the user which one to use, showing for each its URL, the page it sits under, and when it was created and last edited and by whom (as far as the search result or a `notion-fetch` of the page shows them). Never pick one yourself. Continue with the chosen page.
+3. If two or more Config pages survive the filter, ask the user which one to use, showing for each its URL, the page it sits under, and when it was created and last edited and by whom (as far as the search result or a `notion-fetch` of the page shows them). Never pick one yourself. When no one can answer (an unattended run), report the candidates the same way and stop: change nothing. Otherwise continue with the chosen page.
 4. If a Config page survives the filter -> enter **Migration Mode**:
 
 ### Migration Mode
