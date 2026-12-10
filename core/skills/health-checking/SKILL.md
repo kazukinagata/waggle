@@ -94,8 +94,9 @@ Then look for files that waggle 5.x read and no longer does:
    | Turso | `tursoAuthToken` | env var `TURSO_AUTH_TOKEN` |
 
    A `dbPath` key belongs to the SQLite provider, which waggle no longer supports. Leave
-   it out of the plan and tell the user it was not migrated. If no other key remains, say
-   that there is nothing to migrate, keep the file, and skip the remaining steps.
+   it out of the plan, and show the user its value (where their SQLite database is) and that
+   it was not migrated. If no other key remains, there is nothing to migrate: keep the file
+   and skip the remaining steps.
 
 2. Display the migration plan to the user, with the values (mask `tursoAuthToken`
    except its last 4 characters).
@@ -108,8 +109,7 @@ Then look for files that waggle 5.x read and no longer does:
    - Turso keys: add each env var to the `env` field of `~/.claude/settings.json`
      (create the file if missing; preserve existing keys). Credentials never go to memory
      or instructions.
-   - Never delete `~/.waggle/config.json` while it has a `dbPath`: it records where the
-     user's SQLite database is. Otherwise delete it only once every value is saved: right away when this
+   - Delete `~/.waggle/config.json` only once every value is saved: right away when this
      session wrote all of them itself (memory and `settings.json`), otherwise after the user
      confirms they pasted the block. Delete via Bash: `rm ~/.waggle/config.json`
    - Report: PASS: Migration complete — or, while the user has not confirmed the paste,

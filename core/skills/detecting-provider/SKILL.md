@@ -69,9 +69,9 @@ If multiple provider plugins are detected:
 
 ## Step 5: Validate MCP Availability
 
-If `WAGGLE_PROVIDER` is `sqlite`, the user chose SQLite before, whichever step found the
-provider: say that SQLite is no longer supported and ask before using the provider found,
-since its board is a different one. Stop if they decline.
+If a SQLite provider was seen in Step 1 or 2, or `WAGGLE_PROVIDER` is `sqlite`, the user may
+have been using SQLite: say that SQLite is no longer supported and ask before using the
+provider found, since its board is a different one. Stop if they decline.
 
 Before loading the provider:
 - **Notion**: verify `notion-*` MCP tools are available. If not → "waggle-notion is installed but Notion MCP server is not configured. Run 'setup notion' to configure."
