@@ -79,6 +79,8 @@ summary. Otherwise record the report on its task:
 - `RESULT: BLOCKED`, an error, or a report with no RESULT line → write the report (or the error)
   to Error Message, then Status → "Blocked".
 
+Each of these status writes also empties `Claimed By` and `Lease Until`.
+
 Every status write goes through the same gates as in the "One at a time" flow (the
 `validating-fields` skill for the target status, and the provider's write rules).
 
