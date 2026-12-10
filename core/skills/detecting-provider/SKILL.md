@@ -40,6 +40,8 @@ and find keys matching `waggle-notion@*` or `waggle-turso@*`:
 - `waggle-notion` → `active_provider = "notion"`
 - `waggle-turso` → `active_provider = "turso"`
 
+A `waggle-sqlite@*` key is not a match either; note that it was seen, for Step 3.
+
 Do NOT extract `installPath` or derive path variables — path resolution is handled by the Skill tool in Step 6.
 
 A missing file is normal (a claude.ai project syncs plugins without it). If the file does not

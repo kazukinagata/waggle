@@ -94,7 +94,8 @@ Then look for files that waggle 5.x read and no longer does:
    | Turso | `tursoAuthToken` | env var `TURSO_AUTH_TOKEN` |
 
    A `dbPath` key belongs to the SQLite provider, which waggle no longer supports. Leave
-   it out of the plan and tell the user it was not migrated.
+   it out of the plan and tell the user it was not migrated. If no other key remains, say
+   that there is nothing to migrate, keep the file, and skip the remaining steps.
 
 2. Display the migration plan to the user, with the values (mask `tursoAuthToken`
    except its last 4 characters).
