@@ -100,13 +100,15 @@ Then look for files that waggle 5.x read and no longer does:
 3. Ask for confirmation: "Proceed with config.json migration?"
 
 4. If approved:
-   - Notion keys: nothing to save. If an ID differs from the one on the Waggle Config page,
-     show both so the user knows the file pointed elsewhere.
+   - Notion keys: nothing to save. Compare each ID with the Waggle Config page and show
+     any that is missing there or differs, so the user knows the file pointed elsewhere.
+     If the page cannot be read, keep the file and report WARN.
    - SQLite / Turso keys: add each env var to the `env` field of `~/.claude/settings.json`
      (create the file if missing; preserve existing keys). Credentials never go to memory
      or instructions.
    - Delete `~/.waggle/config.json` only once every SQLite / Turso value is written to
-     `settings.json`. Delete via Bash: `rm ~/.waggle/config.json`
+     `settings.json` and every Notion ID was compared (a missing or differing one only after
+     the user approves the deletion). Delete via Bash: `rm ~/.waggle/config.json`
    - Report: PASS: Migration complete
 
 5. If declined:

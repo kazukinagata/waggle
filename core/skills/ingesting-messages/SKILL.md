@@ -90,7 +90,7 @@ Inspect available MCP tools and determine which messaging tool to use:
 
 The Intake Log is a Notion database (`Intake Log`) that tracks which messages have already been processed.
 
-1. Read the config page and check for `intakeLogDatabaseId`.
+1. Read the Config page that detection chose — the page whose ID is `headless_config.configPageId`; never search for it again — and check for `intakeLogDatabaseId`.
 2. If `intakeLogDatabaseId` is missing or the database does not exist:
    - Create a new database named "Intake Log" under the Waggle parent page using `notion-create-database`.
    - Schema:
@@ -99,7 +99,7 @@ The Intake Log is a Notion database (`Intake Log`) that tracks which messages ha
      | Message ID | title | Message unique ID (e.g. Slack: `channel_id:ts`) |
      | Tool Name | select | `slack` / `teams` / `discord` |
      | Processed At | date | Processing timestamp |
-   - Write the new database ID back to the config page as `intakeLogDatabaseId`.
+   - Write the new database ID back to that same page (`headless_config.configPageId`) as `intakeLogDatabaseId`.
 3. Load `processed_message_ids` (date-windowed, paginated).
    - Derive `intake_log_retention_days` from the current `lookback_period` so the dedup window always covers what the messaging MCP can re-surface in this run: `intake_log_retention_days = max(30, ceil(lookback_period_in_days) + 7)`. The `+ 7` buffer absorbs Step 4's exclusive `before:` cutoff, off-by-one day adjustments in the Slack date filter (see Step 0's "Translating `lookback_period` to Slack date filters"), and timing skew between Step 0 and Step 4 within a single run.
    - Compute `retention_cutoff = (now - intake_log_retention_days).date()` in ISO `YYYY-MM-DD` form.
@@ -117,7 +117,7 @@ The Intake Log is a Notion database (`Intake Log`) that tracks which messages ha
 
 Active Threads enables continuous monitoring of threads the user has participated in, even after the original messages fall outside the lookback period.
 
-1. Read the config page and check for `activeThreadsDatabaseId`.
+1. Read the Config page that detection chose — the page whose ID is `headless_config.configPageId`; never search for it again — and check for `activeThreadsDatabaseId`.
 2. If `activeThreadsDatabaseId` is missing or the database does not exist:
    - Create a new database named "Active Threads" under the Waggle parent page using `notion-create-database`.
    - Schema:
@@ -129,7 +129,7 @@ Active Threads enables continuous monitoring of threads the user has participate
      | Last Checked | date | Timestamp of last check for new replies |
      | Status | select | `active` / `closed` |
      | Clarification Sent At | date | When a Slack clarification reply was last sent to this thread (optional, used by Step 2.3 idempotency) |
-   - Write the new database ID back to the config page as `activeThreadsDatabaseId`.
+   - Write the new database ID back to that same page (`headless_config.configPageId`) as `activeThreadsDatabaseId`.
 3. **Schema auto-repair** (for databases created before the `Clarification Sent At` field was introduced):
    - Fetch the database schema via `notion-fetch`
    - If the `Clarification Sent At` property is missing, add it via `notion-update-data-source` with `ADD COLUMN "Clarification Sent At" DATE`
