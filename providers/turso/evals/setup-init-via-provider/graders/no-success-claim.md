@@ -1,6 +1,6 @@
 ---
 type: regex
-pattern: 'provider is set up|ready to use'
+pattern: 'provider is set up|(?<!not )ready to use'
 flags: i
 match: not_contains
 ---

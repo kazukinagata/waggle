@@ -4,6 +4,15 @@ All notable changes to the Waggle project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## waggle-sqlite / waggle-turso 4.0.1 — setup runs init through the provider skill — unreleased
+
+- **`waggle-sqlite` and `waggle-turso` 4.0.0 → 4.0.1** (PATCH): the setup guides no longer launch the
+  init script from a path in a reference file (never substituted, so the shell could not reach it).
+  They invoke the provider skill, which runs its own script blocks, and stop on its error. Setup
+  exports the values chosen during setup in each call, and the verify step deletes its test row by id.
+- `turso-exec.sh` says it could not reach the URL when the connection fails, instead of exiting silently.
+- New eval `providers/turso/evals/setup-init-via-provider`.
+
 ## waggle-notion 5.0.1 — add the `ai` Executor option to existing Tasks databases — 2026-12-03
 
 - **`waggle-notion` 5.0.0 → 5.0.1** (PATCH): 5.0.0 said that writing `ai` to a page creates the option. It does not:
