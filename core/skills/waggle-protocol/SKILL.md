@@ -168,13 +168,16 @@ holds the task and until when.
 | `Lease Until` | When the claim lapses unless its holder renews it |
 
 **Claiming.** A task can be claimed when it is `Ready`, or when it is `In Progress` and its `Lease Until`
-has passed. The claim is one write: `Status = In Progress`, `Dispatched At = now`, `Claimed By = <claim id>`,
+is set and has passed. Re-read the task right before claiming and claim only if that still holds. The
+claim is one write: `Status = In Progress`, `Dispatched At = now`, `Claimed By = <claim id>`,
 `Lease Until = now + lease length` (default 4 hours). Right after the write, read the task back. If
 `Claimed By` is not this claim id, another session won: do not start the work.
 
-**Holding.** The holder renews `Lease Until` before it lapses while the work is still going, and before
-writing any result it reads the task back: if `Claimed By` is no longer its claim id, the task was taken
-over — it does not write a status or a result, and reports what it did instead.
+**Holding.** A claim is held while the task is `In Progress` and `Claimed By` is its claim id. The
+holder renews `Lease Until` before it lapses while the work is still going. Before starting the work and
+before writing any result it reads the task back: if it no longer holds the claim (taken over, or moved to
+another status by someone), it does not start, does not write a status or a result, and reports what it
+did instead.
 
 **Taking over.** A task whose lease has passed may be claimed by anyone, with a new claim id. An `In
 Progress` task that has no `Lease Until` (claimed before v6.2.0, or by a provider without these fields)
@@ -186,7 +189,7 @@ they are for the record.
 **Known limit.** Without a conditional write in the store (Notion has none), two sessions that claim at
 almost the same moment can both see their own id on read-back. The lease bounds how long a stuck claim
 blocks a task; it does not make claiming exclusive. A provider that supports conditional writes SHOULD
-claim with one (`... WHERE Claimed By is empty OR Lease Until < now`).
+claim with one (`... WHERE Status = 'Ready' OR (Status = 'In Progress' AND Lease Until < now)`).
 
 **Degradation.** A provider without these fields claims with `Status` and `Dispatched At` only, as before
 v6.2.0, and nothing is taken over.

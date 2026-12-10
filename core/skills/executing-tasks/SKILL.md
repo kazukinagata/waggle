@@ -56,18 +56,31 @@ Every method claims a task the same way (the `waggle-protocol` skill, § Executi
 1. Make a fresh claim id for this task in the shell (for example
    `od -An -N8 -tx1 /dev/urandom | tr -d ' \n'`), before building its dispatch prompt — the prompt
    carries it. One id per task per claim; never reuse one.
-2. Write, in one provider update: Status → "In Progress", Dispatched At → now, Claimed By → the claim id,
-   Lease Until → now + 4 hours, and the Quality Verdict carried forward (see Atomic promotion above).
-   If the provider has no `Claimed By` / `Lease Until`, follow its repair or degradation rule.
-3. Read the task back. If `Claimed By` is not this claim id, another session claimed it: drop the task
+2. Re-read the task right before writing. Claim it only if it is still claimable: `Ready`, or `In
+   Progress` with a `Lease Until` that has passed. Otherwise (someone claimed or renewed it while the user
+   was choosing) drop it from this run and say so.
+3. Write, in one provider update: Status → "In Progress", Dispatched At → now, Claimed By → the claim id,
+   Lease Until → the planned start (now, unless the method starts the work later) + 4 hours, and the
+   Quality Verdict carried forward (see Atomic promotion above).
+4. Read the task back. If `Claimed By` is not this claim id, another session claimed it: drop the task
    from this run and say so. Do not start it.
 
-**Before writing a result**, whoever writes it (this session, or a separate session from its dispatch
-prompt) reads the task back first. If `Claimed By` is no longer the claim id, the task was taken over
-after the lease lapsed: do not write a status or Agent Output; report what was done instead.
+**Holding the claim** means the task is still `In Progress` **and** its `Claimed By` is still the claim
+id. A task the user moved to another status (Blocked, Cancelled, Backlog) is no longer held, even with a
+matching id.
+
+**Before starting the work and before writing a result**, whoever does it (this session, or a separate
+session from its dispatch prompt) reads the task back and checks that it still holds the claim. If not,
+the task was taken over or changed by someone else: do not start, do not write a status or Agent
+Output; report what was done instead.
 
 **Renew while working.** If the work is still going and `Lease Until` is less than an hour away, write a
-new `Lease Until` (now + 4 hours). Renew only while `Claimed By` is still this claim id.
+new `Lease Until` (now + 4 hours) — only while holding the claim.
+
+**Without lease fields.** If the provider has no `Claimed By` / `Lease Until` and its repair did not add
+them, claim as before 6.2.0: write Status, Dispatched At and the Quality Verdict only, skip the claim id,
+the read-back, the renewals and the holding checks, and leave the `## Claim` section out of the dispatch
+prompt. Say once that this run's claims carry no lease.
 
 ## Execution Flow
 

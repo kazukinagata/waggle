@@ -26,7 +26,8 @@ Whatever tool starts the sessions, keep these:
   start the next task of a group only after the previous one has recorded its result — unless each
   started session works in its own fresh checkout.
 - **Claim before start.** A task is In Progress before anything is asked to run it, so no other
-  session picks it up too.
+  session picks it up too. With a later start time, the lease runs from that start time, and the
+  started session checks it still holds the claim before doing anything.
 - **The prompt stands on its own.** The started session has none of this conversation and may not
   share this session's filesystem. Everything it needs is in the dispatch prompt (see the
   precondition on resolved paths in the executing-tasks skill).

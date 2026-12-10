@@ -42,9 +42,10 @@ travels in the prompt.
 
 ## Step 3: Claim Tasks
 
-For each chosen task, claim it as in the executing-tasks skill's Claiming a Task: a fresh claim id,
-one write of Status, Dispatched At, Claimed By, Lease Until and the carried-forward Quality Verdict,
-then a read-back. A task whose read-back shows another claim id stays out of this run.
+Claim each task right before its own launch, not all of them up front: a task queued behind another in
+its checkout group is claimed when its slot opens. Claim it as in the executing-tasks skill's Claiming a
+Task (re-read, one write, read-back). A task that is no longer claimable, or whose read-back shows another
+claim id, stays out of this run.
 
 Launch only the tasks whose claim was written. A task whose write failed stays out of this run
 (say so in the report): running it while it is still Ready would let another session pick it up too.

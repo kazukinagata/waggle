@@ -28,10 +28,14 @@ Complete the task autonomously.
 - Git Branch: <Branch> (only if set)
 
 ## Claim
-This task is held by claim id `<Claim ID>` until `<Lease Until>`.
+This task is held by claim id `<Claim ID>` until `<Lease Until>`. You hold the claim while the task's
+Status is In Progress and its Claimed By is `<Claim ID>`.
+- Before doing anything else: read the task. If you do not hold the claim, stop — do no work and write
+  nothing to the task. End with a one-line report saying so.
 - While you work: if the work is still going and the lease is less than an hour away, set Lease Until
-  to now + 4 hours — only while Claimed By is still `<Claim ID>`.
-- Before writing any result: read the task. If Claimed By is not `<Claim ID>`, the task was taken over:
+  to now + 4 hours — only while you hold the claim.
+- Before writing any result: read the task. If you no longer hold the claim (taken over, or moved to
+  another status by someone):
   do not write a status, Agent Output or Error Message. End with a short report of what you did.
 
 ## On Completion
