@@ -13,6 +13,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   - Database IDs kept in an older `<waggle-config>` block, and the `WAGGLE_NOTION_*_DB_ID` environment variables,
     are no longer read. A block with database IDs triggers a one-time note and is replaced by the pointer after the
     next search. The SessionStart guidance hook no longer reads `WAGGLE_NOTION_TASKS_DB_ID`.
+    **Action after upgrading:** replace a `<waggle-config>` block with database IDs in your instructions by the
+    pointer block waggle shows. Until you do, each session searches for the page and asks you once to replace it.
   - When more than one page is titled `Waggle Config`, the user chooses, seeing each page's URL, parent, and who
     created and last edited it and when. Waggle never picks one; an unattended run stops and lists them. Setup does
     the same.
