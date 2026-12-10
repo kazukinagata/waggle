@@ -132,7 +132,7 @@ GUARD = '[ -f "$SKILL_DIR/$SCRIPT" ] ||'
 # The guard's failure branch must end the block. A validator may print its
 # `valid: false` JSON and `exit 0`; a warning that lets the block continue is not a guard.
 QUOTED = re.compile(r"'[^']*'|\"(?:\\.|[^\"\\])*\"")
-EXIT_CMD = re.compile(r'(?:^|[;{&|]\s*|\s)exit(?:\s+\d+)?\s*(?:;|\}|$)')
+GUARD_GROUP = re.compile(r'^\{.*;\s*exit(?:\s+\d+)?\s*;?\s*\}\s*$')
 REASSIGN = re.compile(r'(?:^|[;&|{(]\s*|\s)SKILL_DIR=')
 
 
@@ -140,7 +140,8 @@ def guard_stops(line):
     """True when the code after `||` is a brace group that runs `exit` (not the word in a message)."""
     tail = line.split('||', 1)[1].strip() if '||' in line else ''
     # A brace group runs in this shell; `( ... exit 1 )` would only leave a subshell.
-    return tail.startswith('{') and bool(EXIT_CMD.search(QUOTED.sub("''", tail)))
+    # The group's last statement must be `exit [n]`, so nothing after the guard can run.
+    return bool(GUARD_GROUP.match(QUOTED.sub("''", tail)))
 
 problems = []
 def flag(path, line, msg, detail=''):
