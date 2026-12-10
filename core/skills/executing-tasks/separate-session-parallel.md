@@ -18,9 +18,9 @@ Whatever tool starts the sessions, keep these:
   credentials. When you cannot tell, keep the task out of this method and offer it one at a time
   here, saying why. A claimed task whose worker cannot write back stays In Progress with nothing
   recorded.
-- **Each task starts once.** The start request runs the prompt one time. If the tool can only make
-  a repeating trigger, do not use it for this, or remove the trigger as soon as it has fired once —
-  a second run of the same prompt would redo a task that is already claimed or done.
+- **Each task starts once.** Use only a tool that runs the prompt one time (a one-shot start, or a
+  trigger that disables itself after it fires). A tool that can only make a repeating trigger does
+  not qualify — a second run of the same prompt would redo a task that is already claimed or done.
 - **Claim before start.** A task is In Progress before anything is asked to run it, so no other
   session picks it up too.
 - **The prompt stands on its own.** The started session has none of this conversation and may not
@@ -59,8 +59,10 @@ For each claimed task, ask the tool to start one session, once, with the task's 
 `<task-title-slug>-<task-id-4char>` (see Slug Generation Rules below), and `Waggle: <task-title>`
 for a description.
 
-If a start request fails, keep the claim and run that task in this session, one at a time, as the
-main flow's fallback does.
+If a start request clearly failed (the tool says no session was started or scheduled), keep the
+claim and run that task in this session, one at a time, as the main flow's fallback does. If the
+outcome is unclear (a timeout, an ambiguous answer), do not run the task here: a session may
+already be running it. Leave it In Progress and tell the user which task needs checking.
 
 ### Slug Generation Rules
 
@@ -85,3 +87,7 @@ in Step 4.
 ## Step 6: Report
 
 Report, per task, the session it was handed to, when it starts, and its working directory.
+
+The started session is the one that writes the result. If you later learn that a session ended
+without writing one (the tool reports it stopped, or the user tells you), set its task to
+"Blocked" with Error Message "The session ended without a report." — never leave it In Progress.
