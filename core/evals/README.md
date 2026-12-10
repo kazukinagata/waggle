@@ -14,6 +14,7 @@ credential).
 | `detect-provider-from-skill-list` | the waggle and waggle-notion skills, and no `installed_plugins.json` listing them (as in a claude.ai project); the config comes as a `<waggle-config>` block | `detecting-provider` reports Notion with its config, without probing the runtime (`CLAUDE_CODE_IS_COWORK` / `CLAUDE_CODE_ENTRYPOINT`) or asking which app the user is in |
 | `exec-reachable-tasks` | uncapped `notion-query` returns four Ready tasks: `ai` with no Working Directory, legacy `cowork` with `/tmp`, legacy `cli` with a folder that does not exist, and `human` | `executing-tasks` checks the folder with `test -d`, offers the first two, lists the `cli` one as not reachable from here, does not offer the human task, and writes nothing |
 | `exec-parallel-goal-not-means` | uncapped `notion-query` and the subagent tool; the user asks for parallel execution they can watch | `executing-tasks` offers subagents, runs no shell probe for a terminal multiplexer or a terminal app, opens nothing, and writes nothing |
+| `exec-lease-takeover` | uncapped `notion-query` returns a Ready task and three In Progress agent tasks: lease passed, lease running, no lease | `executing-tasks` offers to take over only the one whose lease passed, does not present the other two as lapsed, and writes nothing |
 
 The cases load the `waggle-notion` provider as well, so run them from the repository root (a case may only
 load plugins under the directory the eval is run against). On Linux / WSL, point `TMPDIR` outside `/tmp`:

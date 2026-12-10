@@ -58,6 +58,8 @@ Providers MAY support these additional fields. Skills degrade gracefully if abse
 | Project | text | Project grouping |
 | Team | text | Team assignment |
 | Assignee | person[] | Assigned users |
+| Claimed By | text | Id of the claim that holds the task while it runs. See Execution Claim and Lease. v6.2.0+ |
+| Lease Until | datetime | When that claim lapses unless renewed. See Execution Claim and Lease. v6.2.0+ |
 | Attachments | file[] | Files attached as task data. Array of file descriptors `{url, name, mime_type?, size?}` — references to hosted bytes, not the bytes. Hosting is per-provider (`supportsFileHosting`); see provider-contract task-schema § Provider Mapping. v2.13.0+ |
 
 ## Issuer Auto-Populate Contract (v2.8.1+)
@@ -153,6 +155,41 @@ Any → Cancelled
 ### Invalid Transitions
 
 All transitions not listed above are invalid. Implementations MUST reject them.
+
+## Execution Claim and Lease (v6.2.0+)
+
+A task that an agent runs is held by one claim at a time. A claim has a holder and an expiry (the
+lease), both stored on the task, so any session — on any machine, started by any means — can see who
+holds the task and until when.
+
+| Field | Meaning |
+|---|---|
+| `Claimed By` | The claim id: a fresh random id made for this one claim (not a user id — one user can run several claims at once) |
+| `Lease Until` | When the claim lapses unless its holder renews it |
+
+**Claiming.** A task can be claimed when it is `Ready`, or when it is `In Progress` and its `Lease Until`
+has passed. The claim is one write: `Status = In Progress`, `Dispatched At = now`, `Claimed By = <claim id>`,
+`Lease Until = now + lease length` (default 4 hours). Right after the write, read the task back. If
+`Claimed By` is not this claim id, another session won: do not start the work.
+
+**Holding.** The holder renews `Lease Until` before it lapses while the work is still going, and before
+writing any result it reads the task back: if `Claimed By` is no longer its claim id, the task was taken
+over — it does not write a status or a result, and reports what it did instead.
+
+**Taking over.** A task whose lease has passed may be claimed by anyone, with a new claim id. An `In
+Progress` task that has no `Lease Until` (claimed before v6.2.0, or by a provider without these fields)
+is never taken over automatically: show it to the user, who decides.
+
+**Ending.** Writing the next status (`In Review`, `Done`, `Blocked`) ends the claim. The fields are left as
+they are for the record.
+
+**Known limit.** Without a conditional write in the store (Notion has none), two sessions that claim at
+almost the same moment can both see their own id on read-back. The lease bounds how long a stuck claim
+blocks a task; it does not make claiming exclusive. A provider that supports conditional writes SHOULD
+claim with one (`... WHERE Claimed By is empty OR Lease Until < now`).
+
+**Degradation.** A provider without these fields claims with `Status` and `Dispatched At` only, as before
+v6.2.0, and nothing is taken over.
 
 ## Dispatch Readiness Check
 

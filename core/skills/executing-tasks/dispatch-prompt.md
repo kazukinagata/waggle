@@ -27,6 +27,13 @@ Complete the task autonomously.
 - Working Directory: <Working Directory>
 - Git Branch: <Branch> (only if set)
 
+## Claim
+This task is held by claim id `<Claim ID>` until `<Lease Until>`.
+- While you work: if the work is still going and the lease is less than an hour away, set Lease Until
+  to now + 4 hours — only while Claimed By is still `<Claim ID>`.
+- Before writing any result: read the task. If Claimed By is not `<Claim ID>`, the task was taken over:
+  do not write a status, Agent Output or Error Message. End with a short report of what you did.
+
 ## On Completion
 <ON_COMPLETION_BLOCK>
 

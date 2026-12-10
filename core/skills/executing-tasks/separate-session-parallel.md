@@ -48,9 +48,9 @@ same start time. Skip this step when the tool starts sessions right away.
 
 ## Step 3: Claim Tasks
 
-For each task:
-- Status → "In Progress" (carry the Quality Verdict forward, as in the main flow)
-- Dispatched At → current time in ISO 8601
+For each task, claim it as in the executing-tasks skill's Claiming a Task: a fresh claim id,
+one write of Status, Dispatched At, Claimed By, Lease Until and the carried-forward Quality Verdict,
+then a read-back. A task whose read-back shows another claim id stays out of this run.
 
 Ask to start only the tasks whose claim was written. A task whose write failed stays out of this
 run (say so in the report): starting it while it is still Ready would let another session pick it

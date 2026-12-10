@@ -25,8 +25,9 @@ group now, and the next task of a group only after the previous one in that grou
 ## Step 2: Dispatch Prompt Generation
 
 For each chosen task, build the prompt from the Dispatch Prompt Template (see `dispatch-prompt.md`
-in this directory), with one change: replace `<ON_COMPLETION_BLOCK>` with the following text
-instead of the provider's On Completion Template.
+in this directory), with two changes: leave out its `## Claim` section (this session holds the claim
+and renews it), and replace `<ON_COMPLETION_BLOCK>` with the following text instead of the provider's
+On Completion Template.
 
 ```
 Do not write to the task data store. When you finish, end with a short report:
@@ -41,14 +42,17 @@ travels in the prompt.
 
 ## Step 3: Claim Tasks
 
-For each chosen task:
-- Status → "In Progress" (carry the Quality Verdict forward, as in the main flow)
-- Dispatched At → current time in ISO 8601
+For each chosen task, claim it as in the executing-tasks skill's Claiming a Task: a fresh claim id,
+one write of Status, Dispatched At, Claimed By, Lease Until and the carried-forward Quality Verdict,
+then a read-back. A task whose read-back shows another claim id stays out of this run.
 
 Launch only the tasks whose claim was written. A task whose write failed stays out of this run
 (say so in the report): running it while it is still Ready would let another session pick it up too.
 
 ## Step 4: Launch Subagents
+
+This session holds every claim while its subagents work: renew each task's lease while its subagent is
+still running (Claiming a Task in the executing-tasks skill).
 
 Launch one subagent per checkout group (Step 1) in the same turn, so that the
 groups run concurrently, each with its task's dispatch prompt. Launch a group's next task when
@@ -65,7 +69,9 @@ stays the current item of its checkout group: launch that group's next task once
 
 ## Step 5: Record Results
 
-As each subagent returns, record its report on its task:
+As each subagent returns, read its task back (Claiming a Task in the executing-tasks skill). If
+`Claimed By` is no longer this run's claim id, the task was taken over: write nothing to it and put the
+report in the Step 6 summary. Otherwise record the report on its task:
 - `RESULT: DONE` → write the report to Agent Output, then Status → "In Review" when
   Requires Review is on, otherwise "Done".
 - `RESULT: BLOCKED`, an error, or a report with no RESULT line → write the report (or the error)
