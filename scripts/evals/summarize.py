@@ -69,8 +69,10 @@ def main():
                     if g.get("scored", True) and g["name"] in graders and g.get("passed"):
                         graders[g["name"]]["passed"] += 1
             expected = meta.get("runs_per_case") or len(runs)
+            want = set(build.get("grader_sha", {}).get(case, {})) or set(graders)
+            all_graders = all({g["name"] for g in r.get("graders", [])} >= want for r in ok) and set(graders) >= want
             entry = {
-                "status": ("complete" if runs and len(runs) == expected and len(ok) == len(runs)
+                "status": ("complete" if runs and len(runs) == expected and len(ok) == len(runs) and all_graders
                            and not res.get("partial") else "incomplete"),
                 "runs": len(runs),
                 "completed": len(ok),

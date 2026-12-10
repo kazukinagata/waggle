@@ -80,11 +80,6 @@ STOPPED=0  # set once the cost ceiling is hit; nothing more is launched on eithe
 run_side() {
   local side="$1" ref="$2"
   local wt="$OUT/worktrees/$side" sha selected=0 incomplete=0
-  rm -f "${OUT:?}/$side.json"
-  if [ -e "$OUT/$side" ] || [ -e "$wt" ]; then
-    echo "$OUT already holds a $side run; use a fresh --out" >&2
-    return 1
-  fi
   sha=$(git -C "$REPO" rev-parse --verify "$ref^{commit}") || return 1
   git -C "$REPO" worktree add --detach "$wt" "$sha" >/dev/null || return 1
   WORKTREES+=("$wt")
@@ -121,7 +116,12 @@ run_side() {
           --json "$res/$case.json" >"$res/$case.log" 2>&1) || rc=$?
       if [ "$rc" = 2 ]; then echo "  cost ceiling reached" >&2; STOPPED=1; incomplete=1; fi
       if [ -f "$res/$case.json" ]; then
-        SPENT=$(python3 -c "import json,sys; print($SPENT + (json.load(open(sys.argv[1])).get('costUsd') or 0))" "$res/$case.json") \
+        SPENT=$(python3 -c "
+import json, math, sys
+c = json.load(open(sys.argv[1])).get('costUsd')
+if not isinstance(c, (int, float)) or isinstance(c, bool) or not math.isfinite(c) or c < 0:
+    sys.exit(1)
+print($SPENT + c)" "$res/$case.json") \
           || { echo "  unreadable result, spend unknown: stopping; see $res/$case.log" >&2
                rm -f "$res/$case.json"; STOPPED=1; incomplete=1; }
       else
@@ -151,6 +151,13 @@ PY
   fi
   return "$incomplete"
 }
+
+for side in base ${CANDIDATE:+candidate}; do
+  if [ -e "$OUT/$side" ] || [ -e "$OUT/$side.json" ] || [ -e "$OUT/worktrees/$side" ]; then
+    echo "$OUT already holds a $side run; use a fresh --out" >&2
+    exit 2
+  fi
+done
 
 status=0
 base_ok=1

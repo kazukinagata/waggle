@@ -4,7 +4,7 @@
 set -uo pipefail
 ROOT=$(cd "$(dirname "$0")/../../.." && pwd)
 T="$ROOT/scripts/evals"
-WORK=$(mktemp -d)
+WORK=$(mktemp -d) && [ -n "$WORK" ] && [ -d "$WORK" ] || { echo "cannot create a temporary directory" >&2; exit 2; }
 trap 'rm -rf "$WORK"' EXIT
 fail=0
 ok() { echo "ok: $1"; }
@@ -153,9 +153,9 @@ runner --case 'health-extension-only' --runs 2; rc=$?
 : >"$WORK/fake.log"; FAKE_MODE=bad runner --case 'health-*'; rc=$?
 [ "$rc" = 2 ] && [ "$(wc -l <"$WORK/fake.log")" = 1 ] && ok "runner fails on an unreadable result and stops launching (spend unknown)" \
   || ng "runner bad result (exit $rc, $(wc -l <"$WORK/fake.log") launched)"
-mkdir -p "$WORK/out/base"; PATH="$WORK/bin:$PATH" FAKE_LOG="$WORK/fake.log" EVAL_TMPDIR="$WORK/tmp" \
+mkdir -p "$WORK/out/base"; echo prev >"$WORK/out/base.json"; PATH="$WORK/bin:$PATH" FAKE_LOG="$WORK/fake.log" EVAL_TMPDIR="$WORK/tmp" \
   "$ROOT/scripts/run-evals.sh" --base HEAD --plugin core --case 'health-*' --out "$WORK/out" >"$WORK/run.log" 2>&1; rc=$?
-[ "$rc" = 2 ] && [ -d "$WORK/out/base" ] && grep -q 'use a fresh --out' "$WORK/run.log" && ok "runner refuses an --out that already holds a run" || ng "runner reused --out (exit $rc)"
+[ "$rc" = 2 ] && [ -d "$WORK/out/base" ] && [ "$(cat "$WORK/out/base.json")" = prev ] && grep -q 'use a fresh --out' "$WORK/run.log" && ok "runner refuses an --out that already holds a run" || ng "runner reused --out (exit $rc)"
 echo keep >"$WORK/baseline.json"; runner --case 'health-*' --max-cost-usd 1.5 --baseline-out "$WORK/baseline.json"
 [ "$(cat "$WORK/baseline.json")" = keep ] && ok "an incomplete base run does not overwrite the baseline" || ng "baseline overwritten"
 runner --case 'health-extension-only' --baseline-out "$WORK/baseline.json"
