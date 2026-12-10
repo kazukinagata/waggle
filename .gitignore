@@ -12,3 +12,8 @@ dist/
 # source control. See docs/quality-calibration.md for the procedure.
 calibration/
 docs/calibration-labels.csv
+
+# Plugin eval builds and local runs (scripts/run-evals.sh)
+eval-build/
+evals/runs/
+__pycache__/
