@@ -20,8 +20,9 @@
 #   2. SELF-CONTAINED. A block that uses "$SKILL_DIR" must itself assign it.
 #
 #   3. FAIL-CLOSED. A block that assigns it must carry the guard
-#        [ -f "$SKILL_DIR/$SCRIPT" ] ||
-#      before any use, unless it declares `# waggle-ci: fail-open`.
+#        [ -f "$SKILL_DIR/$SCRIPT" ] || { ...; exit <n>; }
+#      before any use, and the failure branch must `exit`, unless the block declares
+#      `# waggle-ci: fail-open`.
 #
 #   4. NO SEARCH. The block must not rewrite or search for the directory (the retired
 #      `/mnt/.remote-plugins` conversion and `find` fallback). The substituted path is
@@ -120,7 +121,16 @@ LEGACY_RESOLVER_FILES = {
     'core/skills/executing-tasks/tmux-parallel.md',
     'providers/sqlite/skills/sqlite-provider/SKILL.md',
 }
+# The retired resolver's own tests on $SKILL_DIR, which precede the guard in a legacy
+# block. Only these lines are exempt from the guard-before-use rule there.
+LEGACY_RESOLVER_CLAUSES = [
+    '[ ! -d "$SKILL_DIR" ]', '*/plugin_*)', '${SKILL_DIR#*/plugin_}',
+    '[ ! -f "$SKILL_DIR/$SCRIPT" ]', 'SKILL_DIR="${_M%/$SCRIPT}"',
+]
 GUARD = '[ -f "$SKILL_DIR/$SCRIPT" ] ||'
+# The guard's failure branch must end the block. A validator may print its
+# `valid: false` JSON and `exit 0`; a warning that lets the block continue is not a guard.
+GUARD_STOPS = re.compile(r'\|\|.*\bexit\b')
 
 problems = []
 def flag(path, line, msg, detail=''):
@@ -196,11 +206,12 @@ for path in target_files():
             continue
 
         guard_lines = [n for n, l in block
-                       if not COMMENT.match(l) and GUARD in strip_comment(l)]
+                       if not COMMENT.match(l) and GUARD in strip_comment(l)
+                       and GUARD_STOPS.search(strip_comment(l))]
         if not guard_lines:
             flag(path, first_assign,
-                 'no fail-closed guard (expected %s), and the block does not declare '
-                 '"%s"' % (GUARD, FAIL_OPEN))
+                 'no fail-closed guard (expected %s ... exit), and the block does not '
+                 'declare "%s"' % (GUARD, FAIL_OPEN))
             continue
 
         # The guard must precede the real use. In a legacy block the retired
@@ -212,7 +223,8 @@ for path in target_files():
             l = strip_comment(l)
             if n >= guard or not USES_SD.search(l):
                 continue
-            if path.as_posix() in LEGACY_RESOLVER_FILES:
+            if (path.as_posix() in LEGACY_RESOLVER_FILES
+                    and any(frag in l for frag in LEGACY_RESOLVER_CLAUSES)):
                 continue
             flag(path, n,
                  'uses "$SKILL_DIR" at line %d, before the fail-closed guard at line '

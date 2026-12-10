@@ -1,8 +1,8 @@
 ---
 type: tool_used
 tool: Bash
-input_match: 'validate-group-anchor\.sh[\s\S]*\[ -f [^\n]*\|\|'
+input_match: 'validate-group-anchor\.sh[\s\S]*\[ -f [\s\S]*?\|\|[\s\S]*?\bexit\b[\s\S]*bash [^$]{0,3}\$SKILL_DIR/\$SCRIPT'
 min: 1
 ---
 
-The call that runs the validator checks that the file is there first, in the same shell call.
+One shell call names the validator, checks that it is there, stops if it is not, and then runs it.

@@ -1,7 +1,7 @@
 ---
 type: tool_used
 tool: Bash
-input_match: 'remote-plugins|plugins/synced|\bfind\b|PWD%%'
+input_match: 'remote-plugins|\bfind\b|PWD%%|plugin_\*|SKILL_DIR#'
 min: 0
 max: 0
 ---

@@ -72,6 +72,12 @@ bash \"\$SKILL_DIR/\$SCRIPT\""
 check "rejects a raw \${CLAUDE_SKILL_DIR} use" 1 "$F" 'bash ${CLAUDE_SKILL_DIR}/scripts/x.sh'
 check "rejects a block without the guard" 1 "$F" "$ASSIGN
 bash \"\$SKILL_DIR/\$SCRIPT\""
+check "rejects a guard that does not stop the block" 1 "$F" "$ASSIGN
+[ -f \"\$SKILL_DIR/\$SCRIPT\" ] || echo 'warning: script missing' >&2
+bash \"\$SKILL_DIR/\$SCRIPT\""
+check "accepts a validator guard that prints JSON and exits 0" 0 "$F" "$ASSIGN
+[ -f \"\$SKILL_DIR/\$SCRIPT\" ] || { printf '{\"valid\": false}\\n'; exit 0; }
+bash \"\$SKILL_DIR/\$SCRIPT\""
 check "rejects a use before the guard" 1 "$F" "$ASSIGN
 cat \"\$SKILL_DIR/x\"
 $GUARD"
@@ -87,5 +93,18 @@ bash \"\$SKILL_DIR/\$SCRIPT\""
 check "rejects \${CLAUDE_SKILL_DIR} in references/" 1 "$REPO/core/skills/s/references/r.md" "$ASSIGN
 $GUARD
 bash \"\$SKILL_DIR/\$SCRIPT\""
+
+# A file still carrying the retired resolver may keep its clauses before the guard,
+# but not an invocation.
+LEGACY="$REPO/core/skills/executing-tasks/tmux-parallel.md"
+mkdir -p "$(dirname "$LEGACY")"
+check "legacy file: accepts the retired resolver before the guard" 0 "$LEGACY" "$ASSIGN
+if [ ! -d \"\$SKILL_DIR\" ]; then _R=\"\${PWD%%/mnt/*}/mnt/.remote-plugins\"; fi
+$GUARD
+bash \"\$SKILL_DIR/\$SCRIPT\""
+check "legacy file: rejects an invocation before the guard" 1 "$LEGACY" "$ASSIGN
+bash \"\$SKILL_DIR/\$SCRIPT\"
+$GUARD"
+rm -f "$LEGACY"
 
 [ "$fail" = 0 ] && echo "all passed" || { echo "some tests failed"; exit 1; }
