@@ -37,7 +37,6 @@ core/                          # the `waggle` plugin
 
 providers/                     # one plugin per data source
 ├── notion/                    # Notion-specific implementation
-├── sqlite/
 └── turso/
 ```
 
@@ -100,7 +99,7 @@ User-invocable skill
 
 ### Provider Abstraction
 
-The provider layer (`providers/{name}/skills/`) encapsulates all data-source-specific operations: schema validation, auto-repair, CRUD via MCP tools, identity resolution, and the mapping of stored fields to canonical task JSON keys. Currently Notion is implemented; SQLite and Turso are planned.
+The provider layer (`providers/{name}/skills/`) encapsulates all data-source-specific operations: schema validation, auto-repair, CRUD via MCP tools, identity resolution, and the mapping of stored fields to canonical task JSON keys. Notion and Turso are implemented.
 
 ### Task Execution
 

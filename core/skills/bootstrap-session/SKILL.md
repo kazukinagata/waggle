@@ -20,7 +20,7 @@ communication. Only errors, warnings, and prompts required to proceed may surfac
 Invoke the `detecting-provider` skill.
 
 This produces:
-- `active_provider` — the detected provider name (notion, sqlite, turso)
+- `active_provider` — the detected provider name (notion, turso)
 - `headless_config` — database IDs and constants from the provider
 
 ## Step 2: Identity Resolution
