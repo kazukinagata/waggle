@@ -171,7 +171,7 @@ findings_block: "<rendered block>" | null            # non-PASS only; for deferr
 
 On live non-PASS verdicts, `gaps` / `fixes` come from the Reviewer's output. On **cache hits**, they are populated from the persisted findings block when its hash matches (see Step 3) — so callers on hot paths can present them without a live call.
 
-`verdict_string` is the **canonical cache string** for this verdict — byte-identical to what was written to (Step 6) or read from the task's `Quality Verdict` field. Callers that promote a task to a Ready+ status (`Ready` / `In Progress` / `In Review` / `Done`) **must echo this exact string into the `Quality Verdict` property of the same provider write that sets the new Status**, so the promotion is atomic and self-evidencing (the persisted verdict travels in the same payload as the status change). For a real verdict (`PASS` / `NEEDS_REFINEMENT` / `REJECT`), or a worthiness-skip `PASS` (return the preserved pre-existing entry, or a fresh `PASS` line if none exists), `verdict_string` is non-empty. Only a `cache-only` miss (`UNREVIEWED`) returns `verdict_string: ""`.
+`verdict_string` is the **canonical cache string** for this verdict — byte-identical to what was written to (Step 6) or read from the task's `Quality Verdict` field. Callers that promote a task to a Ready+ status (`Ready` / `In Progress` / `In Review` / `Done`) **must echo this exact string into the `Quality Verdict` property of the same provider write that sets the new Status**, so the promotion is atomic and self-evidencing (the persisted verdict travels in the same payload as the status change). For a real verdict (`PASS` / `NEEDS_REFINEMENT` / `REJECT`), or a worthiness-skip `PASS` (return the preserved pre-existing entry, or, if none exists, the line the script prints for `produce` with `PASS skip` — never a line under the current perspective, since no review ran), `verdict_string` is non-empty. Only a `cache-only` miss (`UNREVIEWED`) returns `verdict_string: ""`.
 
 Callers that display a `PASS` cache hit with `perspective_current: false` say it is a PASS produced under a previous review perspective; it is still a valid verdict for everything except promotion to Ready.
 
@@ -180,7 +180,7 @@ Callers that display a `PASS` cache hit with `perspective_current: false` say it
 `scripts/verdict-line.sh` is the only implementation of the hash. Give it the task's fields as one JSON object — `title`, `description`, `acceptanceCriteria`, `executionPlan`, `context` (reviewer-visible: the findings and delegation blocks already stripped, as in Step 3), and, for `check`, `qualityVerdict` (the stored field, verbatim). The script normalizes the components itself. Write the JSON to a fresh temporary file **in the same Bash call** as the script, as below: a fixed path can be overwritten by another session between the write and the run, and the hash would then describe another task.
 
 ```bash
-IN=$(mktemp) && cat > "$IN" <<'WAGGLE_REVIEW_INPUT'
+IN=$(mktemp) && trap 'rm -f "$IN"' EXIT && cat > "$IN" <<'WAGGLE_REVIEW_INPUT'
 <the JSON object>
 WAGGLE_REVIEW_INPUT
 SCRIPT=scripts/verdict-line.sh; SKILL_DIR="${CLAUDE_SKILL_DIR}"

@@ -127,13 +127,13 @@ RESULT=$(jq --arg target "$TARGET_STATUS" --arg code_keywords "$CODE_KEYWORDS_PA
     # Format version (v4.0.0): a v2 verdict is one produced under the six-axis rubric and
     # hashed over the normalized review input (which now includes reviewer-visible Context
     # and a rubric identifier). A v1 verdict predates both.
-    #   - Ready requires v2: this is where a task first claims "an executor can start
+    #   - Ready requires v2 (or v3, above): this is where a task first claims "an executor can start
     #     without asking back", and under v1 that claim was never checked for fidelity.
     #   - In Progress and beyond still accept v1 during the migration window. Dispatch is
     #     cache-only and cannot fall back to a live review, so rejecting v1 there would
     #     make every already-Ready task undispatchable. The daily health check and
     #     monitoring re-review v1 Ready+ tasks progressively instead.
-    #   - Exactly those two versions are defined, so anything else (v0, v3, ...) is
+    #   - Exactly these versions are defined (v1, v2, v3), so anything else (v0, v4, ...) is
     #     rejected at every gate. The shape regex deliberately accepts any v[0-9]+ because
     #     the cache format requires parsers to tolerate unknown TRAILING keys, not unknown
     #     VERSIONS. The hash behind an unknown version was computed over an unknown
@@ -145,7 +145,7 @@ RESULT=$(jq --arg target "$TARGET_STATUS" --arg code_keywords "$CODE_KEYWORDS_PA
     # unknown trailing key and carries no semantics. The hash class stays lowercase 8-hex per spec (the
     # producer is sha256sum | cut, always lowercase), which is what rejects mnemonics.
     (if ($verdict | test("\\S")) and (($verdict | test("^(PASS|NEEDS_REFINEMENT|REJECT)\\s+hash=[0-9a-f]{8}\\s+@\\S+\\s+v[0-9]+(\\s+\\S+=\\S+)*\\s*$")) | not)
-     then $errors + [{"field":"Quality Verdict","rule":"verdict_format","message":"Quality Verdict is malformed. Expected \"<PASS|NEEDS_REFINEMENT|REJECT> hash=<8 lowercase hex> @<iso8601> v2\", where hash is the first 8 lowercase hex chars of sha256 over the normalized review input (Title|Description|AC|EP|reviewer-visible Context|rubric id). A hand-authored / fabricated verdict (e.g. a non-hex mnemonic hash like \"line0612a\") is rejected — run reviewing-quality to produce it."}]
+     then $errors + [{"field":"Quality Verdict","rule":"verdict_format","message":"Quality Verdict is malformed. Expected \"<PASS|NEEDS_REFINEMENT|REJECT> hash=<8 lowercase hex> @<iso8601> v2\" (or \"... v3 rp=<perspective id>\"), where hash is the first 8 lowercase hex chars of sha256 over the normalized review input (Title|Description|AC|EP|reviewer-visible Context|rubric id). A hand-authored / fabricated verdict (e.g. a non-hex mnemonic hash like \"line0612a\") is rejected — run reviewing-quality to produce it."}]
      elif ($verdict | test("\\S")) and (($verdict | test("^PASS\\b")) | not)
      then $errors + [{"field":"Quality Verdict","rule":"verdict_not_pass","message":"\($target) requires a PASS Quality Verdict, but a non-PASS verdict was supplied. Refine the task and re-run reviewing-quality until it passes, or keep the task at Backlog."}]
      elif ($verdict | test("\\S")) and $target == "Ready" and (($verdict | test("^\\S+\\s+hash=\\S+\\s+@\\S+\\s+v[23]\\b")) | not)

@@ -99,6 +99,15 @@ chk "v3 with malformed rp -> malformed" "" "PASS hash=$(ref irc-6axis+SH) @2026-
 chk "v3 rp=skip -> irc-skip hash, perspective not applicable" sh-1 "PASS hash=$(ref irc-skip) @2026-12-10T00:00:00Z v3 rp=skip" '.hash_match and .rp=="skip" and .perspective_current==null'
 chk "v2 rp= key is an ignored trailing key" "" "PASS hash=$REF_V2 @2026-06-10T10:42:00Z v2 rp=sh-1" '.wellformed and .rp==null and .hash_match'
 chk "v1 validated against the legacy hash" "" "PASS hash=$REF_V1 @2026-06-10T10:42:00Z v1" '.version==1 and .hash_match and .perspective_current==null'
+# v1 was defined over the raw fields: trailing whitespace is part of its hash.
+jq '.acceptanceCriteria += "\n"' "$IN" >"$tmp/v1raw.json"
+V1RAW="$(printf '%s' "Fix login|Users cannot log in after the 2FA change.
+Restore login.|- npm test passes
+- login works
+|1. edit src/auth.ts
+2. npm test" | sha256sum | cut -c1-8)"
+out="$(jq --arg v "PASS hash=$V1RAW @2026-06-10T10:42:00Z v1" '.qualityVerdict=$v' "$tmp/v1raw.json" >"$tmp/c.json"; bash "$SCRIPT" check "$tmp/c.json" 2>&1)"
+if jq -e '.version==1 and .hash_match' <<<"$out" >/dev/null 2>&1; then ok "v1 hashed over the raw fields (trailing newline kept)"; else no "v1 hashed over the raw fields" "$out"; fi
 chk "v1 with a v2 hash -> mismatch" "" "PASS hash=$REF_V2 @2026-06-10T10:42:00Z v1" '.version==1 and (.hash_match==false)'
 chk "unknown version v4 -> malformed" "" "PASS hash=$REF_V2 @2026-06-10T10:42:00Z v4" '(.wellformed==false) and .version==4'
 chk "mnemonic hash -> malformed" "" "PASS hash=line0612a @2026-06-10T10:42:00Z v2" '(.wellformed==false)'

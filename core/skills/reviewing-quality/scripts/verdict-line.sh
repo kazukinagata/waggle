@@ -42,13 +42,14 @@ if command -v sha256sum >/dev/null 2>&1; then sha256() { sha256sum; }
 elif command -v shasum >/dev/null 2>&1; then sha256() { shasum -a 256; }
 else die "neither sha256sum nor shasum is available. Verdict not computed."; fi
 
-# hash <rubric-id-or-"legacy-v1"> — first 8 hex of sha256 over the normalized review input.
+# hash <rubric-id-or-"legacy-v1"> — first 8 hex of sha256 over the review input: normalized
+# for v2 / v3; the raw `Title|Description|AC|EP` for legacy v1, as v1 was defined.
 hash() {
   jq -j --arg rubric "$1" '
-    def norm: (. // "") | tostring | gsub("\r\n"; "\n") | gsub("\r"; "\n") | sub("\\s+\\z"; "");
-    ([.title, .description, .acceptanceCriteria, .executionPlan] | map(norm)) as $four
-    | if $rubric == "legacy-v1" then $four | join("|")
-      else ($four + [(.context | norm), $rubric]) | join("|") end
+    def raw: (. // "") | tostring;
+    def norm: raw | gsub("\r\n"; "\n") | gsub("\r"; "\n") | sub("\\s+\\z"; "");
+    if $rubric == "legacy-v1" then [.title, .description, .acceptanceCriteria, .executionPlan] | map(raw) | join("|")
+    else ([.title, .description, .acceptanceCriteria, .executionPlan, .context] | map(norm)) + [$rubric] | join("|") end
   ' "$input" | sha256 | cut -c1-8
 }
 
