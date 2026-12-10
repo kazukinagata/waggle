@@ -52,8 +52,11 @@ Launch only the tasks whose claim was written. A task whose write failed stays o
 
 ## Step 4: Launch Subagents
 
-This session holds every claim while its subagents work: renew each task's lease while its subagent is
-still running (Claiming a Task in the executing-tasks skill).
+This session holds every claim while its subagents work, but it cannot write while it waits for them.
+So renew at the moments it can act: each time a subagent returns, renew the lease of every task whose
+subagent is still running (Claiming a Task in the executing-tasks skill). Known limit: a subagent that
+runs past its lease with no other subagent returning in between lets the lease lapse, and another
+session may then offer to take the task over.
 
 Launch one subagent per checkout group (Step 1) in the same turn, so that the
 groups run concurrently, each with its task's dispatch prompt. Launch a group's next task when

@@ -116,7 +116,7 @@ Skills never branch on a runtime name (CLI, Desktop, Cowork, claude.ai). They ch
 
 ### Task Schema
 
-Tasks have 15 Core fields (auto-repaired if missing) and 12 Extended fields (graceful degradation). Key fields: Status (Backlog/Ready/In Progress/In Review/Done/Blocked/Cancelled), Executor (`ai` / `human`; the pre-6.0.0 values cli/claude-code/claude-desktop/cowork are read as `ai`), Working Directory (optional), Priority, Blocked By (dependency relation), Issuer (task creator/owner).
+Tasks have 15 Core fields (auto-repaired if missing) and 14 Extended fields (graceful degradation). Key fields: Status (Backlog/Ready/In Progress/In Review/Done/Blocked/Cancelled), Executor (`ai` / `human`; the pre-6.0.0 values cli/claude-code/claude-desktop/cowork are read as `ai`), Working Directory (optional), Priority, Blocked By (dependency relation), Issuer (task creator/owner).
 
 ## Development Commands
 

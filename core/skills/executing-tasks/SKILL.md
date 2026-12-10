@@ -106,8 +106,8 @@ Subtasks are eligible for execution regardless of their parent task's status. Th
      somewhere without a result. List these as "lease expired" and offer `[Take over / Leave it]`. A task
      taken over goes through the same checks and claim as a Ready one (with a new claim id).
    - **Lease running** or **no `Lease Until`**: do not offer them. Display their count to the user as
-     context (not a hard block). A task with no `Lease Until` is never taken over automatically; if the
-     user says it is stuck, follow the user.
+     context (not a hard block), and list the ones with no `Lease Until` by title. A task with no
+     `Lease Until` is never taken over automatically; if the user says it is stuck, follow the user.
 3. Sort by Priority (Urgent > High > Medium > Low), then Due Date ascending
 
 ### Phase 2: Keep the Tasks This Session Can Reach
