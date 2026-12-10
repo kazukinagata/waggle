@@ -131,7 +131,8 @@ Catch tasks that reached Ready (or beyond) without going through the v2.8.0 qual
 
    This is also the deliberate reason not to recompute the hash here. One implementation of it exists; a second one, kept in step by hand, would drift, and a drifted hash reports fresh tasks as stale and stale tasks as fresh rather than failing loudly.
 
-3. If the batch reports every task as a current cache hit: set `quality_health_result = "skipped (all Ready+ tasks have a current v2 PASS verdict)"` and proceed to Step 3.
+   A cache hit with `perspective_current: false` — a PASS produced under a previous review perspective, spec unchanged — is **not** re-reviewed or rewritten here: a non-PASS re-review would overwrite the only verdict a Ready+ task has and stop it. Count these and report the number (e.g. "3 tasks carry a PASS from a previous review perspective; they are re-reviewed when their spec changes or they are promoted again").
+3. If every task has a usable PASS (current, or from a previous review perspective): set `quality_health_result = "skipped (all Ready+ tasks have a PASS verdict)"`, adding the previous-perspective count when it is non-zero, and proceed to Step 3.
 4. After the batch returns, sort by `verdict` and present **the 5 oldest non-PASS tasks** (avoid choice overload):
    ```
    Ready+ tasks with quality concerns (showing 5 oldest of N):

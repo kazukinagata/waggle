@@ -1,4 +1,4 @@
-# Quality Verdict Cache Format (v2)
+# Quality Verdict Cache Format (v2, v3)
 
 The protocol spec (the `waggle-protocol` skill, § Quality Spec) is the canonical owner of this format. This file is the implementation-side documentation for `reviewing-quality`.
 
@@ -10,20 +10,24 @@ The verdict is stored in the task's `Quality Verdict` core field (rich_text, sin
 
 ```
 <verdict> hash=<8hex> @<iso8601> v2
+<verdict> hash=<8hex> @<iso8601> v3 rp=<perspective id>
 ```
 
 - `<verdict>`: one of `PASS`, `NEEDS_REFINEMENT`, `REJECT`
 - `hash=<8hex>`: first 8 lowercase hex chars of `sha256(<normalized review input>)` — see below
 - `@<iso8601>`: UTC timestamp when the verdict was computed
-- `v2`: format version literal
+- `v2` / `v3`: format version literal. `v3` is written only while a review perspective is active (`WAGGLE_REVIEW_PERSPECTIVE` is set); otherwise `v2`.
+- `rp=<perspective id>` (`v3` only, exactly once): the perspective the verdict was produced under, matching `[a-z0-9][a-z0-9-]{0,39}`, or the reserved `skip` for a worthiness-skip line. See § Review perspective (v3).
 
 ### The normalized review input
 
 Six components, in this order, joined by a single `|`:
 
 ```
-Title | Description | Acceptance Criteria | Execution Plan | reviewer-visible Context | irc-6axis
+Title | Description | Acceptance Criteria | Execution Plan | reviewer-visible Context | <rubric id>
 ```
+
+`<rubric id>` is `irc-6axis` for `v2`, `irc-6axis+<id>` for `v3 rp=<id>`, and `irc-skip` for `v3 rp=skip`.
 
 Normalization, applied to each component before joining:
 
@@ -47,9 +51,9 @@ That is the whole rule, and the line it draws is by **authorship**, not by "is i
 
 Anything written by the pipeline that is not an issuer decision belongs in a delimited block and is stripped. A bare line appended by a skill is a bug: it enters the hash, and it invalidates a verdict that nothing about the specification actually changed.
 
-`irc-6axis` is the rubric identifier. It is inside the hash because a sixth axis changes what `PASS` means — without it, a verdict produced under the five-axis rubric would be indistinguishable from one produced under six.
+`irc-6axis` is the rubric identifier. It is inside the hash because a sixth axis changes what `PASS` means — without it, a verdict produced under the five-axis rubric would be indistinguishable from one produced under six. The perspective id is appended to it under `v3` for the same reason: a recalibrated perspective changes what `PASS` means.
 
-Producing it, given the six components already normalized and joined in `$INPUT`:
+The hash and the whole verdict line are produced by `scripts/verdict-line.sh` (`reviewing-quality` § Computing the verdict line), the single implementation. It reads `WAGGLE_REVIEW_PERSPECTIVE` itself, so the model never handles the id. Its core, over the six normalized components joined in `$INPUT`:
 
 ```
 printf '%s' "$INPUT" | sha256sum | cut -c1-8
@@ -67,6 +71,14 @@ PASS hash=abc12345 @2026-05-19T10:42:00Z v2
 NEEDS_REFINEMENT hash=def67890 @2026-05-19T10:42:00Z v2
 ```
 
+```
+PASS hash=0a1b2c3d @2026-12-10T10:42:00Z v3 rp=sh-3f9a2c1e
+```
+
+```
+PASS hash=9e8d7c6b @2026-12-10T10:42:00Z v3 rp=skip
+```
+
 ## Parsing
 
 A regex that captures all fields:
@@ -77,18 +89,20 @@ A regex that captures all fields:
 
 **Return the captured `version` — do not discard it.** The version is load-bearing: a `v1` line is a verdict produced under a different rubric and a different hash input, and callers gate on that (see below). A parser that reports only "well-formed" makes the migration window unimplementable.
 
+For `v3`, also return the `rp=` value. A `v3` line is malformed unless it carries exactly one `rp=` whose value matches `^([a-z0-9][a-z0-9-]{0,39})$` (which includes `skip`).
+
 If parsing fails (empty field, malformed, or version > known): treat as cache miss.
 
 ## Format versions and the migration window
 
 | Transition | Accepted |
 |---|---|
-| Backlog → Ready | current `v2` PASS only |
-| Ready → In Progress / In Review / Done | `v2` PASS, or a legacy `v1` PASS |
+| Backlog → Ready | `v2` or `v3` PASS only |
+| Ready → In Progress / In Review / Done | `v2` or `v3` PASS, or a legacy `v1` PASS |
 
-Exactly two versions are defined, and **any other version is rejected at every gate**. Note the asymmetry with trailing keys: a parser must tolerate an unknown trailing `key=value` because the contract declares it meaningless, but it must *not* tolerate an unknown version, because the hash behind one was computed over an input the parser does not know. Tolerating it would admit a verdict nobody can recompute.
+Exactly three versions are defined, and **any other version is rejected at every gate**. Note the asymmetry with trailing keys: a parser must tolerate an unknown trailing `key=value` because the contract declares it meaningless, but it must *not* tolerate an unknown version, because the hash behind one was computed over an input the parser does not know. Tolerating it would admit a verdict nobody can recompute.
 
-New verdict producers emit `v2` only; `v1` is never written again.
+New verdict producers emit `v3` while a review perspective is active and `v2` otherwise; `v1` is never written again.
 
 ### The legacy v1 hash
 
@@ -110,6 +124,23 @@ Never *produce* this hash. Compute it only to answer "does this legacy verdict s
 | `live`, `live, cache-aware` | Never a hit. Produce a `v2` verdict. |
 
 The `cache-only` row is load-bearing. Dispatch is cache-only and cannot fall back to a live review, so treating `v1` as a miss there returns `UNREVIEWED` and makes every task that was already Ready before the upgrade undispatchable — the exact outcome this window exists to prevent. The `live` row is what makes the migration progress: every caller willing to pay for a review upgrades the task it touches, and the daily health check and `monitoring-tasks` sweep the rest progressively.
+
+## Review perspective (v3)
+
+The protocol spec (`waggle-protocol` § Review Perspective) owns the rules; this is the implementation view.
+
+| Line | Rubric id used to recompute its hash | Its perspective |
+|---|---|---|
+| `v2` | `irc-6axis` | none |
+| `v3 rp=<id>` | `irc-6axis+<id>` | `<id>` |
+| `v3 rp=skip` | `irc-skip` | worthiness skip (only valid while the task carries a `worthiness:*` tag) |
+
+The line's perspective is **current** when it equals `WAGGLE_REVIEW_PERSPECTIVE` (both "none" counts as equal). A line whose hash matches but whose perspective is not current:
+
+| Purpose of the lookup | Result |
+|---|---|
+| promotion (Backlog → Ready) | cache miss |
+| anything else | cache hit, `perspective_current: false`; not rewritten |
 
 ## Forward and backward compatibility
 

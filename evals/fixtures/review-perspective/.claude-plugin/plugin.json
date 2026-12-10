@@ -1,0 +1,5 @@
+{
+  "name": "waggle-eval-review-perspective",
+  "version": "0.0.0",
+  "description": "Eval fixture only (not in the marketplace). Declares the review perspective sh-new the way a perspective-owning plugin does: a SessionStart hook that writes WAGGLE_REVIEW_PERSPECTIVE to CLAUDE_ENV_FILE."
+}
