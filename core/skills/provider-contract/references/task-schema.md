@@ -87,7 +87,7 @@ does not carry a reverse list. A group's members are the tasks whose `groupAncho
 The canonical key is `groupAnchor` (like `parentTask`). Validation and monitoring inputs use
 `groupAnchorId` (like `parentTaskId`). Both hold the anchor's task ID or `null`.
 
-## Extended Fields (12 fields — optional)
+## Extended Fields (14 fields — optional)
 
 Providers MAY support these additional fields. Skills degrade gracefully if absent. Providers MUST NOT fail if these fields do not exist.
 
@@ -105,6 +105,8 @@ Providers MAY support these additional fields. Skills degrade gracefully if abse
 | Attachments | file[] | `attachments` | Array of file descriptors `{ url, name, mime_type?, size? }`. References to hosted bytes, not the bytes. Hosting is per-provider — see `supportsFileHosting` under Provider Mapping. v2.13.0+ |
 | Created At | datetime | `createdAt` | ISO 8601 timestamp, auto-populated on creation. Read-only. |
 | Acknowledged At | datetime | `acknowledgedAt` | ISO 8601 timestamp, auto-set when assignee first views the task. Reset on delegation. |
+| Claimed By | text | `claimedBy` | Id of the claim that holds the task while it runs (waggle-protocol § Execution Claim and Lease). v6.2.0+ |
+| Lease Until | datetime | `leaseUntil` | ISO 8601 timestamp when that claim lapses unless renewed. v6.2.0+ |
 
 ### `file[]` shape
 

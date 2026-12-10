@@ -22,7 +22,7 @@ user-invocable: true
 Reads incoming messages from messaging tools addressed to the current user and auto-converts them into Notion tasks.
 
 **Primary mode**: creates tasks from messages.
-**Opt-in mode**: can send Slack thread replies to ask for clarification on ambiguous messages. This mode is strictly user-approved and is disabled by default in any non-interactive run (see `WAGGLE_EXECUTION_MODE` in Step 2.3).
+**Opt-in mode**: can send Slack thread replies to ask for clarification on ambiguous messages. This mode is strictly user-approved and is disabled unless the run is explicitly started in `interactive` mode (see Step 2.3).
 
 ## Output Discipline
 
@@ -45,10 +45,10 @@ Goal: intake runs at a regular interval with nobody watching. Waggle does not na
 anything that can start an agent session with the prompt below at that interval will do. Pick one
 the user has.
 
-- Prompt: `Run the ingesting-messages skill`
+- Prompt: `Run the ingesting-messages skill in unattended mode`
 - Suggested interval: daily at 09:00 in the user's timezone
-- The run is unattended: do not set `WAGGLE_EXECUTION_MODE=interactive` for it (Step 2.3), so it
-  never sends Slack messages and turns ambiguous messages into `[Hearing]` tasks instead.
+- The run is unattended (Step 2.3), so it never sends Slack messages and turns ambiguous messages
+  into `[Hearing]` tasks instead. A prompt that names no mode is treated the same way.
 
 ---
 
@@ -436,12 +436,13 @@ This entire step is **opt-in and gated**. If any of the prerequisites below fail
 
 2. **The message has a `thread_ts` or is repliable** (has both `channel_id` and `ts`). If the message is a DM without a thread, use `ts` as the thread root for the reply.
 
-3. **The current run is explicitly interactive** — gated by the `WAGGLE_EXECUTION_MODE` environment variable:
-   - `WAGGLE_EXECUTION_MODE=interactive` → clarification is allowed (still subject to user approval in Step 2.3d)
-   - `WAGGLE_EXECUTION_MODE=scheduled` or `unattended` → **never send Slack messages**, always fall through to `[Hearing]` task creation
-   - **Unset → treat as scheduled** (safe default). Users running ingest interactively must explicitly set `WAGGLE_EXECUTION_MODE=interactive` in their shell profile. Unattended triggers (see Running Unattended on a Schedule) must NOT set it. The `setting-up-tasks` skill documents this during initial setup.
+3. **The current run is explicitly interactive** — the mode is stated in the request that started this run:
+   - `interactive` (e.g. "run ingest in interactive mode") → clarification is allowed (still subject to user approval in Step 2.3d)
+   - `unattended`, or `scheduled` (the name used before 6.2.0) → **never send Slack messages**, always fall through to `[Hearing]` task creation
+   - **No mode stated → unattended** (safe default). Do not infer the mode from whether someone seems to be chatting with you.
+   - Until 7.0, if the request states no mode and the shell has `WAGGLE_EXECUTION_MODE=interactive`, treat the run as interactive and warn once that the variable will stop being read in 7.0 — say "interactive mode" in the request instead. Check it in one Bash call: `[ "${WAGGLE_EXECUTION_MODE:-}" = interactive ] && echo interactive || echo unattended`. Any output other than `interactive`, or a failed call, means unattended.
 
-   Why this is a hard gate: inference-based detection ("was this run started by a schedule?") is unreliable because a user can SSH into the same machine and manually run ingest. An explicit env var avoids that class of bypass entirely.
+   Why this is a hard gate: inference-based detection ("was this run started by a schedule?" "is a person watching?") is unreliable — a schedule can start a run whose transcript looks like a conversation, and a person can start a run and walk away. Only an explicit mode avoids that class of mistake.
 
 4. **The sender is not a bot or system account**. Skip clarification if the message has `bot_id`, `subtype: bot_message`, or if the sender's display name contains obvious bot indicators (`bot`, `-bot`, `app`, `notification`). Bots do not read Slack replies — sending them a clarification is spam. Fall through to a `[Hearing]` task instead.
 
@@ -507,12 +508,13 @@ For each message, based on the user's choice:
 
 **Send reply**:
 1. Re-check the idempotency prerequisites (Active Threads `Clarification Sent At` within 24h, lock file) because the user may have spent time on the preview screen.
-2. Call `slack_send_message` with `channel_id`, `thread_ts = thread_ts || ts`, and the composed reply text.
-3. On success:
+2. Read the thread right before sending. If the read fails or does not reach the replies after the message being clarified, do not send in this run: leave the message unprocessed (no Intake Log entry) so the next run tries again. If it already has a reply posted as the current user, after the message being clarified, that asks the original sender for the same missing information (sent by another run, or by the user by hand), do not send: mark the message processed as in step 4 below and move on. Any other later reply (an acknowledgment, an unrelated answer) does not count — send as approved.
+3. Call `slack_send_message` with `channel_id`, `thread_ts = thread_ts || ts`, and the composed reply text. Send once: if the call's outcome is unclear (a timeout, no message id returned), do not resend — read the thread once; if the reply is there, handle it as a success (step 4); if not, tell the user which thread to check and create no hearing task for it in this run. On every path out of this step that does not send, release the concurrency lock as well.
+4. On success:
    - Create an Intake Log entry with `Tool Name = "slack (clarification-sent)"` so the original message is marked processed and does not re-surface on the next run.
    - Create or update the Active Threads record for `{channel_id}:{thread_root_ts}`, setting `Status = active`, `Last Checked = now`, and `Clarification Sent At = now`. This registers the thread for continuous monitoring so the sender's follow-up reply is picked up in the next ingest run.
    - Release the concurrency lock.
-4. On failure (network, rate limit, permission): proceed to the fallback chain in Step 2.3e.
+5. On a clear failure — the tool says the message was not posted (permission denied, channel not found, rate-limited before sending): proceed to the fallback chain in Step 2.3e. A network error or timeout is not a clear failure: handle it as an unclear outcome (step 3).
 
 **Create hearing task instead**: Fall through to the existing Step 3 Category A flow. The `[Hearing]` task template is defined in `task-creation-templates.md`.
 
@@ -735,7 +737,7 @@ Custom sources: {list of sources processed, or "none configured"}
   → {stub_count} stub items detected, {stub_enriched} enriched successfully
 Thread context: {T} messages enriched with thread history
 Attachments: {I} images detected, {S} read successfully, {F} unread or skipped
-Execution mode: {"interactive" | "scheduled"} (from WAGGLE_EXECUTION_MODE)
+Execution mode: {"interactive" | "unattended"} (from the request; or from WAGGLE_EXECUTION_MODE, deprecated)
 ```
 
 If any Step 2.3 fallbacks fired (Slack send failed, hearing-task creation failed), list them below the summary so the user can investigate:

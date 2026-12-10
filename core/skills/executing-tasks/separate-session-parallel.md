@@ -26,7 +26,8 @@ Whatever tool starts the sessions, keep these:
   finished. So one run hands over at most one task per checkout (Step 3); the others stay Ready
   for a later run. The exception is a session that works in its own fresh checkout.
 - **Claim before start.** A task is In Progress before anything is asked to run it, so no other
-  session picks it up too.
+  session picks it up too. With a later start time, the lease runs from that start time, and the
+  started session checks it still holds the claim before doing anything.
 - **The prompt stands on its own.** The started session has none of this conversation and may not
   share this session's filesystem. Everything it needs is in the dispatch prompt (see the
   precondition on resolved paths in the executing-tasks skill).
@@ -53,9 +54,9 @@ each group, unless the started sessions each work in their own fresh checkout. D
 others: they stay Ready, so a later run or another session can pick them up, and the report lists
 them as waiting for their checkout.
 
-For each task kept:
-- Status → "In Progress" (carry the Quality Verdict forward, as in the main flow)
-- Dispatched At → current time in ISO 8601
+For each task kept, claim it as in the executing-tasks skill's Claiming a Task: a fresh claim id,
+one write of Status, Dispatched At, Claimed By, Lease Until and the carried-forward Quality Verdict,
+then a read-back. A task whose read-back shows another claim id stays out of this run.
 
 Ask to start only the tasks whose claim was written. A task whose write failed stays out of this
 run (say so in the report): starting it while it is still Ready would let another session pick it
@@ -71,8 +72,7 @@ for a description.
 If a start request clearly failed (the tool says no session was started or scheduled), keep the
 claim and run that task in this session, one at a time, as the main flow's fallback does. If the
 user chose a later start time in Step 2, ask first whether to run it now; if not, set it back to
-Ready. If the
-outcome is unclear (a timeout, an ambiguous answer), do not run the task here: a session may
+Ready and empty Claimed By and Lease Until. If the outcome is unclear (a timeout, an ambiguous answer), do not run the task here: a session may
 already be running it. Leave it In Progress and tell the user which task needs checking.
 
 ### Slug Generation Rules
@@ -101,5 +101,7 @@ Report, per task, the session it was handed to, when it starts, and its working 
 the tasks left Ready because their checkout was already taken in this run.
 
 The started session is the one that writes the result. If you later learn that a session ended
-without writing one (the tool reports it stopped, or the user tells you), set its task to
-"Blocked" with Error Message "The session ended without a report." — never leave it In Progress.
+without writing one (the tool reports it stopped, or the user tells you), read the task back. If its
+claim is still held (Status In Progress and `Claimed By` the claim id you gave that session), set it to
+"Blocked" with Error Message "The session ended without a report." and empty the claim fields. If not,
+someone else holds or changed it: leave it alone.

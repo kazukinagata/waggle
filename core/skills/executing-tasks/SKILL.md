@@ -49,6 +49,43 @@ If any Core field is missing, follow the active provider SKILL.md's instructions
 
 Before dispatching, also run the active provider SKILL.md's relation direction check for `Parent Task` and `Blocked By` when it defines one, even if session bootstrap was skipped, and honor its result: when it says writes and dispatch stop (a relation that writes links in both directions, or a check that could not run), do not dispatch. A result already failed earlier in the session holds until the provider's rule clears it.
 
+## Claiming a Task
+
+Every method claims a task the same way (the `waggle-protocol` skill, § Execution Claim and Lease):
+
+1. Make a fresh claim id for this task in the shell (for example
+   `od -An -N8 -tx1 /dev/urandom | tr -d ' \n'`), before building its dispatch prompt — the prompt
+   carries it. One id per task per claim; never reuse one.
+2. Re-read the task right before writing. Claim it only if it is still claimable: `Ready`, or `In
+   Progress` with a `Lease Until` that has passed. Otherwise (someone claimed or renewed it while the user
+   was choosing) drop it from this run and say so.
+3. Write, in one provider update: Status → "In Progress", Dispatched At → now, Claimed By → the claim id,
+   Lease Until → the planned start (now, unless the method starts the work later) + 4 hours, and the
+   Quality Verdict carried forward (see Atomic promotion above).
+4. Read the task back. If `Claimed By` is not this claim id, another session claimed it: drop the task
+   from this run and say so. Do not start it.
+
+**Holding the claim** means the task is still `In Progress` **and** its `Claimed By` is still the claim
+id. A task the user moved to another status (Blocked, Cancelled, Backlog) is no longer held, even with a
+matching id.
+
+**Before starting the work and before writing a result**, whoever does it (this session, or a separate
+session from its dispatch prompt) reads the task back and checks that it still holds the claim. If not,
+the task was taken over or changed by someone else: do not start, do not write a status or Agent
+Output; report what was done instead.
+
+**Ending the claim.** The write that sets the next status (In Review, Done, Blocked) also empties
+`Claimed By` and `Lease Until`, so a task that later re-enters In Progress some other way (a parent
+reopened by a subtask, a hand edit) carries no old lease that could look lapsed.
+
+**Renew while working.** If the work is still going and `Lease Until` is less than an hour away, write a
+new `Lease Until` (now + 4 hours) — only while holding the claim.
+
+**Without lease fields.** If the provider has no `Claimed By` / `Lease Until` and its repair did not add
+them, claim as before 6.2.0: write Status, Dispatched At and the Quality Verdict only, skip the claim id,
+the read-back, the renewals and the holding checks, and leave the `## Claim` section out of the dispatch
+prompt. Say once that this run's claims carry no lease.
+
 ## Execution Flow
 
 ### Subtask Independence
@@ -63,9 +100,14 @@ Subtasks are eligible for execution regardless of their parent task's status. Th
      (`cli`, `claude-code`, `claude-desktop`, `cowork`), which are read as `ai`. Use the
      provider's query for agent tasks, which matches all five values.
    - Post-process: Blocked By is empty or all Blocked By tasks are Done (cannot be filtered server-side)
-2. Count In Progress tasks using the same query path:
+2. Query In Progress tasks using the same query path:
    - Filter: Status = "In Progress" AND Executor is an agent executor AND Assignee = `current_user.id`
-   - If any In Progress tasks exist, display count to the user as context (not a hard block)
+   - **Lease passed** (`Lease Until` set and earlier than now): the claim lapsed, so the work stopped
+     somewhere without a result. List these as "lease expired" and offer `[Take over / Leave it]`. A task
+     taken over goes through the same checks and claim as a Ready one (with a new claim id).
+   - **Lease running** or **no `Lease Until`**: do not offer them. Display their count to the user as
+     context (not a hard block), and list the ones with no `Lease Until` by title. A task with no
+     `Lease Until` is never taken over automatically; if the user says it is stuck, follow the user.
 3. Sort by Priority (Urgent > High > Medium > Low), then Due Date ascending
 
 ### Phase 2: Keep the Tasks This Session Can Reach
@@ -144,13 +186,14 @@ Whatever the method, these hold:
 ### When "One at a time" is selected
 
 1. Let the user choose which task to execute
-2. Claim: Status → "In Progress", Dispatched At → now
+2. Claim it (see Claiming a Task)
 3. Execute within the current session:
    - If Working Directory is set: `cd <Working Directory>`
    - If Branch is set: `git checkout <branch> || git checkout -b <branch>`
    - Perform work based on the task's Description, Acceptance Criteria, and Execution Plan
-   - On completion: record results in Agent Output, update Status to "In Review" or "Done" based on Requires Review
-   - On error: record error details in Error Message, update Status to "Blocked"
+   - Renew the lease while the work runs (see Claiming a Task)
+   - On completion: read the task back (see Claiming a Task), then record results in Agent Output, update Status to "In Review" or "Done" based on Requires Review
+   - On error: read the task back, then record error details in Error Message, update Status to "Blocked"
 
 ### When "Subagent parallel execution" is selected
 
@@ -185,7 +228,7 @@ When generating the dispatch prompt for each task, replace the `<ON_COMPLETION_B
 
 ## Fallback: Sequential Execution
 
-If launching a subagent fails, or a separate session clearly failed to start (the tool says no session was started or scheduled), keep the claim and execute that task one at a time within the current session (same flow as "One at a time"). If the session was to start at a later time the user chose, ask before running it now; if they decline, set it back to Ready. If the outcome of a session start is unclear (a timeout, an ambiguous answer), do not run the task here — a session may already be running it. Leave it In Progress and tell the user which task needs checking.
+If launching a subagent fails, or a separate session clearly failed to start (the tool says no session was started or scheduled), keep the claim and execute that task one at a time within the current session (same flow as "One at a time"). If the session was to start at a later time the user chose, ask before running it now; if they decline, set it back to Ready and empty `Claimed By` and `Lease Until`. If the outcome of a session start is unclear (a timeout, an ambiguous answer), do not run the task here — a session may already be running it. Leave it In Progress and tell the user which task needs checking.
 
 ## Safety
 

@@ -25,8 +25,9 @@ group now, and the next task of a group only after the previous one in that grou
 ## Step 2: Dispatch Prompt Generation
 
 For each chosen task, build the prompt from the Dispatch Prompt Template (see `dispatch-prompt.md`
-in this directory), with one change: replace `<ON_COMPLETION_BLOCK>` with the following text
-instead of the provider's On Completion Template.
+in this directory), with two changes: leave out its `## Claim` section (this session holds the claim
+and renews it), and replace `<ON_COMPLETION_BLOCK>` with the following text instead of the provider's
+On Completion Template.
 
 ```
 Do not write to the task data store. When you finish, end with a short report:
@@ -41,14 +42,21 @@ travels in the prompt.
 
 ## Step 3: Claim Tasks
 
-For each chosen task:
-- Status → "In Progress" (carry the Quality Verdict forward, as in the main flow)
-- Dispatched At → current time in ISO 8601
+Claim each task right before its own launch, not all of them up front: a task queued behind another in
+its checkout group is claimed when its slot opens. Claim it as in the executing-tasks skill's Claiming a
+Task (re-read, one write, read-back). A task that is no longer claimable, or whose read-back shows another
+claim id, stays out of this run.
 
 Launch only the tasks whose claim was written. A task whose write failed stays out of this run
 (say so in the report): running it while it is still Ready would let another session pick it up too.
 
 ## Step 4: Launch Subagents
+
+This session holds every claim while its subagents work, but it cannot write while it waits for them.
+So renew at the moments it can act: each time a subagent returns, renew the lease of every task whose
+subagent is still running (Claiming a Task in the executing-tasks skill). Known limit: a subagent that
+runs past its lease with no other subagent returning in between lets the lease lapse, and another
+session may then offer to take the task over.
 
 Launch one subagent per checkout group (Step 1) in the same turn, so that the
 groups run concurrently, each with its task's dispatch prompt. Launch a group's next task when
@@ -65,17 +73,22 @@ stays the current item of its checkout group: launch that group's next task once
 
 ## Step 5: Record Results
 
-As each subagent returns, record its report on its task:
+As each subagent returns, read its task back and check that this run still holds the claim (Status In
+Progress and `Claimed By` this run's claim id — Claiming a Task in the executing-tasks skill). If not, the
+task was taken over or someone changed its status: write nothing to it and put the report in the Step 6
+summary. Otherwise record the report on its task:
 - `RESULT: DONE` → write the report to Agent Output, then Status → "In Review" when
   Requires Review is on, otherwise "Done".
 - `RESULT: BLOCKED`, an error, or a report with no RESULT line → write the report (or the error)
   to Error Message, then Status → "Blocked".
+
+Each of these status writes also empties `Claimed By` and `Lease Until`.
 
 Every status write goes through the same gates as in the "One at a time" flow (the
 `validating-fields` skill for the target status, and the provider's write rules).
 
 ## Step 6: Report
 
-Summarize per task: title, final Status, and one line from its report. Tasks still In Progress
+Summarize per task: title, final Status, and one line from its report. Tasks this run still holds
 at this point have no recorded result — say so, and set them to "Blocked" with Error Message
-"The subagent ended without a report."
+"The subagent ended without a report." Leave alone any task this run no longer holds.

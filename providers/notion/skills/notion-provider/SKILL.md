@@ -593,6 +593,8 @@ This removes the page from views but retains it in Notion's trash (recoverable f
 | Source Message ID | rich_text | `task_source_message_id` | Messaging tool message unique ID (e.g. Slack `channel_id:ts`). Used for cross-member dedup |
 | Acknowledged At | date | `task_acknowledged_at` | Auto-set when assignee sees the task. Reset on delegation. |
 | Created At | created_time | `task_created_at` | Auto-populated by Notion on page creation. Read-only. |
+| Claimed By | rich_text | `task_claimed_by` | Claim id of the session holding the task while it runs (waggle-protocol § Execution Claim and Lease) |
+| Lease Until | date | `task_lease_until` | When that claim lapses unless renewed (date with time) |
 
 ### Auto-Repair DDL for Extended Fields
 
@@ -615,6 +617,14 @@ If `Created At` is missing, repair with:
 ```
 ADD COLUMN "Created At" CREATED_TIME
 ```
+
+If `Claimed By` or `Lease Until` is missing and a claim is about to be written, repair with (one call each):
+```
+ADD COLUMN "Claimed By" RICH_TEXT
+ADD COLUMN "Lease Until" DATE
+```
+If the DDL is rejected, claim with `Status` and `Dispatched At` only (the protocol's degradation rule) and
+tell the user once that claims carry no lease until the two properties exist.
 
 If `Group Anchor` is missing and needed, repair with (its own call — never batch it with another relation):
 ```
@@ -728,6 +738,10 @@ rows whose Executor is `ai` or one of the values stored before waggle 6.0.0 (`cl
 `claude-desktop`, `cowork`). Filter Executor client-side: a server-side `equals` on an option the
 database does not have yet (an older database has no `ai`) is not something to depend on, and a user's
 Ready tasks are few.
+
+**Agent tasks whose lease has passed (reclaimable):** query with the "In Progress tasks" filter above, keep the
+agent-executor rows as for Ready tasks, then keep the rows whose `Lease Until` is set and earlier than now.
+Rows with an empty `Lease Until` are not reclaimable (waggle-protocol § Execution Claim and Lease).
 
 **Sort by Priority then Due Date:**
 ```json
@@ -973,6 +987,8 @@ schema, with the input aliases `parentTaskId` / `groupAnchorId` for the single-v
 | Attachments | `attachments` (normalize each `files[]` entry to `{url, name}`: `url` from `file.url`/`external.url`, `name` from the entry name. Provider-hosted URLs expire, so a stored copy of them goes stale.) |
 | Issuer | `issuer` — keep only `{ "id": created_by.id, "name": created_by.name }`; drop the rest of the user object (including the email) |
 | Acknowledged At | `acknowledgedAt` |
+| Claimed By | `claimedBy` |
+| Lease Until | `leaseUntil` |
 | Created At | `createdAt` |
 | `url` (page URL) | `url` |
 | Sprint (relation) | `sprintId` / `sprintName` |

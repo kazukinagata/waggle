@@ -4,6 +4,25 @@ All notable changes to the Waggle project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 6.2.0 — claim + lease for running tasks; execution mode from the request — unreleased
+
+- **`waggle` 6.1.0 → 6.2.0**:
+  - **Claim + lease.** A task being run carries `Claimed By` (a fresh id per claim) and `Lease Until`
+    (default 4 hours, renewed while the work goes on). Every method claims the same way: one write, then a
+    read-back that drops the task if another claim id won. Whoever writes the result reads the task back first
+    and writes nothing if the task was taken over. `executing-tasks` lists In Progress tasks whose lease has
+    passed and offers to take them over; tasks with a running lease, or no lease at all (claimed before 6.2.0),
+    are never taken over automatically. Known limit: without a conditional write, two near-simultaneous claims
+    can both pass the read-back (kazukinagata/waggle#100).
+  - **Execution mode comes from the request.** `ingesting-messages` sends Slack clarifications only when the
+    run is started in `interactive` mode. `unattended`, the old `scheduled`, or no mode means unattended.
+    `WAGGLE_EXECUTION_MODE=interactive` is still honored with a warning until 7.0.
+  - **Slack clarifications are sent once.** The thread is read right before sending, and an unclear send is
+    not retried.
+- **`waggle-notion` 5.0.2 → 5.1.0** (MINOR): Extended fields `Claimed By` (rich_text) and `Lease Until` (date),
+  added on first claim; if they cannot be added, claims work as before without a lease.
+- New eval `exec-lease-takeover`.
+
 ## 6.1.0 — executing-tasks states goals, not means: no tmux, no terminal auto-open, no Scheduled Task flow — unreleased
 
 - **`waggle` 6.0.0 → 6.1.0**:
