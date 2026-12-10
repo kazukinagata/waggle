@@ -157,7 +157,7 @@ RESULT=$(jq --arg target "$TARGET_STATUS" --arg code_keywords "$CODE_KEYWORDS_PA
      # reserved worthiness-skip value "skip"). Missing, duplicated, or malformed means the
      # line does not say which perspective it was produced under, so it cannot be checked.
      elif ($verdict | test("\\S")) and ($verdict | test("^\\S+\\s+hash=\\S+\\s+@\\S+\\s+v3\\b"))
-          and (($verdict | capture("\\s+v3(?<rest>.*)$").rest | [scan("\\S+")] | map(select(startswith("rp="))))
+          and (($verdict | capture("\\s+v3(?<rest>[\\s\\S]*)$").rest | [scan("\\S+")] | map(select(startswith("rp="))))
                | (length != 1) or ((.[0][3:] | test("^[a-z0-9][a-z0-9-]{0,39}$")) | not))
      then $errors + [{"field":"Quality Verdict","rule":"verdict_perspective_malformed","message":"A v3 Quality Verdict must carry exactly one rp=<review perspective id> ([a-z0-9][a-z0-9-]{0,39}, or skip). This one is missing it, repeats it, or has a malformed value. Re-run reviewing-quality to produce the verdict; never edit the rp= value by hand."}]
      else $errors end) as $errors |

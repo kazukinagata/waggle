@@ -225,6 +225,11 @@ run "Ready + v3 with 41-char rp -> invalid" Ready \
   '{"qualityVerdict":"PASS hash=abc12345 @2026-12-10T10:42:00Z v3 rp=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}' false verdict_perspective_malformed
 run "Ready + v3 NEEDS_REFINEMENT -> invalid on verdict_not_pass" Ready \
   '{"qualityVerdict":"NEEDS_REFINEMENT hash=abc12345 @2026-12-10T10:42:00Z v3 rp=sh-1"}' false verdict_not_pass
+# A newline inside the line must still produce a decision (never silent output).
+run "Ready + v3 with a newline before rp -> valid" Ready \
+  '{"qualityVerdict":"PASS hash=abc12345 @2026-12-10T10:42:00Z v3\nrp=sh-1"}' true
+run "Ready + v3 with a newline and no rp -> invalid" Ready \
+  '{"qualityVerdict":"PASS hash=abc12345 @2026-12-10T10:42:00Z v3\nnote=x"}' false verdict_perspective_malformed
 # Under v2, rp= is just an unknown trailing key and is ignored.
 run "Ready + v2 with a malformed rp key -> valid (ignored under v2)" Ready \
   '{"qualityVerdict":"PASS hash=abc12345 @2026-06-10T10:42:00Z v2 rp=SH"}' true

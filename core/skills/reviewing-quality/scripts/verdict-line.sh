@@ -78,9 +78,11 @@ case "$mode" in
         2) wellformed=true; rubric=irc-6axis ;;
         3)
           n=0
+          set -f   # split on whitespace only: a stored token must never be glob-expanded
           for kv in $keys; do
             case "$kv" in rp=*) n=$((n+1)); rp="${kv#rp=}" ;; esac
           done
+          set +f
           if [ "$n" = 1 ] && [[ "$rp" =~ $ID_RE ]]; then
             wellformed=true
             if [ "$rp" = skip ]; then rubric=irc-skip; else rubric="irc-6axis+$rp"; fi

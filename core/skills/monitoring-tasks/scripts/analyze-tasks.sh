@@ -101,7 +101,7 @@ def extract_task:
     verdict_rp_ok: (
       ($verdict_text // "") as $t |
       if ($t | test("^\\S+\\s+hash=\\S+\\s+@\\S+\\s+v3\\b"))
-      then ($t | capture("\\s+v3(?<rest>.*)$").rest | [scan("\\S+")] | map(select(startswith("rp="))))
+      then ($t | capture("\\s+v3(?<rest>[\\s\\S]*)$").rest | [scan("\\S+")] | map(select(startswith("rp="))))
            | (length == 1) and (.[0][3:] | test("^[a-z0-9][a-z0-9-]{0,39}$"))
       else true end
     ),

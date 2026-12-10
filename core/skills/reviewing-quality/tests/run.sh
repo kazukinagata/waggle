@@ -101,6 +101,13 @@ chk "v1 with a v2 hash -> mismatch" "" "PASS hash=$REF_V2 @2026-06-10T10:42:00Z 
 chk "unknown version v4 -> malformed" "" "PASS hash=$REF_V2 @2026-06-10T10:42:00Z v4" '(.wellformed==false) and .version==4'
 chk "mnemonic hash -> malformed" "" "PASS hash=line0612a @2026-06-10T10:42:00Z v2" '(.wellformed==false)'
 chk "empty field -> malformed, no verdict" "" "" '(.wellformed==false) and .verdict==null'
+# A stored token is never glob-expanded: with a file named rp=sh-1 in the working
+# directory, rp=sh-* must stay malformed rather than turn into rp=sh-1.
+( cd "$tmp" && : > "rp=sh-1" && with_verdict "PASS hash=$(ref irc-6axis+sh-1) @2026-12-10T00:00:00Z v3 rp=sh-*" \
+  && out="$(WAGGLE_REVIEW_PERSPECTIVE=sh-1 bash "$SCRIPT" check "$tmp/c.json")" \
+  && jq -e '.wellformed==false' <<<"$out" >/dev/null ) && ok "rp=sh-* is not glob-expanded" || no "rp=sh-* is not glob-expanded" "$out"
+chk "v3 with a newline before rp parses the same" sh-1 "PASS hash=$(ref irc-6axis+sh-1) @2026-12-10T00:00:00Z v3
+rp=sh-1" '.wellformed and .hash_match'
 chk "NEEDS_REFINEMENT v3 parses" sh-1 "NEEDS_REFINEMENT hash=$(ref irc-6axis+sh-1) @2026-12-10T00:00:00Z v3 rp=sh-1" '.verdict=="NEEDS_REFINEMENT" and .hash_match'
 
 echo "---- $PASS passed, $FAIL failed ----"
