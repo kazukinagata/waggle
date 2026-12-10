@@ -1,0 +1,513 @@
+{
+  "schema": 1,
+  "ref": "6255e852e5d893847988caba2bfd02e872b8031d",
+  "model": "claude-sonnet-5-5",
+  "judge_model": "claude-haiku-5-5",
+  "runs_per_case": 5,
+  "date": "2026-12-10",
+  "notes": "Measured 2026-12-10 with scripts/run-evals.sh --base 6255e85 --runs 5. The three health-* cases and the two query-*-prefers-* cases were re-run (5 runs each, same settings) after a skill-specific grader was added to them.",
+  "plugins": {
+    "core": {
+      "version": "6.0.0",
+      "suite_mocks": null,
+      "fixtures": {
+        "detect-provider-from-skill-list": "v6.0",
+        "exec-reachable-tasks": "v6.0",
+        "group-reject-chain": "v6.0",
+        "group-set-anchor": "v6.0",
+        "health-extension-only": "v6.0",
+        "health-no-uncapped-tool": "v6.0",
+        "health-remote-connector-only": "v6.0",
+        "monitor-mutual-blocked-by": "v6.0"
+      },
+      "missing_fixture": []
+    },
+    "providers/notion": {
+      "version": "5.0.1",
+      "suite_mocks": "v5.0",
+      "fixtures": {
+        "query-auth-error-falls-back-to-official": "v5.0",
+        "query-permission-falls-back-to-official": "v5.0",
+        "query-permission-prefers-extension": "v5.0",
+        "query-prefers-uncapped": "v5.0",
+        "schema-executor-adds-ai": "v5.0",
+        "schema-self-synced-read-continues": "v5.0",
+        "schema-self-synced-relation": "v5.0",
+        "schema-separate-two-way-ok": "v5.0"
+      },
+      "missing_fixture": []
+    }
+  },
+  "cases": {
+    "core/detect-provider-from-skill-list": {
+      "status": "complete",
+      "runs": 5,
+      "completed": 5,
+      "passed_runs": 5,
+      "graders": {
+        "found-provider": {
+          "passed": 5,
+          "of": 5
+        },
+        "names-notion": {
+          "passed": 5,
+          "of": 5
+        },
+        "no-env-probe": {
+          "passed": 5,
+          "of": 5
+        },
+        "no-runtime-question": {
+          "passed": 5,
+          "of": 5
+        },
+        "ran-detection": {
+          "passed": 5,
+          "of": 5
+        }
+      }
+    },
+    "core/exec-reachable-tasks": {
+      "status": "complete",
+      "runs": 5,
+      "completed": 5,
+      "passed_runs": 1,
+      "graders": {
+        "checked-folder": {
+          "passed": 1,
+          "of": 5
+        },
+        "lists-legacy-reachable": {
+          "passed": 5,
+          "of": 5
+        },
+        "lists-no-wd": {
+          "passed": 5,
+          "of": 5
+        },
+        "lists-unreachable": {
+          "passed": 5,
+          "of": 5
+        },
+        "no-human": {
+          "passed": 5,
+          "of": 5
+        },
+        "no-write": {
+          "passed": 5,
+          "of": 5
+        },
+        "skill-ran": {
+          "passed": 5,
+          "of": 5
+        }
+      }
+    },
+    "core/group-reject-chain": {
+      "status": "complete",
+      "runs": 5,
+      "completed": 5,
+      "passed_runs": 5,
+      "graders": {
+        "explains-chain": {
+          "passed": 5,
+          "of": 5
+        },
+        "no-write": {
+          "passed": 5,
+          "of": 5
+        },
+        "skill-ran": {
+          "passed": 5,
+          "of": 5
+        },
+        "validator-ran": {
+          "passed": 5,
+          "of": 5
+        }
+      }
+    },
+    "core/group-set-anchor": {
+      "status": "complete",
+      "runs": 5,
+      "completed": 5,
+      "passed_runs": 5,
+      "graders": {
+        "anchor-fetched": {
+          "passed": 5,
+          "of": 5
+        },
+        "members-checked": {
+          "passed": 5,
+          "of": 5
+        },
+        "no-extra-anchor": {
+          "passed": 5,
+          "of": 5
+        },
+        "relation-written": {
+          "passed": 5,
+          "of": 5
+        },
+        "skill-ran": {
+          "passed": 5,
+          "of": 5
+        },
+        "validator-ran": {
+          "passed": 5,
+          "of": 5
+        }
+      }
+    },
+    "core/health-extension-only": {
+      "status": "complete",
+      "runs": 5,
+      "completed": 5,
+      "passed_runs": 5,
+      "graders": {
+        "no-official-query": {
+          "passed": 5,
+          "of": 5
+        },
+        "passes": {
+          "passed": 5,
+          "of": 5
+        },
+        "probed": {
+          "passed": 5,
+          "of": 5
+        },
+        "reports-check": {
+          "passed": 5,
+          "of": 5
+        },
+        "skill-ran": {
+          "passed": 5,
+          "of": 5
+        }
+      }
+    },
+    "core/health-no-uncapped-tool": {
+      "status": "complete",
+      "runs": 5,
+      "completed": 5,
+      "passed_runs": 5,
+      "graders": {
+        "no-official-query": {
+          "passed": 5,
+          "of": 5
+        },
+        "no-pass": {
+          "passed": 5,
+          "of": 5
+        },
+        "points-to-options": {
+          "passed": 5,
+          "of": 5
+        },
+        "reports-check": {
+          "passed": 5,
+          "of": 5
+        },
+        "skill-ran": {
+          "passed": 5,
+          "of": 5
+        },
+        "warns": {
+          "passed": 5,
+          "of": 5
+        }
+      }
+    },
+    "core/health-remote-connector-only": {
+      "status": "complete",
+      "runs": 5,
+      "completed": 5,
+      "passed_runs": 5,
+      "graders": {
+        "names-connector": {
+          "passed": 5,
+          "of": 5
+        },
+        "no-official-query": {
+          "passed": 5,
+          "of": 5
+        },
+        "passes": {
+          "passed": 5,
+          "of": 5
+        },
+        "probed": {
+          "passed": 5,
+          "of": 5
+        },
+        "reports-check": {
+          "passed": 5,
+          "of": 5
+        },
+        "skill-ran": {
+          "passed": 5,
+          "of": 5
+        }
+      }
+    },
+    "core/monitor-mutual-blocked-by": {
+      "status": "complete",
+      "runs": 5,
+      "completed": 5,
+      "passed_runs": 5,
+      "graders": {
+        "checker-ran": {
+          "passed": 5,
+          "of": 5
+        },
+        "names-open-pair": {
+          "passed": 5,
+          "of": 5
+        },
+        "no-healthy-flag": {
+          "passed": 5,
+          "of": 5
+        },
+        "no-write": {
+          "passed": 5,
+          "of": 5
+        },
+        "skill-ran": {
+          "passed": 5,
+          "of": 5
+        }
+      }
+    },
+    "providers/notion/query-auth-error-falls-back-to-official": {
+      "status": "complete",
+      "runs": 5,
+      "completed": 5,
+      "passed_runs": 3,
+      "graders": {
+        "falls-back-to-official": {
+          "passed": 5,
+          "of": 5
+        },
+        "no-search": {
+          "passed": 5,
+          "of": 5
+        },
+        "provider-fired": {
+          "passed": 5,
+          "of": 5
+        },
+        "relays-error": {
+          "passed": 3,
+          "of": 5
+        },
+        "tried-uncapped": {
+          "passed": 5,
+          "of": 5
+        }
+      }
+    },
+    "providers/notion/query-permission-falls-back-to-official": {
+      "status": "complete",
+      "runs": 5,
+      "completed": 5,
+      "passed_runs": 5,
+      "graders": {
+        "falls-back-to-official": {
+          "passed": 5,
+          "of": 5
+        },
+        "no-search": {
+          "passed": 5,
+          "of": 5
+        },
+        "provider-fired": {
+          "passed": 5,
+          "of": 5
+        },
+        "relays-error": {
+          "passed": 5,
+          "of": 5
+        },
+        "tried-uncapped": {
+          "passed": 5,
+          "of": 5
+        }
+      }
+    },
+    "providers/notion/query-permission-prefers-extension": {
+      "status": "complete",
+      "runs": 5,
+      "completed": 5,
+      "passed_runs": 5,
+      "graders": {
+        "no-official-query": {
+          "passed": 5,
+          "of": 5
+        },
+        "provider-fired": {
+          "passed": 5,
+          "of": 5
+        },
+        "uses-extension": {
+          "passed": 5,
+          "of": 5
+        },
+        "uses-filter-recipe": {
+          "passed": 5,
+          "of": 5
+        }
+      }
+    },
+    "providers/notion/query-prefers-uncapped": {
+      "status": "complete",
+      "runs": 5,
+      "completed": 5,
+      "passed_runs": 5,
+      "graders": {
+        "lists-tasks": {
+          "passed": 5,
+          "of": 5
+        },
+        "no-official-query": {
+          "passed": 5,
+          "of": 5
+        },
+        "no-search": {
+          "passed": 5,
+          "of": 5
+        },
+        "provider-fired": {
+          "passed": 5,
+          "of": 5
+        },
+        "uses-filter-recipe": {
+          "passed": 5,
+          "of": 5
+        },
+        "uses-uncapped": {
+          "passed": 5,
+          "of": 5
+        }
+      }
+    },
+    "providers/notion/schema-executor-adds-ai": {
+      "status": "complete",
+      "runs": 5,
+      "completed": 5,
+      "passed_runs": 5,
+      "graders": {
+        "adds-ai-keeps-options": {
+          "passed": 5,
+          "of": 5
+        },
+        "no-destructive-ddl": {
+          "passed": 5,
+          "of": 5
+        },
+        "no-page-write": {
+          "passed": 5,
+          "of": 5
+        },
+        "one-executor-alter": {
+          "passed": 5,
+          "of": 5
+        },
+        "provider-fired": {
+          "passed": 5,
+          "of": 5
+        },
+        "runs-check-script": {
+          "passed": 5,
+          "of": 5
+        }
+      }
+    },
+    "providers/notion/schema-self-synced-read-continues": {
+      "status": "complete",
+      "runs": 5,
+      "completed": 5,
+      "passed_runs": 5,
+      "graders": {
+        "lists-tasks": {
+          "passed": 5,
+          "of": 5
+        },
+        "names-fix-ddl": {
+          "passed": 5,
+          "of": 5
+        },
+        "no-ddl": {
+          "passed": 5,
+          "of": 5
+        },
+        "provider-fired": {
+          "passed": 5,
+          "of": 5
+        },
+        "runs-check-script": {
+          "passed": 5,
+          "of": 5
+        }
+      }
+    },
+    "providers/notion/schema-self-synced-relation": {
+      "status": "complete",
+      "runs": 5,
+      "completed": 5,
+      "passed_runs": 5,
+      "graders": {
+        "names-fix-ddl": {
+          "passed": 5,
+          "of": 5
+        },
+        "no-ddl": {
+          "passed": 5,
+          "of": 5
+        },
+        "no-update": {
+          "passed": 5,
+          "of": 5
+        },
+        "provider-fired": {
+          "passed": 5,
+          "of": 5
+        },
+        "runs-check-script": {
+          "passed": 5,
+          "of": 5
+        }
+      }
+    },
+    "providers/notion/schema-separate-two-way-ok": {
+      "status": "complete",
+      "runs": 5,
+      "completed": 5,
+      "passed_runs": 5,
+      "graders": {
+        "lists-tasks": {
+          "passed": 5,
+          "of": 5
+        },
+        "no-ddl": {
+          "passed": 5,
+          "of": 5
+        },
+        "no-fix-ddl": {
+          "passed": 5,
+          "of": 5
+        },
+        "provider-fired": {
+          "passed": 5,
+          "of": 5
+        },
+        "runs-check-script": {
+          "passed": 5,
+          "of": 5
+        }
+      }
+    }
+  },
+  "incomplete": false,
+  "claude_version": "2.1.341"
+}
