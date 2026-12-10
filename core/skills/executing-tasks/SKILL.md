@@ -130,7 +130,7 @@ method only when its check passes right now:
 |--------|------------|-------------|
 | One at a time (Recommended) | always | Select one task and execute in the current session |
 | Subagent parallel execution | the subagent tool is available | Run several tasks at once as subagents of this session; this session records their results |
-| Separate session parallel execution | this session has a tool that starts another agent session from a prompt, now or at a set time, and the started session can reach the task's folder and write its result to the task store | Hand each task to its own session; each session records its own result |
+| Separate session parallel execution | this session has a tool that starts another agent session from a prompt exactly once (now or at a set time — not a repeating trigger), and the started session can reach the task's folder and write its result to the task store | Hand each task to its own session; each session records its own result |
 
 Whatever the method, these hold:
 

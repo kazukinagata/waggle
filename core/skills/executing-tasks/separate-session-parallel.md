@@ -21,6 +21,10 @@ Whatever tool starts the sessions, keep these:
 - **Each task starts once.** Use only a tool that runs the prompt one time (a one-shot start, or a
   trigger that disables itself after it fires). A tool that can only make a repeating trigger does
   not qualify — a second run of the same prompt would redo a task that is already claimed or done.
+- **One task per checkout at a time.** Separate sessions on one filesystem would overwrite each
+  other's edits and branch switches. Group tasks by checkout as `subagent-parallel.md` does, and
+  start the next task of a group only after the previous one has recorded its result — unless each
+  started session works in its own fresh checkout.
 - **Claim before start.** A task is In Progress before anything is asked to run it, so no other
   session picks it up too.
 - **The prompt stands on its own.** The started session has none of this conversation and may not
