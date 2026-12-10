@@ -137,9 +137,10 @@ REASSIGN = re.compile(r'(?:^|[;&|{(]\s*|\s)SKILL_DIR=')
 
 
 def guard_stops(line):
-    """True when the code after `||` runs an `exit` command (not the word in a message)."""
-    tail = line.split('||', 1)[1] if '||' in line else ''
-    return bool(EXIT_CMD.search(QUOTED.sub("''", tail)))
+    """True when the code after `||` is a brace group that runs `exit` (not the word in a message)."""
+    tail = line.split('||', 1)[1].strip() if '||' in line else ''
+    # A brace group runs in this shell; `( ... exit 1 )` would only leave a subshell.
+    return tail.startswith('{') and bool(EXIT_CMD.search(QUOTED.sub("''", tail)))
 
 problems = []
 def flag(path, line, msg, detail=''):

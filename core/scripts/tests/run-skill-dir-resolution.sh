@@ -78,6 +78,9 @@ bash \"\$SKILL_DIR/\$SCRIPT\""
 check "rejects a guard whose message only mentions exit" 1 "$F" "$ASSIGN
 [ -f \"\$SKILL_DIR/\$SCRIPT\" ] || echo 'cannot exit safely' >&2
 bash \"\$SKILL_DIR/\$SCRIPT\""
+check "rejects a guard that exits only a subshell" 1 "$F" "$ASSIGN
+[ -f \"\$SKILL_DIR/\$SCRIPT\" ] || ( echo missing >&2; exit 1 )
+bash \"\$SKILL_DIR/\$SCRIPT\""
 check "rejects a reassigned SKILL_DIR" 1 "$F" "$ASSIGN
 SKILL_DIR=/somewhere/else
 $GUARD
