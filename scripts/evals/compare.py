@@ -132,8 +132,12 @@ def main():
         row = None
         note = ""
         cand_case = cand["cases"].get(case_key) or {}
+        base_case = base["cases"].get(case_key) or {}
         if gid not in bg and gid not in rec:
             verdict = "added" if complete(cc, cv) else "incomplete"
+        elif base_case.get("status") in ("incomplete", "not-run"):
+            # The base did not finish this case: do not fill its rows from the recorded baseline.
+            verdict = "incomplete"
         elif gid not in cg:
             if cand_case.get("status") in ("incomplete", "not-run"):
                 verdict = "incomplete"
@@ -153,6 +157,13 @@ def main():
             row = changed_row
             verdict = "changed" if row else "regression"
             note = "base fails an expectation its recorded baseline passed"
+        elif recorded and gid not in rec and bv["passed"] < bv["of"]:
+            # A grader added since the recorded baseline: the base is expected to fail it, so the
+            # candidate must pass every run, as for an added case.
+            if not complete(cc, cv):
+                verdict = "incomplete"
+            else:
+                verdict = "added" if cv["passed"] == cv["of"] else "regression"
         elif bv["passed"] < bv["of"]:
             verdict = "unstable"
         elif not complete(cc, cv):

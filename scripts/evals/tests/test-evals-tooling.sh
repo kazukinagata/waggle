@@ -73,15 +73,17 @@ pick() { # <plugin version> <case> -> fixture version or MISSING
 # --- compare: verdicts -------------------------------------------------------------------------
 fresh
 cat >"$WORK/base.json" <<'JSON'
-{"ref": "b", "plugins": {"core": {"version": "6.0.0"}}, "incomplete": false, "case_filter": "[abpn]", "cases": {
- "core/a": {"status": "complete", "graders": {"same": {"passed": 5, "of": 5}, "reg": {"passed": 5, "of": 5}, "chg": {"passed": 5, "of": 5}, "gone": {"passed": 5, "of": 5}, "lost": {"passed": 5, "of": 5}, "flaky": {"passed": 3, "of": 5}, "old": {"passed": 5, "of": 5}, "rewritten": {"passed": 2, "of": 5}, "weakened": {"passed": 5, "of": 5, "sha": "w2"}}},
+{"ref": "b", "plugins": {"core": {"version": "6.0.0"}}, "incomplete": false, "case_filter": "[abpnq]", "cases": {
+ "core/q": {"status": "not-run"},
+ "core/a": {"status": "complete", "graders": {"newfixed": {"passed": 0, "of": 5}, "newbroken": {"passed": 0, "of": 5}, "same": {"passed": 5, "of": 5}, "reg": {"passed": 5, "of": 5}, "chg": {"passed": 5, "of": 5}, "gone": {"passed": 5, "of": 5}, "lost": {"passed": 5, "of": 5}, "flaky": {"passed": 3, "of": 5}, "old": {"passed": 5, "of": 5}, "rewritten": {"passed": 2, "of": 5}, "weakened": {"passed": 5, "of": 5, "sha": "w2"}}},
  "core/n": {"status": "no-fixture"},
  "core/b": {"status": "complete", "graders": {"x": {"passed": 5, "of": 5}}},
  "core/p": {"status": "complete", "graders": {"y": {"passed": 5, "of": 5}}}}}
 JSON
 cat >"$WORK/cand.json" <<'JSON'
 {"ref": "c", "model": "m", "runs_per_case": 3, "plugins": {"core": {"version": "6.1.0"}}, "incomplete": false, "cases": {
- "core/a": {"status": "complete", "graders": {"same": {"passed": 3, "of": 3}, "reg": {"passed": 2, "of": 3}, "chg": {"passed": 0, "of": 3}, "flaky": {"passed": 0, "of": 3}, "new": {"passed": 3, "of": 3}, "old": {"passed": 0, "of": 3}, "rewritten": {"passed": 3, "of": 3}, "weakened": {"passed": 3, "of": 3, "sha": "w2"}}},
+ "core/q": {"status": "complete", "graders": {"z": {"passed": 3, "of": 3}}},
+ "core/a": {"status": "complete", "graders": {"newfixed": {"passed": 3, "of": 3}, "newbroken": {"passed": 1, "of": 3}, "same": {"passed": 3, "of": 3}, "reg": {"passed": 2, "of": 3}, "chg": {"passed": 0, "of": 3}, "flaky": {"passed": 0, "of": 3}, "new": {"passed": 3, "of": 3}, "old": {"passed": 0, "of": 3}, "rewritten": {"passed": 3, "of": 3}, "weakened": {"passed": 3, "of": 3, "sha": "w2"}}},
  "core/n": {"status": "complete", "graders": {"first": {"passed": 3, "of": 3}}},
  "core/b": {"status": "incomplete", "graders": {"x": {"passed": 0, "of": 0}}},
  "core/p": {"status": "incomplete", "graders": {"y": {"passed": 1, "of": 1}}}}}
@@ -91,6 +93,7 @@ JSON
 mkdir -p "$WORK/repo/evals/baselines"
 python3 -c '
 import json,sys; d=json.load(open(sys.argv[1])); g=d["cases"]["core/a"]["graders"]
+del g["newfixed"]; del g["newbroken"]; d["cases"]["core/q"]={"status":"complete","graders":{"z":{"passed":5,"of":5}}}
 g["deleted"]={"passed":5,"of":5}; g["deletedflaky"]={"passed":3,"of":5}; g["rewritten"]={"passed":5,"of":5}
 g["same"]["sha"]="s1"; g["weakened"]={"passed":5,"of":5,"sha":"w1"}
 d["cases"]["core/zz"]={"status":"complete","graders":{"q":{"passed":5,"of":5}}}; d.pop("case_filter")
@@ -102,7 +105,8 @@ verdict() { grep -F "\`$1\`" <<<"$out" | awk -F'|' '{gsub(/ /,"",$5); print $5}'
 for pair in core/a/same:same core/a/reg:regression core/a/chg:changed core/a/gone:removed core/a/lost:regression \
             core/a/flaky:unstable core/a/new:added core/b/x:incomplete core/p/y:incomplete \
             core/a/old:regression core/a/deleted:regression core/a/deletedflaky:regression \
-            core/a/rewritten:regression core/a/weakened:regression core/n/first:added; do
+            core/a/rewritten:regression core/a/weakened:regression core/n/first:added \
+            core/a/newfixed:added core/a/newbroken:regression core/q/z:incomplete; do
   id=${pair%%:*}; want=${pair#*:}; got=$(verdict "$id")
   [ "$got" = "$want" ] && ok "compare: $id is $want" || ng "compare: $id is '$got', expected $want"
 done
@@ -112,7 +116,8 @@ python3 "$T/check_cases.py" --repo "$WORK/repo" >/dev/null 2>&1 && ok "changes r
 
 python3 -c '
 import json,sys; d=json.load(open(sys.argv[1])); d["cases"]["core/a"]["graders"]["flaky"]={"passed":5,"of":5}
-d["cases"]["core/b"]={"status":"complete","graders":{"x":{"passed":5,"of":5}}}; d["cases"]["core/p"]=d["cases"]["core/b"]
+d["cases"]["core/b"]={"status":"complete","graders":{"x":{"passed":5,"of":5}}}; d["cases"]["core/p"]=d["cases"]["core/b"]; d["cases"]["core/q"]=d["cases"]["core/b"]
+for k in ("newfixed","newbroken"): d["cases"]["core/a"]["graders"][k]={"passed":5,"of":5}
 json.dump(d,open(sys.argv[1],"w"))' "$WORK/base.json"
 rm "$WORK/repo/evals/baselines/b.json"
 python3 "$T/compare.py" "$WORK/base.json" "$WORK/base.json" --repo "$WORK/repo" >/dev/null 2>&1 && ok "a stable base compared with itself exits 0" || ng "self-compare"

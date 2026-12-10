@@ -27,7 +27,8 @@ For a given commit, each case uses the newest fixture whose version is at or bel
 `changes.tsv` (one per plugin) lists every invariant whose expectation was changed or that was removed,
 with the version and the reason. A difference from the baseline with no row is a regression. A row covers a
 comparison only when its version is above the base's plugin version and at or below the candidate's, so a
-waiver for one release does not hide a later regression. Both sides are built from the candidate's
+waiver for one release does not hide a later regression. Bump the plugin's version in `plugin.json` before
+comparing a change that needs a row: until then no row can cover it. Both sides are built from the candidate's
 invariants, so a deleted or rewritten grader would change on both sides. The comparison therefore also reads
 the committed baseline for the base commit, within the plugins and cases that were run: deleting an id it
 recorded needs a `removed` row. A grader whose check differs from the recorded one (each baseline keeps a
@@ -54,8 +55,9 @@ of the skill and once on a version that lacks the behaviour, and say so in the P
 the breakage on a scratch commit (never pushed) and run that commit as the base:
 
 ```bash
-git worktree add --detach /tmp/mut <sha> && (cd /tmp/mut && git rm -rq core/skills/<skill> && git commit -qm mutation)
+git worktree add --detach /tmp/mut <sha> && (cd /tmp/mut && git rm -rq <plugin>/skills/<skill> && git commit -qm mutation)
 scripts/run-evals.sh --base "$(git -C /tmp/mut rev-parse HEAD)" --case <case> --runs 2
+git worktree remove --force /tmp/mut
 ```
 
 Every case whose skill was removed must fail at least one grader.
