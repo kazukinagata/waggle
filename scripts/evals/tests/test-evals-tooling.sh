@@ -88,7 +88,7 @@ import json,sys; d=json.load(open(sys.argv[1])); g=d["cases"]["core/a"]["graders
 g["deleted"]={"passed":5,"of":5}; g["deletedflaky"]={"passed":3,"of":5}; g["rewritten"]={"passed":5,"of":5}
 d["cases"]["core/zz"]={"status":"complete","graders":{"q":{"passed":5,"of":5}}}; d.pop("case_filter")
 json.dump(d,open(sys.argv[2],"w"))' "$WORK/base.json" "$WORK/repo/evals/baselines/b.json"
-printf 'a/chg\tchanged\t6.1.0\texpected now differs\na/gone\tremoved\t6.1.0\tno longer applies\na/old\tchanged\t6.0.0\tan earlier release\n' >"$WORK/repo/core/evals/changes.tsv"
+printf 'a/chg\tchanged\t6.1.0\texpected now differs\na/gone\tchanged\t6.0.5\tchanged first\na/gone\tremoved\t6.1.0\tno longer applies\na/old\tchanged\t6.0.0\tan earlier release\n' >"$WORK/repo/core/evals/changes.tsv"
 out=$(python3 "$T/compare.py" "$WORK/base.json" "$WORK/cand.json" --repo "$WORK/repo"); rc=$?
 verdict() { grep -F "\`$1\`" <<<"$out" | awk -F'|' '{gsub(/ /,"",$5); print $5}'; }
 [ "$rc" = 1 ] && ok "compare exits 1 when there is a regression" || ng "compare exit code $rc"
@@ -99,6 +99,7 @@ for pair in core/a/same:same core/a/reg:regression core/a/chg:changed core/a/gon
   id=${pair%%:*}; want=${pair#*:}; got=$(verdict "$id")
   [ "$got" = "$want" ] && ok "compare: $id is $want" || ng "compare: $id is '$got', expected $want"
 done
+grep -F '`core/a/gone`' <<<"$out" | grep -qF '(6.1.0)' && ok "compare cites the removed row, not an earlier changed row" || ng "removal row not cited"
 grep -qF 'core/zz' <<<"$out" && ng "compare imported a recorded case outside the case filter" || ok "compare keeps recorded ids within the case filter"
 python3 "$T/check_cases.py" --repo "$WORK/repo" >/dev/null 2>&1 && ok "changes rows for baselined ids pass the check" || ng "baselined ids rejected"
 
@@ -142,7 +143,12 @@ runner() { PATH="$WORK/bin:$PATH" FAKE_LOG="$WORK/fake.log" EVAL_TMPDIR="$WORK/t
 [ "$rc" = 2 ] && [ ! -s "$WORK/fake.log" ] && ok "runner fails when no case is selected" || ng "runner empty selection (exit $rc)"
 runner --case 'health-extension-only' --runs 2; rc=$?
 [ "$rc" = 2 ] && grep -q '"status": "incomplete"' "$WORK/out/base.json" && ok "fewer runs than requested is incomplete" || ng "run count (exit $rc)"
-FAKE_MODE=bad runner --case 'health-extension-only'; rc=$?
-[ "$rc" = 2 ] && ok "runner fails on an unreadable result" || ng "runner bad result (exit $rc)"
+: >"$WORK/fake.log"; FAKE_MODE=bad runner --case 'health-*'; rc=$?
+[ "$rc" = 2 ] && [ "$(wc -l <"$WORK/fake.log")" = 1 ] && ok "runner fails on an unreadable result and stops launching (spend unknown)" \
+  || ng "runner bad result (exit $rc, $(wc -l <"$WORK/fake.log") launched)"
+echo keep >"$WORK/baseline.json"; runner --case 'health-*' --max-cost-usd 1.5 --baseline-out "$WORK/baseline.json"
+[ "$(cat "$WORK/baseline.json")" = keep ] && ok "an incomplete base run does not overwrite the baseline" || ng "baseline overwritten"
+runner --case 'health-extension-only' --baseline-out "$WORK/baseline.json"
+grep -q '"ref"' "$WORK/baseline.json" && ok "a complete base run writes the baseline" || ng "baseline not written"
 
 exit $fail

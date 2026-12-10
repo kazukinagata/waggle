@@ -117,11 +117,18 @@ run_side() {
       if [ "$rc" = 2 ]; then echo "  cost ceiling reached" >&2; STOPPED=1; incomplete=1; fi
       if [ -f "$res/$case.json" ]; then
         SPENT=$(python3 -c "import json,sys; print($SPENT + (json.load(open(sys.argv[1])).get('costUsd') or 0))" "$res/$case.json") \
-          || { echo "  unreadable result; see $res/$case.log" >&2; rm -f "$res/$case.json"; incomplete=1; }
+          || { echo "  unreadable result, spend unknown: stopping; see $res/$case.log" >&2
+               rm -f "$res/$case.json"; STOPPED=1; incomplete=1; }
       else
-        echo "  no result written (exit $rc); see $res/$case.log" >&2; incomplete=1
+        echo "  no result written (exit $rc), spend unknown: stopping; see $res/$case.log" >&2
+        STOPPED=1; incomplete=1
       fi
     done
+    # Cases that match but have no fixture at this version count as selected: they are reported, not run.
+    selected=$((selected + $(python3 -c '
+import fnmatch, json, sys
+b = json.load(open(sys.argv[1])); pat = sys.argv[2] or "*"
+print(sum(1 for c in b["missing"] if fnmatch.fnmatchcase(c, pat)))' "$res/build.json" "$CASE")))
   done
   [ "$selected" -gt 0 ] || { echo "no case selected for $side" >&2; incomplete=1; }
   python3 - "$OUT/$side-meta.json" "$MODEL" "$JUDGE" "$RUNS" "$CASE" <<'PY' || return 1
@@ -139,8 +146,11 @@ PY
 }
 
 status=0
-run_side base "$BASE" || status=2
-if [ -n "$BASELINE_OUT" ] && [ -f "$OUT/base.json" ]; then
+base_ok=1
+run_side base "$BASE" || { status=2; base_ok=0; }
+if [ -n "$BASELINE_OUT" ] && [ "$base_ok" = 0 ]; then
+  echo "base run incomplete: $BASELINE_OUT left unchanged" >&2
+elif [ -n "$BASELINE_OUT" ]; then
   mkdir -p "$(dirname "$BASELINE_OUT")"
   cp "$OUT/base.json" "$BASELINE_OUT"
 fi

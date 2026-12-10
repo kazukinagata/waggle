@@ -49,7 +49,7 @@ def load_changes(repo):
     return rows
 
 
-def covering(changes, gid, base, cand):
+def covering(changes, gid, base, cand, kind):
     plugin = plugin_of(gid)
     try:
         lo = common.semver(base["plugins"][plugin]["version"])
@@ -58,7 +58,7 @@ def covering(changes, gid, base, cand):
         return None
     for key in (gid, gid.rsplit("/", 1)[0]):
         for row in changes.get(key, []):
-            if lo < common.semver(row["version"]) <= hi:
+            if row["kind"] == kind and lo < common.semver(row["version"]) <= hi:
                 return row
     return None
 
@@ -126,7 +126,9 @@ def main():
         bc, bv = bg.get(gid, rec.get(gid, (None, None)))
         cc, cv = cg.get(gid, (None, None))
         rc_, rv = rec.get(gid, (None, None))
-        row = covering(changes, gid, base, cand)
+        changed_row = covering(changes, gid, base, cand, "changed")
+        removed_row = covering(changes, gid, base, cand, "removed")
+        row = None
         note = ""
         cand_case = cand["cases"].get(case_key) or {}
         if gid not in bg and gid not in rec:
@@ -135,13 +137,15 @@ def main():
             if cand_case.get("status") in ("incomplete", "not-run"):
                 verdict = "incomplete"
             else:
-                verdict = "removed" if row and row["kind"] == "removed" else "regression"
+                row = removed_row
+                verdict = "removed" if row else "regression"
         elif gid in bg and not complete(bc, bv):
             verdict = "incomplete"
         elif (complete(rc_, rv) and rv["passed"] == rv["of"] and gid in bg and bv["passed"] < bv["of"]):
             # The base no longer passes what its recorded baseline passed: the grader or its fixture changed
             # since the baseline was recorded (or the base became flaky). Either way it needs a reason.
-            verdict = "changed" if row and row["kind"] == "changed" else "regression"
+            row = changed_row
+            verdict = "changed" if row else "regression"
             note = "base fails an expectation its recorded baseline passed"
         elif bv["passed"] < bv["of"]:
             verdict = "unstable"
@@ -150,7 +154,8 @@ def main():
         elif cv["passed"] == cv["of"]:
             verdict = "same"
         else:
-            verdict = "changed" if row and row["kind"] == "changed" else "regression"
+            row = changed_row
+            verdict = "changed" if row else "regression"
         if verdict in ("regression", "incomplete"):
             bad += 1
         if row and verdict in ("changed", "removed"):
