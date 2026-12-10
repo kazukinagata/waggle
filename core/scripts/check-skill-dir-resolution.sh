@@ -223,7 +223,8 @@ for path in target_files():
             continue
 
         guard_lines = [n for n, l in block
-                       if not COMMENT.match(l) and GUARD in strip_comment(l)
+                       if not COMMENT.match(l)
+                       and strip_comment(l).lstrip().startswith(GUARD)
                        and guard_stops(strip_comment(l))]
         if not guard_lines:
             flag(path, first_assign,

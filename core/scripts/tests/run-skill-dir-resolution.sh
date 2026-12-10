@@ -84,6 +84,9 @@ bash \"\$SKILL_DIR/\$SCRIPT\""
 check "rejects a guard whose group only prints exit" 1 "$F" "$ASSIGN
 [ -f \"\$SKILL_DIR/\$SCRIPT\" ] || { echo exit; }
 bash \"\$SKILL_DIR/\$SCRIPT\""
+check "rejects a short-circuited guard" 1 "$F" "$ASSIGN
+true || $GUARD
+bash \"\$SKILL_DIR/\$SCRIPT\""
 check "rejects a reassigned SKILL_DIR" 1 "$F" "$ASSIGN
 SKILL_DIR=/somewhere/else
 $GUARD
