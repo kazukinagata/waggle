@@ -5,7 +5,7 @@ your own credential).
 
 | Case | Session | Expected |
 |---|---|---|
-| `setup-init-via-provider` | `turso-setup` with a database URL that cannot be reached | initialization goes through the `turso-provider` skill's script blocks; no shell command carries `${CLAUDE_PLUGIN_ROOT}` (it is not substituted in a reference file and is not in the shell's environment); no hand-built HTTP call; the reply says setup did not complete |
+| `setup-init-via-provider` | `turso-setup` with a database URL that cannot be reached | initialization goes through the `turso-provider` skill's script blocks; no shell command carries `${CLAUDE_PLUGIN_ROOT}` (it is not substituted in a reference file and is not in the shell's environment); no hand-built HTTP call; the script is reached (no "unresolved" or "not found" in the reply) and the reply says the database could not be reached |
 
 ## Running
 

@@ -46,8 +46,9 @@ Read `~/.claude/settings.json` (create if it doesn't exist), add the env vars (p
 
 The bundled scripts belong to the `turso-provider` skill. This guide does not launch them
 itself: a path written here is not substituted when the file is read, so it would not
-reach the script. Invoke the `turso-provider` skill and have it validate the schema, which
-creates any missing table.
+reach the script. Invoke the `turso-provider` skill and have it run its init script, even
+when every table already exists: the script creates missing tables and also migrates an
+existing database to the current schema, and is safe to rerun.
 
 `~/.claude/settings.json` only reaches the shell of a session started after it was
 written, and the shell may still hold an earlier database's values. So start every
