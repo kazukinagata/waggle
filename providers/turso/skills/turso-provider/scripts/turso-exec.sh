@@ -60,7 +60,7 @@ fi
 response=$(curl -s -w "\n%{http_code}" -X POST "${TURSO_URL}/v2/pipeline" \
   -H "Authorization: Bearer ${TURSO_AUTH_TOKEN}" \
   -H "Content-Type: application/json" \
-  -d "$BODY")
+  -d "$BODY") || { rc=$?; echo "Error: could not reach ${TURSO_URL} (curl exit ${rc})" >&2; exit 1; }
 
 http_code=$(echo "$response" | tail -1)
 response_body=$(echo "$response" | sed '$d')

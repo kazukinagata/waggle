@@ -116,11 +116,9 @@ OBSOLETE = [
     ('path conversion', '${SKILL_DIR#*/plugin_}'),
     ('directory search', 'find "$_R'),
 ]
-# Files that still carry the retired resolver because they are being removed in
-# parallel work (tmux dispatch, SQLite provider). Drop each entry once its file is gone.
+# Files that may still carry the retired resolver while they are being removed. Empty now:
+# tmux dispatch and the SQLite provider are gone.
 LEGACY_RESOLVER_FILES = {
-    'core/skills/executing-tasks/tmux-parallel.md',
-    'providers/sqlite/skills/sqlite-provider/SKILL.md',
 }
 # The retired resolver's own tests on $SKILL_DIR, which precede the guard in a legacy
 # block. Only these lines are exempt from the guard-before-use rule there.

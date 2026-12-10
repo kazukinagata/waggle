@@ -11,7 +11,7 @@ user-invocable: true
 
 # Waggle Provider Contract
 
-This document defines the interface contract for building a waggle provider plugin. A provider plugin connects waggle to a specific data store (Notion, SQLite, Turso, etc.) by implementing a standardized set of operations and SKILL.md sections.
+This document defines the interface contract for building a waggle provider plugin. A provider plugin connects waggle to a specific data store (Notion, Turso, etc.) by implementing a standardized set of operations and SKILL.md sections.
 
 ## How Provider Discovery Works
 
@@ -37,8 +37,8 @@ not.
 Rules for providers and core skills:
 
 - Name what the step needs, not where it runs: "if `NOTION_TOKEN` is set in the shell",
-  "if a relation-writing tool is available", "if `sqlite3` is on the shell's PATH",
-  "if the Working Directory exists for the shell". Never "on CLI" / "on Cowork".
+  "if a relation-writing tool is available", "if the Working Directory exists for the
+  shell". Never "on CLI" / "on Cowork".
 - Check in the same shell call that uses the result. Each Bash call is a fresh process.
 - A missing capability is reported as what is missing and how to get it, not as an
   unsupported environment.
@@ -67,8 +67,6 @@ _PF=/mnt/project-files; if [ -d "$_PF" ] && [ -w "$_PF" ]; then WAGGLE_HOME="$_P
 ```
 
 Never pass a data directory printed by one shell call into a later one; recompute it.
-A provider's own data file (the SQLite provider's `tasks.db`) is not part of this rule: a
-database file does not belong on a network mount, so it keeps its own default.
 
 ## Naming Conventions
 
@@ -76,10 +74,10 @@ Follow these naming rules strictly:
 
 | Entity | Pattern | Example |
 |---|---|---|
-| Plugin directory | `waggle-{provider}` | `waggle-sqlite` |
-| Setup skill | `{provider}-setup` | `sqlite-setup` |
-| Provider skill | `{provider}-provider` | `sqlite-provider` |
-| Plugin name in plugin.json | `waggle-{provider}` | `waggle-sqlite` |
+| Plugin directory | `waggle-{provider}` | `waggle-turso` |
+| Setup skill | `{provider}-setup` | `turso-setup` |
+| Provider skill | `{provider}-provider` | `turso-provider` |
+| Plugin name in plugin.json | `waggle-{provider}` | `waggle-turso` |
 
 - The setup skill MUST be `user-invocable: true`.
 - The provider skill MUST be `user-invocable: false`.
@@ -118,7 +116,6 @@ Requirements:
 - Each provider uses its natural storage for config:
   - Notion: Search for the "Waggle Config" page, parse JSON code block.
   - Turso: Read from `TURSO_URL` and `TURSO_AUTH_TOKEN` environment variables.
-  - SQLite: Use a default path (`~/.waggle/tasks.db`) or the `WAGGLE_SQLITE_DB_PATH` env var.
 - A cache (§ Config Storage) MAY be used for faster startup, but MUST NOT be the only source.
 - If config is not found, instruct the user to run the `{provider}-setup` skill, then stop.
 
@@ -318,7 +315,6 @@ The legacy `~/.waggle/config.json` file is deprecated — use the `health-checki
 |---|---|---|
 | Notion | `<waggle-config>` JSON (`tasksDatabaseId`, `teamsDatabaseId`, `intakeLogDatabaseId`, `sprintsDatabaseId`, `activeThreadsDatabaseId`); legacy env vars `WAGGLE_NOTION_*_DB_ID` | "Waggle Config" Notion page search (exact title match) |
 | Turso | env vars: `TURSO_URL`, `TURSO_AUTH_TOKEN` (required — credentials, never cached in memory or instructions) | None |
-| SQLite | env vars: `WAGGLE_SQLITE_DB_PATH` (optional, default: `~/.waggle/tasks.db`) | Default path |
 
 ## What Each Provider Needs
 
@@ -326,7 +322,6 @@ The legacy `~/.waggle/config.json` file is deprecated — use the `health-checki
 |---|---|---|
 | Notion | Notion MCP tools | Works wherever a Notion tool is available |
 | Turso | `TURSO_URL` and `TURSO_AUTH_TOKEN` in the shell's environment | Never put the token where it sits in plaintext in a prompt or a shared file to make it available; see `references/runtime-notes.md` |
-| SQLite | `sqlite3` on the shell's PATH, and the database file reachable from the shell | |
 
 See `references/runtime-notes.md` for what is known about specific runtimes.
 

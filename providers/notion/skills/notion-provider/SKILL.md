@@ -538,7 +538,7 @@ This removes the page from views but retains it in Notion's trash (recoverable f
 | Requires Review | checkbox | `task_requires_review` | On -> must pass In Review. Off -> can go directly to Done |
 | Execution Plan | rich_text | `task_execution_plan` | Orchestrator's plan written before dispatch. write-once |
 | Working Directory | rich_text | `task_working_directory` | Absolute path to the working directory |
-| Session Reference | rich_text | `task_session_ref` | Written after dispatch: tmux session name / Scheduled task ID |
+| Session Reference | rich_text | `task_session_ref` | Written after dispatch: ID or URL of where the work runs |
 | Dispatched At | date | `task_dispatched_at` | Dispatch timestamp. Used for timeout detection |
 | Agent Output | rich_text | `task_agent_output` | Execution result |
 | Error Message | rich_text | `task_error_message` | Written on failure only. Query with "Error Message is not empty" |
@@ -562,6 +562,8 @@ This removes the page from views but retains it in Notion's trash (recoverable f
 | Source Message ID | rich_text | `task_source_message_id` | Messaging tool message unique ID (e.g. Slack `channel_id:ts`). Used for cross-member dedup |
 | Acknowledged At | date | `task_acknowledged_at` | Auto-set when assignee sees the task. Reset on delegation. |
 | Created At | created_time | `task_created_at` | Auto-populated by Notion on page creation. Read-only. |
+| Claimed By | rich_text | `task_claimed_by` | Claim id of the session holding the task while it runs (waggle-protocol § Execution Claim and Lease) |
+| Lease Until | date | `task_lease_until` | When that claim lapses unless renewed (date with time) |
 
 ### Auto-Repair DDL for Extended Fields
 
@@ -584,6 +586,14 @@ If `Created At` is missing, repair with:
 ```
 ADD COLUMN "Created At" CREATED_TIME
 ```
+
+If `Claimed By` or `Lease Until` is missing and a claim is about to be written, repair with (one call each):
+```
+ADD COLUMN "Claimed By" RICH_TEXT
+ADD COLUMN "Lease Until" DATE
+```
+If the DDL is rejected, claim with `Status` and `Dispatched At` only (the protocol's degradation rule) and
+tell the user once that claims carry no lease until the two properties exist.
 
 If `Group Anchor` is missing and needed, repair with (its own call — never batch it with another relation):
 ```
@@ -691,6 +701,10 @@ rows whose Executor is `ai` or one of the values stored before waggle 6.0.0 (`cl
 `claude-desktop`, `cowork`). Filter Executor client-side: a server-side `equals` on an option the
 database does not have yet (an older database has no `ai`) is not something to depend on, and a user's
 Ready tasks are few.
+
+**Agent tasks whose lease has passed (reclaimable):** query with the "In Progress tasks" filter above, keep the
+agent-executor rows as for Ready tasks, then keep the rows whose `Lease Until` is set and earlier than now.
+Rows with an empty `Lease Until` are not reclaimable (waggle-protocol § Execution Claim and Lease).
 
 **Sort by Priority then Due Date:**
 ```json
@@ -876,7 +890,7 @@ When referring to a task in dispatch prompts and completion instructions, use:
 - **Task ID**: the Notion page ID (from the `id` field when the task was created)
 - **Update instruction**: "Use `notion-update-page` with page ID `<Page ID>` to write results to Agent Output and update Status."
 
-When tasks are dispatched as Scheduled Tasks, the dispatch prompt is set as the Scheduled Task's prompt.
+When a task is handed to a separate agent session, the dispatch prompt is what that session is started with.
 Notion MCP tools (notion-update-page) work wherever the Notion connector is connected.
 
 ## On Completion Template
@@ -930,6 +944,8 @@ schema, with the input aliases `parentTaskId` / `groupAnchorId` for the single-v
 | Attachments | `attachments` (normalize each `files[]` entry to `{url, name}`: `url` from `file.url`/`external.url`, `name` from the entry name. Provider-hosted URLs expire, so a stored copy of them goes stale.) |
 | Issuer | `issuer` — keep only `{ "id": created_by.id, "name": created_by.name }`; drop the rest of the user object (including the email) |
 | Acknowledged At | `acknowledgedAt` |
+| Claimed By | `claimedBy` |
+| Lease Until | `leaseUntil` |
 | Created At | `createdAt` |
 | `url` (page URL) | `url` |
 | Sprint (relation) | `sprintId` / `sprintName` |

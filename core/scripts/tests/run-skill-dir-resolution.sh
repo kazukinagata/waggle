@@ -110,25 +110,8 @@ check "rejects \${CLAUDE_SKILL_DIR} in references/" 1 "$REPO/core/skills/s/refer
 $GUARD
 bash \"\$SKILL_DIR/\$SCRIPT\""
 
-# A file still carrying the retired resolver may keep its clauses before the guard,
-# but not an invocation.
-LEGACY="$REPO/core/skills/executing-tasks/tmux-parallel.md"
-mkdir -p "$(dirname "$LEGACY")"
 check "rejects \${CLAUDE_SKILL_DIR} in another file of the skill" 1 "$REPO/core/skills/s/flow.md" "$ASSIGN
 $GUARD
 bash \"\$SKILL_DIR/\$SCRIPT\""
-
-# A file still carrying the retired resolver may keep its clauses before the guard,
-# but not an invocation.
-LEGACY="$REPO/core/skills/executing-tasks/tmux-parallel.md"
-mkdir -p "$(dirname "$LEGACY")"
-check "legacy file: accepts the retired resolver before the guard" 0 "$LEGACY" "$ASSIGN
-if [ ! -d \"\$SKILL_DIR\" ]; then _R=\"\${PWD%%/mnt/*}/mnt/.remote-plugins\"; fi
-$GUARD
-bash \"\$SKILL_DIR/\$SCRIPT\""
-check "legacy file: rejects an invocation before the guard" 1 "$LEGACY" "$ASSIGN
-bash \"\$SKILL_DIR/\$SCRIPT\"
-$GUARD"
-rm -f "$LEGACY"
 
 [ "$fail" = 0 ] && echo "all passed" || { echo "some tests failed"; exit 1; }

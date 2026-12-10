@@ -37,7 +37,7 @@ On completion, perform the following:
 
 This example works because `notion-update-page` is an MCP tool, available wherever the Notion connector is connected. No script paths are needed.
 
-## SQL-Based Provider Example (Turso / SQLite)
+## SQL-Based Provider Example (Turso)
 
 ```markdown
 ## On Completion

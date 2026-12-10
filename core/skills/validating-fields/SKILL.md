@@ -26,10 +26,10 @@ Other skills invoke this one via natural language — e.g., "Invoke the `validat
 ### Steps
 
 1. Obtain the following from the invoking context:
-   - The task data (a Notion page object, a SQLite row, or an already-flat JSON)
+   - The task data (a Notion page object, a Turso row, or an already-flat JSON)
    - The target status the task is transitioning TO: `Ready`, `In Progress`, `Blocked`, `Done`, or `Cancelled`
 
-2. Construct a canonical flat JSON from the task data using the **Construction Guide** below. This normalizes provider differences (Notion rich_text arrays vs. SQLite strings) into a single shape the validator understands.
+2. Construct a canonical flat JSON from the task data using the **Construction Guide** below. This normalizes provider differences (Notion rich_text arrays vs. Turso strings) into a single shape the validator understands.
 
 3. Write the canonical JSON to a writable temp file. `/tmp/validate_task.json` is the default; callers on read-only filesystems should pass a writable path instead (e.g., under `${TMPDIR}`).
 
@@ -118,7 +118,7 @@ repository       <- .properties.Repository.url // ""
 qualityVerdict   <- .properties["Quality Verdict"].rich_text | map(.plain_text) | join("")
 ```
 
-**From SQLite/Turso row:**
+**From a Turso row:**
 ```
 description      <- .description
 acceptanceCriteria <- .acceptance_criteria

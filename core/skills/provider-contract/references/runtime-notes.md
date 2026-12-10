@@ -18,7 +18,6 @@ for the right capability. Nothing here is a branch condition.
 - Plugins are synced to `/root/.claude/plugins/synced/<org>_<account>/<plugin>`;
   `${CLAUDE_SKILL_DIR}` in a SKILL.md or agent body is substituted with a path there,
   and Bash can open it. Bash's environment has no `CLAUDE_*` variables.
-- Scheduled Tasks are available as a tool.
 
 ### claude.ai projects
 
@@ -29,7 +28,7 @@ for the right capability. Nothing here is a branch condition.
   provider skills are visible only in the session's skill list. Plugin files sit under
   `/root/.claude/plugins/synced/`, and `${CLAUDE_SKILL_DIR}` is substituted with a path
   there that Bash can open.
-- The subagent tool is available; Scheduled Tasks are not.
+- The subagent tool is available.
 
 ### Terminal and desktop app
 
@@ -67,7 +66,7 @@ all.
 
 ### File System Access
 
-- **Terminal / desktop app**: Full local filesystem access. SQLite databases, local config files, and script execution all work.
+- **Terminal / desktop app**: Full local filesystem access. Local config files and script execution work.
 - **claude.ai projects**: the container's filesystem is complete but temporary; only
   `/mnt/project-files` and repositories pushed elsewhere outlive the thread.
 - **Cowork**: like claude.ai projects, a cloud container whose filesystem is temporary.

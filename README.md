@@ -54,7 +54,6 @@ Or browse interactively — run `/plugin`, go to **Discover**, and select **wagg
 ```
 
 Choose your provider:
-- **SQLite** — instant local setup, zero external dependencies
 - **Notion** — team collaboration via Notion workspace
 - **Turso** — remote SQLite for multi-agent sync (requires Turso account)
 
@@ -83,7 +82,6 @@ See [`core/skills/waggle-protocol/`](core/skills/waggle-protocol/) for the full 
 
 | Provider | Use Case | Status |
 |---|---|---|
-| **SQLite** | Local, instant, zero-setup | Available |
 | **Notion** | Team collaboration via Notion workspace | Available |
 | **Turso** | Remote SQLite, multi-agent sync | Available |
 
@@ -92,7 +90,7 @@ The provider abstraction means you can add your own backend. See [`core/skills/p
 ## Features
 
 - **Natural Language CRUD** — create, update, query, and delete tasks by talking to Claude
-- **Autonomous Execution** — dispatch tasks one at a time, or in parallel via tmux panes, Scheduled Tasks, or subagents — whichever this session has
+- **Autonomous Execution** — dispatch tasks one at a time, or in parallel via subagents or separate agent sessions — whichever this session has
 - **Task Planning** — generate Acceptance Criteria and Execution Plans with brainstorming agents
 - **Task Monitoring** — health checks on stagnation, field quality, blocked tasks, and executor ratio
 - **Task Delegation** — hand off tasks to other team members
@@ -110,7 +108,7 @@ core/skills/
 ├── validating-fields/        # (shared) Field validation for status transitions
 ├── setting-up-tasks/         # Setup wizard
 ├── managing-tasks/           # Task CRUD and state transitions
-├── executing-tasks/          # Task dispatch (one at a time / tmux / Scheduled Tasks / subagents)
+├── executing-tasks/          # Task dispatch (one at a time / subagents / separate sessions)
 ├── delegating-tasks/         # Task reassignment
 ├── ingesting-messages/       # Message-to-task conversion
 ├── planning-tasks/           # AC / Execution Plan generation
@@ -124,7 +122,6 @@ core/agents/
 └── task-quality-reviewer-agent.md  # Layer 2 quality review (6-axis IRC)
 providers/
 ├── notion/                   # Notion provider
-├── sqlite/                   # SQLite provider
 └── turso/                    # Turso provider
 ```
 
