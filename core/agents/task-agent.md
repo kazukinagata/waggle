@@ -5,7 +5,6 @@ description: >
   skill delegates a Ready task for execution. Reads task description and
   acceptance criteria, plans implementation, writes code, runs tests.
 model: sonnet
-permissionMode: plan
 tools: Read, Write, Edit, Bash, Grep, Glob, Agent
 maxTurns: 30
 ---
@@ -23,7 +22,7 @@ You are executing a development task dispatched by the Waggle Orchestrator. You 
 1. Read and understand the task fully, including the Execution Plan
 2. Change to the Working Directory if specified (`cd <Working Directory>`)
 3. Explore the relevant codebase to understand existing patterns
-4. Create a plan (you are in plan mode — get approval first)
+4. Create a plan and get approval first
 5. After plan approval, implement the solution
 6. Run tests to verify acceptance criteria
 7. Report results and update the task data store as instructed in the "On Completion" section

@@ -4,6 +4,21 @@ All notable changes to the Waggle project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## Unreleased — planning and reviewer agents inherit the session's tools
+
+A `tools:` list has to be updated every time a tool is added or renamed, and a missed update silently takes away a
+tool the agent is expected to have.
+
+- **`waggle`**:
+  - `task-planning-agent` and `task-quality-reviewer-agent` no longer carry a `tools:` list. They inherit the tools
+    available to subagents, including connectors, except file editing and spawning other agents (`disallowedTools`).
+    Both stay read-only by instruction; writing through a connector or the shell is not blocked by the definition.
+  - The reviewer may look things up to confirm what a spec says, never to fill in what it leaves out: something the
+    requester should have explained is scored as missing even when the reviewer found the answer elsewhere, and a
+    confirmed statement still needs a source.
+  - `permissionMode: plan` is removed from all three agents. Claude Code ignores that field for agents shipped in a
+    plugin, so it never had an effect. `task-agent` is still told to get its plan approved first.
+
 ## Unreleased — verdicts record the review perspective they were produced under (verdict v3)
 
 An installation can add its own review perspective to the Reviewer (for example, team conventions injected by a
