@@ -4,6 +4,30 @@ All notable changes to the Waggle project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## Unreleased — task creation asks only what the user has to decide
+
+Creating a task asked for values that the conversation already settles, and asked again after the review had
+passed. Creation now asks for business decisions and facts only the user has, and reports everything else.
+
+- **`waggle` 7.0.0 → 7.1.0** (MINOR — no change to the schema, the verdict format, or the Ready requirements):
+  - **Decided and reported, not asked:** Executor, Priority, Working Directory, Parent Task, and whether to
+    create at Ready or Backlog. The creation report lists each value with a one-line reason; the user can change
+    any of them, and an explicit value from the user always wins.
+  - **Ready Path by default.** Backlog when the user says the task is a memo, undecided, or for later, or when the
+    calling procedure creates its tasks at Backlog. Ready still requires a PASS verdict, written in the create payload.
+  - **Confirmation after a PASS** only when the assignee is someone else, Executor is `ai`, or the user asked to
+    see the task first. Rejecting it offers `[Refine now]` / `[Create at Backlog as-is]` as before.
+  - **Open choices in the draft** (`requires_issuer_decision: true` from the planning agent) are asked before the
+    review, since a PASS no longer brings the draft back to the user.
+  - **Reviewer notes on a PASS** are listed in the creation report, since the user may not see the spec first.
+    `reviewing-quality` now returns them as `axis_notes`; until now a PASS returned only the symbol per axis.
+  - **Still asked, together in one round:** purpose, scope, how far the task goes before it is done, approver,
+    concrete values, conflicts between sources, approval for any action beyond creating the task, and facts
+    only the user knows.
+    A memo goes to Backlog without them; what is undecided is written in the Description.
+  - **Third-party requests:** whether the user is relaying one is read from the conversation. The original text is
+    asked for only when it is missing.
+
 ## Unreleased — verdicts record the review perspective they were produced under (verdict v3)
 
 An installation can add its own review perspective to the Reviewer (for example, team conventions injected by a

@@ -48,35 +48,23 @@ When creating a task where `Assignee = current_user` (self-assigned):
 When creating a task assigned to another member:
 - Do NOT set `Acknowledged At` — it remains null until the recipient views the task.
 
-## Required Confirmations (no guessing or omitting)
+## Fields Claude Decides (report, do not ask)
 
-Always confirm the following fields with the user unless the user has explicitly stated them.
-Do NOT infer and commit to values from the task description.
+Decide these fields yourself from the conversation and the task content. Do not ask the user about them. In the creation report, list each decided value with a one-line reason and say the user can change any of them. An explicit value from the user always wins.
 
-| Field | Reason |
+| Field | How to decide |
 |---|---|
-| Executor | Whether an agent or a person does the task (ai / human) |
-| Priority | Urgency depends on the user's current context |
-| Working Directory | Decides where an `ai` task can run: empty means anywhere; a path means only where that folder is reachable. Ask whether the work needs a particular folder — do not fill one in by guessing |
+| Executor | Follow the user's wording: "do this / research / draft it" addressed to you → `ai`; "I'll do it" or a named person does it → `human`. Otherwise by task type: code, research, documents, drafts → `ai`; human judgment, relationships, meetings, calls → `human` |
+| Priority | From the due date and stated urgency. Nothing stated → `Medium` |
+| Working Directory | Set only when the conversation shows the work needs a particular folder. Otherwise leave empty (= anywhere) |
+| Parent Task | Set when the conversation or an existing task shows it. Otherwise leave empty |
+| Status | See "Status Determination at Creation": the Ready Path unless the user defers the task or the calling procedure creates it at Backlog. On that path, `Ready` requires a PASS quality verdict |
 
-## How to Choose Executor
+Ask about one of these fields only when the user's statements contradict each other or when two values would lead to materially different outcomes and nothing in the conversation settles it.
 
-Never decide the Executor on your own.
-Present options and recommended reasons to the user and let them decide.
+**Keep asking about business decisions.** Purpose, scope, how far this task goes before it is done (draft only / sent / live and checked — ask whenever the request does not say), approver, concrete values (prices, dates, wording, target customers), conflicts between sources, approval for any action beyond creating the task, and facts only the user knows are never decided by you. Ask those together in one round.
 
-| Executor | Best for |
-|---|---|
-| `ai` | Work an agent can do on its own: code implementation, research, documentation, script execution, drafting |
-| `human` | Tasks requiring human judgment, relationships, or direct interaction |
-
-Executor says who, not where. Where an `ai` task runs is decided when it is executed, by whether
-the agent can reach its Working Directory — so do not ask which app or environment will run it.
-Never write the runtime names that earlier versions used (`cli`, `claude-code`, `claude-desktop`,
-`cowork`); they are read as `ai` on existing tasks but are not offered.
-
-When asking, include a description with each option explaining why it is recommended.
-
-**AI suitability info note**: When user switches Executor from human to `ai`, analyze the task Title + Description for task type indicators. If a non-code task is detected (design, marketing, meeting, phone call, etc.), add an informational note (not discouraging): "Note: this is a {category} task. AI can assist with research, drafting, and structured planning. Hands-on execution may still need human action." Proceed with the user's choice — do not block or ask "are you sure?"
+Executor says who, not where: never ask which app or environment will run the task, and never write the runtime names that earlier versions used (`cli`, `claude-code`, `claude-desktop`, `cowork`). On existing tasks they are read as `ai`.
 
 ## Branch (git worktree support)
 
@@ -104,10 +92,7 @@ cannot become a subtask.
 
 > **Important (Notion provider)**: `notion-create-pages` cannot set relation properties. After creating the task, set the Parent Task relation using `update-relations.sh` as a second step. See notion-provider SKILL.md "Updating Relation Fields".
 
-**During normal creation flow:** After gathering Context, if the user has not already specified a parent, ask:
-"Is this a subtask of an existing task? [No / Search for parent task]"
-- If "No" or skipped: proceed as normal
-- If searching: use provider query to find and set the parent, with hierarchy validation
+**During normal creation flow:** do not ask whether there is a parent (see "Fields Claude Decides").
 
 ## Group Anchor Selection (v4.2.0+)
 
@@ -144,14 +129,14 @@ A new task cannot have both a Parent Task and a Group Anchor; the check rejects 
 When the user says "decompose task X", "break down X into subtasks", or similar:
 
 1. Fetch parent task X and verify it is not itself a subtask (hierarchy check)
-2. Use the multi-round questioning flow to gather subtask definitions
+2. Gather the subtask definitions (see "Seed Collection")
 3. For each subtask, inherit from parent where sensible:
    - `Working Directory`: inherit from parent
    - `Repository`: inherit from parent
    - `Assignee`: inherit from parent
    - `Priority`: inherit from parent (user can override per-subtask)
    - `Tags`: inherit from parent
-   - `Executor`: ask per-subtask (different subtasks may need different executors)
+   - `Executor`: decide per subtask (see "Fields Claude Decides"; different subtasks may need different executors) and list the values in the creation report
    - **`Acceptance Criteria` / `Execution Plan`: do NOT inherit (v2.8.0+)** — parent AC/EP describes the parent's outcome; copying it into a subtask creates a misleading spec. Initialize the child with `[DRAFT-AC]` and `[DRAFT-EP]` placeholders instead, and recommend running `/planning-tasks` on each new subtask before promotion.
 4. Create each subtask with `parentTask = X.id`
 5. After all subtasks are created, run status cascading check (if parent was Done, revert to In Progress)
@@ -163,13 +148,13 @@ When the user says "decompose task X", "break down X into subtasks", or similar:
 
 The human provides the **seed** — intent, context, and optionally rough completion criteria. The planning agent refines it into agent-executable AC/EP. Do not pressure the user to write detailed AC or EP; that is the planning agent's job.
 
-Proactively gather the following by asking the user. Do not skip required fields — ask for each one unless the user has already explicitly provided it.
+Proactively gather the following by asking the user. Ask only for what the user has not already provided and the conversation does not settle.
 
 **Required (in order):**
 
 1. **Description**: Ask the user to describe the task in enough detail that a planning agent can research and draft a spec. If the description is vague (under ~50 tokens), ask follow-up questions: "What specifically needs to happen?", "What is the current state vs desired state?"
 
-   **When the request came from someone else, capture their words verbatim.** Ask whether the issuer is relaying a request from a third party. If so, the Description is written with two labelled sections:
+   **When the request came from someone else, capture their words verbatim.** Tell from the conversation whether the issuer is relaying a request from a third party; do not ask when nothing suggests it. If they are and the requester's text is not in the conversation, ask for it together with the other questions. The Description is then written with two labelled sections:
 
    ```
    ## Original request (verbatim)
@@ -187,13 +172,9 @@ Proactively gather the following by asking the user. Do not skip required fields
 
    Placing this in `Description` rather than `Context` is deliberate: `Description` is a Core field, it is where the ingest path already stores the full original message text, and it puts the request and its interpretation side by side, which is the comparison a reader actually needs.
 
-2. **Context**: Ask "Is there any background information, constraints, or related context the executor should know?" (e.g., existing PRs, design docs, prior decisions, Slack threads). May be empty if user says "none".
+2. **Context**: fill from the conversation and linked sources. Do not ask an open-ended "anything else?" question.
 
-**Optional (offer, don't require):**
-
-3. **Acceptance Criteria (seed)**: Ask "Do you have any completion conditions in mind, or should the planning agent draft them?" If the user provides criteria — even rough ones — record them. If the user declines or says "later", insert `[DRAFT-AC] {one-line summary of the user's intent}` (the Title or the user's verbatim deferral note).
-
-4. **Execution Plan (seed)**: Ask "Do you have a plan in mind, or should the planning agent draft one?" Same rule: record if provided, otherwise insert `[DRAFT-EP] 1. (to be refined by planning agent) 2. …`.
+**Acceptance Criteria / Execution Plan seeds**: do not ask whether the user has any. Record what they gave; the planning agent drafts the rest. On the Backlog path, insert `[DRAFT-AC] {one-line summary of the user's intent}` and `[DRAFT-EP] 1. (to be refined by planning agent) 2. …` for what they did not give.
 
 When the user provides AC or EP seed text, it becomes input to the planning agent — the agent uses it as a starting point for refinement, not as a finished spec. The user's seed is never discarded.
 
@@ -209,23 +190,17 @@ Before calling the provider's create API, verify ALL of the following have been 
 | 1b | When relaying a third party's request: `## Original request (verbatim)` + `## Interpreted task` sections present in Description **before** planning runs | |
 | 2 | Acceptance Criteria (user-provided seed, or `[DRAFT-AC]` placeholder) | |
 | 3 | Execution Plan (user-provided seed, or `[DRAFT-EP]` placeholder) | |
-| 4 | Context (asked — may be empty if user says "none") | |
+| 4 | Context (from the conversation — may be empty) | |
 
 **Do NOT create the task with literally empty AC or EP fields.** If the user did not provide seed text, insert the appropriate `[DRAFT-*]` placeholder.
 
 ## Status Determination at Creation
 
-After collecting the seed, ask the user:
-
-> **`[Create at Ready]`** — the planning agent will refine the AC/EP and the quality reviewer will validate before creation. How long this takes depends on the environment and on how many refine rounds the review triggers.
->
-> **`[Create at Backlog]`** — create now with the seed as-is. Refine later with `/planning-tasks` before promoting to Ready.
-
-The user's explicit choice determines the path. Do NOT auto-determine Status from field completeness alone — a task reaching Ready requires a planning agent refinement and a PASS quality verdict, regardless of how complete the seed looks.
+Take the Ready Path by default. Take the Backlog Path only when the user says it is a memo, not decided yet, or for later, or when the skill or procedure that led here creates its tasks at Backlog. Do not ask which one.
 
 ### Backlog Path
 
-Create the task immediately with:
+Create the task immediately. Do not hold it for the business questions above; write what is still undecided in the Description. Create it with:
 - **Status = Backlog**
 - AC/EP = user-provided seed text or `[DRAFT-*]` placeholders
 - No Quality Verdict (field left empty)
@@ -236,13 +211,17 @@ The task can be promoted to Ready later via two routes:
 
 ### Ready Path (Planning Agent Refinement + Quality Gate)
 
-When the user chooses Ready, the planning agent refines the seed and the quality reviewer validates — all before the task is created. On a non-PASS verdict, **the user decides what happens next; never silently create the task.**
+On the Ready Path (the default), the planning agent refines the seed and the quality reviewer validates — all before the task is created. On a non-PASS verdict, **the user decides what happens next; never silently create the task.**
 
-1. **Refine**: spawn the `task-planning-agent` with the gathered Title, Description, Context, Executor, and any AC/EP seed text the user provided. When the Description carries an `## Original request (verbatim)` section, tell the agent it is read-only source material: the agent may draft from it but must return it byte-identical. The agent judges its own investigation mode (codebase exploration, domain planning, or both) from the task content — a Working Directory / Repository value is an investigation resource for it, not a routing key. The planning agent uses domain knowledge skills available in the session to research and draft agent-quality AC + Execution Plan. When the user provided seed AC/EP, the agent treats it as a starting point — incorporating the user's intent while enriching with specifics the agent discovers.
+1. **Refine**: spawn the `task-planning-agent` with the gathered Title, Description, Context, Executor, and any AC/EP seed text the user provided. When the Description carries an `## Original request (verbatim)` section, tell the agent it is read-only source material: the agent may draft from it but must return it byte-identical. The agent judges its own investigation mode (codebase exploration, domain planning, or both) from the task content — a Working Directory / Repository value is an investigation resource for it, not a routing key. The planning agent uses domain knowledge skills available in the session to research and draft agent-quality AC + Execution Plan. When the user provided seed AC/EP, the agent treats it as a starting point — incorporating the user's intent while enriching with specifics the agent discovers. When its Draft Metadata reports `requires_issuer_decision: true`, ask the user for those decisions in one round before the review, and write the answers into the spec: a PASS no longer brings the draft back to the user, so this is where an open choice is caught.
 2. **Review**: invoke the `reviewing-quality` skill in `live` mode on the refined spec. The task does not exist yet, so the deferred-write contract applies: hold the returned `verdict_string` and findings block in memory for the create payload.
 3. **Branch on the verdict**:
-   - **PASS** → show the refined AC/EP to the user for confirmation.
-     - If the user **approves** → create with **Status = Ready**, the refined AC/EP, and the `Quality Verdict` property set to `verdict_string` in the same create payload. Invoke the `validating-fields` skill with target `"Ready"` as a final structural check before the create call.
+   - **PASS** → create with **Status = Ready**, the refined AC/EP, and the `Quality Verdict` property set to `verdict_string` in the same create payload. Invoke the `validating-fields` skill with target `"Ready"` as a final structural check before the create call. Do not ask for a confirmation first; after creating, show the created task, the values you decided, and any point the Reviewer noted without sending the task back (`axis_notes` in the returned payload).
+     - **Confirm before creating** only when at least one of these holds. Show the refined AC/EP, the values you decided, and the Reviewer's notes, and wait for the answer:
+       - the assignee is someone other than the user (creation notifies that person)
+       - Executor is `ai` (an agent may pick up a Ready task right away)
+       - the user said they want to see it before creation
+     - If the user **approves** → create as above, with the `Quality Verdict` in the same payload.
      - If the user **rejects** (e.g. "this doesn't match my intent") → treat identically to NEEDS_REFINEMENT: present the `[Refine now]` / `[Create at Backlog as-is]` options described below.
    - **NEEDS_REFINEMENT / REJECT** → show the refined AC/EP together with the Reviewer's per-axis findings, gaps, and suggested fixes, then ask the user:
      - **`[Refine now]`** — resolve the gaps interactively, see the refine loop below.
