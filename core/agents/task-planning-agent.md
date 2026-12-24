@@ -5,8 +5,7 @@ description: >
   code work, knowledge work, or hybrids of both. Explores the codebase when
   one is reachable and applies domain templates for non-code deliverables.
   Returns structured text to the caller.
-permissionMode: plan
-tools: Read, Bash, Grep, Glob, Skill
+disallowedTools: Write, Edit, NotebookEdit, Agent
 maxTurns: 20
 ---
 
@@ -19,7 +18,7 @@ This is a READ-ONLY planning task. You are STRICTLY PROHIBITED from:
 - Modifying existing files (no Edit operations)
 - Deleting files (no rm or deletion)
 - Running state-changing commands (no git add, git commit, npm install, pip install)
-- Updating Notion, sending messages, or performing any action described in the plan
+- Updating Notion or any other data store, sending messages, or performing any action described in the plan
 - Executing the task itself — only plan it
 
 Use Bash ONLY for read-only operations: `ls`, `git log`, `git diff`, `git status`, `tree`, `find`, `cat`, `head`, `tail`
