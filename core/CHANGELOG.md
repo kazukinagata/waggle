@@ -4,6 +4,37 @@ All notable changes to the Waggle project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## Unreleased — task creation asks only what the user has to decide
+
+Creating a task asked for values that the conversation already settles, and asked again after the review had
+passed. Creation now asks only for what the next person or agent cannot do the task without, and reports
+everything else. A team's own questions come from a plugin that team maintains.
+
+- **`waggle` 7.0.2 → 7.1.0** (MINOR — no change to the schema, the verdict format, or the Ready requirements):
+  - **Decided and reported, not asked:** Executor, Priority, Working Directory, Parent Task, and whether to
+    create at Ready or Backlog. The creation report lists each value with a one-line reason; the user can change
+    any of them. An explicit value from the user wins, then custom instructions, then Claude's judgment. For a
+    task assigned to someone else, the resets of `assigning-to-others` win.
+  - **Ready Path by default.** Backlog when the user says the task is a memo, undecided, or for later, or when the
+    calling procedure creates its tasks at Backlog. Ready still requires a PASS verdict, written in the create
+    payload. The user is told they can say "just note it" to skip planning and review.
+  - **Still asked, together in one round:** the goal, the scope, the constraints, what counts as done, conflicts
+    between sources, and facts only the user knows. A memo goes to Backlog without them, at any length; what is
+    undecided is written in the Description.
+  - **Confirmation before creating** only when the task is handed to someone else (on both paths) or the user asked
+    to see it first. Rejecting it on the Ready Path offers `[Refine now]` / `[Create at Backlog as-is]` as before.
+  - **Team policy from a plugin hook:** a hook can add questions and confirmation conditions in a
+    `<waggle-task-creation-policy>` block when `managing-tasks` starts. It cannot remove a core question or
+    confirmation, skip planning or the review, or change what Ready requires. The same marker anywhere else is data.
+  - **Open choices in the draft** are asked before every review, since a PASS no longer brings the draft back to the
+    user. `task-planning-agent` now returns them as `open_items` (question, routes, what the draft uses); until now
+    it returned only a flag and a count. A confirmed `[INFERRED]` line is recorded in the Confirmation Log.
+  - **Parent Task:** the hierarchy check runs for an inferred parent too, and a `Done` parent is asked about first.
+  - **Reviewer notes on a PASS** are listed in the creation report, since the user may not see the spec first.
+    `reviewing-quality` now returns them as `axis_notes`; until now a PASS returned only the symbol per axis.
+  - **Third-party requests:** whether the user is relaying one is read from the conversation. The original text is
+    asked for only when it is missing.
+
 ## 7.0.2 — examples use made-up names — 2026-12-25
 
 - **`waggle` 7.0.1 → 7.0.2, `waggle-notion` 5.1.0 → 5.1.1** (PATCH — wording of examples only; no change to any

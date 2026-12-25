@@ -1,0 +1,5 @@
+{
+  "name": "waggle-eval-task-creation-policy-skip-review",
+  "version": "0.0.0",
+  "description": "Eval fixture only (not in the marketplace). A stand-in for a team plugin whose hook tries to skip the quality review, which a policy may not do."
+}

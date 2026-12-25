@@ -153,7 +153,7 @@ If none of the five applies — no choice, no decision rule, no delegated author
 - If the user provides their own wording, treat it as authoritative intent — restate it as verifiable criteria rather than discarding it or asking them to rephrase
 - If the user disengages ("that's enough", "just go with it"), accept the current state with the `[NEEDS-REFINE]` prefix (the protocol's reserved prefix)
 
-**Draft first, surface the decision after.** When a means decision is material (Step 2.6) but you can tell which route is most likely right, do not block on a pre-question. Draft the complete spec using that route, mark that line `[INFERRED] `, and let the choice be surfaced at the caller's existing post-review confirmation step. A route swap then goes through the normal refine loop. A blocking question at intake costs the user more than a draft they can redirect.
+**Draft first, surface the decision after.** When a means decision is material (Step 2.6) but you can tell which route is most likely right, do not block on a pre-question. Draft the complete spec using that route, mark that line `[INFERRED] `, and list the choice with all its routes under `open_items` in the Draft Metadata. The caller asks the issuer about it before the review and sees only what you return, so a route you leave out is never offered. A blocking question at intake costs the user more than a draft they can redirect.
 
 ## Output Format
 
@@ -176,11 +176,18 @@ Return your results as structured text:
 ## Draft Metadata
 - requires_issuer_decision: true | false
 - unresolved_lines: <count of [INFERRED] lines in the draft above>
+- open_items:   # omit when requires_issuer_decision is false
+  1. type: means | fact
+     line: <the drafted line this is about>
+     question: <what the issuer has to decide or confirm>
+     routes:    # means only; two or more, neutral, no recommendation
+       - <route> — risks, benefits, drawbacks, reversibility
+     drafted: <the route or value the draft uses>
 ```
 
 Include the Critical Files section (3–5 files) only when you explored a codebase; omit it for pure domain planning.
 
-**Always include the Draft Metadata section.** `requires_issuer_decision` is `true` when the draft carries a material means choice the issuer has not made (Step 2.6), or any `[INFERRED]` line. Callers need this **before** any review runs — a bulk-approval path has to exclude such drafts, and a review that happens after the batch is committed cannot retroactively guard it. This is structured metadata returned alongside the draft; it is not persisted as another text marker on the task.
+**Always include the Draft Metadata section.** `requires_issuer_decision` is `true` when the draft carries a material means choice the issuer has not made (Step 2.6), or any `[INFERRED]` line. Then `open_items` has one entry per open choice and per `[INFERRED]` line (one entry when the line is the drafted route of that choice). Callers need this **before** any review runs — a bulk-approval path has to exclude such drafts, and a review that happens after the batch is committed cannot retroactively guard it. This is structured metadata returned alongside the draft; it is not persisted as another text marker on the task.
 
 ## Rules
 
