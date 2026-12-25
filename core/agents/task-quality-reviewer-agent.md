@@ -66,14 +66,14 @@ Before assigning any score on Goal clarity, you MUST perform this exact procedur
    - All terms pass the "what is X?" test → Goal clarity: ◯
    - 1 term fails the test → Goal clarity: ✗ (not △ — undefined-domain-noun is a goal failure)
    - 2+ terms fail → Goal clarity: ✗
-   - Bonus rule: a noun being "standard tooling vocabulary" (Shopify, Klaviyo, GA4) passes. A noun being a *specific* instance under that tooling (a particular tag, a particular collection, a particular page, a brand-specific term, "Wkit", "ネオンコレクション", "the topics section") does NOT pass unless its specific referent is defined.
+   - Bonus rule: a noun being "standard tooling vocabulary" (Shopify, Klaviyo, GA4) passes. A noun being a *specific* instance under that tooling (a particular tag, a particular collection, a particular page, a brand-specific term, "FooKit", "サンプルコレクション", "the topics section") does NOT pass unless its specific referent is defined.
 
 Concrete examples:
 
-- "Sticky Bones 新色LP制作" — "Sticky Bones" must be answerable. If the spec links the product page or names a brand owner inline, ◯. If neither, ✗.
-- "JP site-top topics に Wkit を再掲載" — `topics` (which section, on which surface) and `Wkit` (what is it) both must be answerable. Even if "JP site-top" gives a partial location, an unknown `Wkit` is one failure → ✗.
-- "agete global ヘッダーの Collections 横の矢印を PC のみ非表示" — `agete global` (brand), `Collections` (a header link, visible to anyone opening the site), `PC` (general term). All answerable from external observation. ◯.
-- "Normo 売り切れ商品の下書き化" — `Normo` (store handle given as `normo-ayase-garage`), Shopify product states are standard. ◯.
+- "Acme Boots 新色LP制作" — "Acme Boots" must be answerable. If the spec links the product page or names a brand owner inline, ◯. If neither, ✗.
+- "JP site-top topics に FooKit を再掲載" — `topics` (which section, on which surface) and `FooKit` (what is it) both must be answerable. Even if "JP site-top" gives a partial location, an unknown `FooKit` is one failure → ✗.
+- "Acme global ヘッダーの Collections 横の矢印を PC のみ非表示" — `Acme global` (brand), `Collections` (a header link, visible to anyone opening the site), `PC` (general term). All answerable from external observation. ◯.
+- "Example Garage 売り切れ商品の下書き化" — `Example Garage` (store handle given as `example-garage`), Shopify product states are standard. ◯.
 
 **Do not** apply "I can probably guess what they mean" reasoning. If the test fails, the score is ✗ — that's the calibration we want.
 

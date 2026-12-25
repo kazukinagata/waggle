@@ -171,7 +171,7 @@ Retrieve every message from the past `{lookback_period}` that is directed at or 
 **For the date filter on each search, follow "Translating `lookback_period` to Slack date filters" in Step 0.** Prefer the MCP tool's Unix-timestamp `after` argument over the query-string `after:` filter when both are supported. If using the query-string filter, remember to subtract 1 day from the cutoff date to compensate for Slack's exclusive-date semantics.
 
 - **Query 1 (DMs)**: Search with `to:me`, `include_bots: true`, and the lookback filter from Step 0.
-- **Query 2 (Channel mentions)**: Search for messages containing `<@USER_ID>` (the `current_user`'s Slack user ID), with `include_bots: true` and the lookback filter. Exclude own messages. `include_bots: true` is especially important here — channels dedicated to bot-posted action items (e.g., a meeting-notifier bot posting to `gp-mtg-actions-test`) are exactly the case where the default `false` silently wipes the entire intake source. Search scope must include both public and private channels the user is a member of. If the MCP tool has a channel-type filter, ensure `private` / `mpim` / `im` types are included alongside `public_channel`.
+- **Query 2 (Channel mentions)**: Search for messages containing `<@USER_ID>` (the `current_user`'s Slack user ID), with `include_bots: true` and the lookback filter. Exclude own messages. `include_bots: true` is especially important here — channels dedicated to bot-posted action items (e.g., a meeting-notifier bot posting to `meeting-actions`) are exactly the case where the default `false` silently wipes the entire intake source. Search scope must include both public and private channels the user is a member of. If the MCP tool has a channel-type filter, ensure `private` / `mpim` / `im` types are included alongside `public_channel`.
 - **Query 3 (Thread participant replies)**:
   1. From Query 1, Query 2, and a `from:me` search (past `{lookback_period}`, also with `include_bots: true`), collect all `thread_ts` values of threads `current_user` participates in
   2. Fetch replies for each thread
@@ -202,7 +202,7 @@ This ensures threads discovered in previous ingesting runs continue to be monito
 
 ### 1c-1. Slack Block Kit Body Refetch (bot messages)
 
-Slack's `slack_search_*` MCP does not render `blocks` to plain text. Bot messages whose content lives entirely in Block Kit (meeting notifiers like MTG Pipeline Bot, quiz bots like Colla, etc.) therefore come back with an empty or whitespace-only `text` field, even though Slack's search index resolved an `<@current_user>` mention inside the blocks and matched the query. Left untreated, Step 1c's KEEP-on-@-mention rule cannot fire (no body to scan) and the message is silently dropped.
+Slack's `slack_search_*` MCP does not render `blocks` to plain text. Bot messages whose content lives entirely in Block Kit (meeting notifiers like meeting-notifier bot, quiz bots like Colla, etc.) therefore come back with an empty or whitespace-only `text` field, even though Slack's search index resolved an `<@current_user>` mention inside the blocks and matched the query. Left untreated, Step 1c's KEEP-on-@-mention rule cannot fire (no body to scan) and the message is silently dropped.
 
 Procedure:
 
@@ -282,7 +282,7 @@ Follow the instructions in `custom_intake_instructions` to fetch items from each
 
 ### Stub Detection and Enrichment
 
-Many custom sources (notably GOps imports) produce items whose description is effectively a stub — e.g. "GOpsタスク (タスクID: 4548). 見積前". Stub items create low-quality waggle tasks because the orchestrating LLM cannot build a meaningful Acceptance Criteria or Execution Plan from 20 characters of text.
+Many custom sources (notably ticket-tracker imports) produce items whose description is effectively a stub — e.g. "運用タスク (タスクID: 1234). 見積前". Stub items create low-quality waggle tasks because the orchestrating LLM cannot build a meaningful Acceptance Criteria or Execution Plan from 20 characters of text.
 
 For each item retrieved from a custom source, first detect whether it is a stub using the deterministic detector:
 
@@ -305,14 +305,14 @@ The output JSON has this shape:
 {
   "is_stub": true,
   "stub_reason": "Short description with task ID reference and only status keyword",
-  "source_id": "4548",
-  "description_length": 26
+  "source_id": "1234",
+  "description_length": 24
 }
 ```
 
 If `is_stub` is `false`, proceed with the item as-is. If `is_stub` is `true`, attempt enrichment:
 
-1. **Fetch the source page body**. For Notion-based sources (like GOps), call `notion-fetch` with the source page ID or URL. For other sources, follow the fetch instructions in `custom_intake_instructions`.
+1. **Fetch the source page body**. For Notion-based sources (like a ticket database), call `notion-fetch` with the source page ID or URL. For other sources, follow the fetch instructions in `custom_intake_instructions`.
 
 2. **Fetch discussion comments**. For Notion, call `notion-get-comments` on the same page ID. The comments often contain the real requirements — the specification discussion, approval decisions, and follow-up context that did not make it into the page body.
 

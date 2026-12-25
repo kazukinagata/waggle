@@ -14,7 +14,7 @@ The worthiness dimension answers "should this even be a task?". The category dim
 | Verdict | Signals |
 |---|---|
 | `task` | Default. Message describes an actionable change, a deliverable, a question requiring an answer with persistence value, or a piece of work with a definable scope. |
-| `calendar-like` | Title or body matches bare attendance verbs (`参加`, `出席`, `attend`) without any preparation/output verb (`準備`, `資料作成`, `prep`). Examples: "GP定例", "Growth Meetup参加", "全体MTG". The message names a recurring or scheduled meeting and contains no deliverable. |
+| `calendar-like` | Title or body matches bare attendance verbs (`参加`, `出席`, `attend`) without any preparation/output verb (`準備`, `資料作成`, `prep`). Examples: "チーム定例", "Growth Meetup参加", "全体MTG". The message names a recurring or scheduled meeting and contains no deliverable. |
 | `info-only` | Short single-fact messages with no implicit action: "〜しました" (already done), "FYI", "〜の件です" (heads-up). The sender is informing, not asking. |
 
 ### Confidence and grounding
