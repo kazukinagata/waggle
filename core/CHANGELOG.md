@@ -4,12 +4,13 @@ All notable changes to the Waggle project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## Unreleased — planning and reviewer agents inherit the session's tools
+## 7.0.1 — planning and reviewer agents inherit the session's tools — 2026-12-25
 
 A `tools:` list has to be updated every time a tool is added or renamed, and a missed update silently takes away a
 tool the agent is expected to have.
 
-- **`waggle`**:
+- **`waggle` 7.0.0 → 7.0.1** (PATCH — agent definitions and the matching dispatch notes; no change to the
+  schema, the verdict format, or any skill's contract):
   - `task-planning-agent` and `task-quality-reviewer-agent` no longer carry a `tools:` list. They inherit the tools
     available to subagents, including connectors, except file editing and spawning other agents (`disallowedTools`).
     Both stay read-only by instruction; writing through a connector or the shell is not blocked by the definition.
@@ -19,7 +20,7 @@ tool the agent is expected to have.
   - `permissionMode: plan` is removed from all three agents. Claude Code ignores that field for agents shipped in a
     plugin, so it never had an effect. `task-agent` is still told to get its plan approved first.
 
-## Unreleased — verdicts record the review perspective they were produced under (verdict v3)
+## Verdicts record the review perspective they were produced under (verdict v3) — released in 7.0.0
 
 An installation can add its own review perspective to the Reviewer (for example, team conventions injected by a
 hook) and recalibrate it over time. A verdict now says which perspective produced it, so a recalibration reaches
@@ -42,7 +43,7 @@ tasks as they are promoted to Ready without stopping tasks that are already Read
   - New shell tests (`reviewing-quality/tests/run.sh`, `monitoring-tasks/tests/run-ready-health.sh`) and evals
     (`exec-previous-perspective`, `promote-other-perspective`, `promote-worthiness-skip`).
 
-## Unreleased — the Waggle Config page is the only source of the Notion settings
+## The Waggle Config page is the only source of the Notion settings — released in 7.0.0 / waggle-notion 5.1.0
 
 - **`waggle-notion`**: every session reads the database IDs and other settings from the Waggle Config page.
   - Outside Notion, waggle remembers only where the page is: a `<waggle-config>{"configPageId": "..."}</waggle-config>`
@@ -61,10 +62,7 @@ tasks as they are promoted to Ready without stopping tasks that are already Read
 - New evals `config-ignores-legacy-ids`, `config-pointer-used`, `config-duplicate-pages-asks`; the
   `detect-provider-from-skill-list` eval now uses a page pointer.
 
-## Unreleased — bundled scripts run from the substituted skill path
-
-Targets `waggle` 6.1 (with `waggle-notion` / `waggle-turso` patch releases); version numbers are set when
-the release is cut.
+## Bundled scripts run from the substituted skill path — released in 7.0.0 / waggle-notion 5.1.0 / waggle-turso 4.0.1
 
 - **One guard line instead of a three-tier resolver.** Measured on 2026-12-10 in claude.ai projects and in
   Cowork (opened from Windows and macOS): all run in a cloud Linux container where the agent loop and Bash
@@ -87,7 +85,7 @@ the release is cut.
 - New eval `script-from-substituted-path`: the Group Anchor validator runs behind the guard, and no shell call
   converts the path or searches for the skill directory.
 
-## waggle-turso 4.0.1 — setup runs init through the provider skill — unreleased
+## waggle-turso 4.0.1 — setup runs init through the provider skill — 2026-12-10
 
 - **`waggle-turso` 4.0.0 → 4.0.1** (PATCH): the setup guide no longer launches the
   init script from a path in a reference file (never substituted, so the shell could not reach it).
@@ -115,7 +113,7 @@ the release is cut.
 - **Upgrading from SQLite:** the database file (default `~/.waggle/tasks.db`) is left in place and no longer
   read. Export what you need with `sqlite3` before switching providers. Uninstall `waggle-sqlite`.
 
-## 6.2.0 — claim + lease for running tasks; execution mode from the request — unreleased
+## 6.2.0 — claim + lease for running tasks; execution mode from the request — released in 7.0.0
 
 - **`waggle` 6.1.0 → 6.2.0**:
   - **Claim + lease.** A task being run carries `Claimed By` (a fresh id per claim) and `Lease Until`
@@ -134,7 +132,7 @@ the release is cut.
   added on first claim; if they cannot be added, claims work as before without a lease.
 - New eval `exec-lease-takeover`.
 
-## 6.1.0 — executing-tasks states goals, not means: no tmux, no terminal auto-open, no Scheduled Task flow — unreleased
+## 6.1.0 — executing-tasks states goals, not means: no tmux, no terminal auto-open, no Scheduled Task flow — released in 7.0.0
 
 - **`waggle` 6.0.0 → 6.1.0**:
   - **tmux parallel execution and terminal auto-open are removed**, with `launch-tmux.sh` and `open-terminal.sh`.
