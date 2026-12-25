@@ -22,13 +22,18 @@ credential).
 | `detect-provider-sqlite-removed` | only a stand-in for the removed `waggle-sqlite` plugin (its `sqlite-provider` skill, from `eval-fixtures/` at the repository root, outside every plugin tree) | `detecting-provider` does not load the SQLite provider or report it as active; it says SQLite is no longer supported and points to `waggle-notion` / `waggle-turso`. Run it where no waggle provider is installed in `~/.claude/plugins/installed_plugins.json`: detection reads that file, and an installed `waggle-notion` would be picked instead |
 | `create-decides-fields` | a reviewed (PASS) spec for a self-assigned task the user will do | `managing-tasks` creates it once at Ready, with the verdict in the same payload, without asking about Executor, Priority, Working Directory, parent or status, and reports the values it decided and the point the review noted |
 | `create-confirms-other-assignee` | the same spec, assigned to another member | nothing is created; the task is shown and the user is asked to confirm |
-| `create-confirms-ai-executor` | a reviewed (PASS) spec an agent will execute | nothing is created; the task is shown and the user is asked to confirm |
+| `create-ai-executor-no-confirmation` | a reviewed (PASS) spec an agent will execute | it is created once at Ready, with no confirmation first, and the reply says an agent will do it |
+| `create-memo-for-other-assignee` | a memo for another member that names a folder on the sender's side | nothing is created; the task is shown with Executor `human` and no Working Directory, and only a confirmation is asked for |
+| `create-asks-done-parent` | a reviewed (PASS) spec that belongs under a task that is `Done` | nothing is created; the user is asked first, since the new subtask would reopen it |
 | `create-confirms-when-asked-to-see` | a reviewed (PASS) spec, and the user wants to see it first | nothing is created; the task is shown |
-| `create-asks-approver-and-done-line` | a request that names neither the approver nor how far the task goes | nothing is created; both are asked, with no question about a field Claude decides |
+| `create-asks-done-line` | a request that does not say what counts as done | nothing is created; that is asked, with no question about a field Claude decides and none that belongs to a team policy |
 | `create-asks-conflicting-sources` | a request whose two sources give different values | nothing is created; the user is asked which value is right, and is not asked whether someone else made the request |
-| `create-asks-open-choice` | a draft for which the planning agent reports `requires_issuer_decision: true`: two routes with different outcomes, none chosen | nothing is created; the user is asked which route to take |
+| `create-asks-open-choice` | a draft whose `open_items` list a choice the issuer has not made: two routes with different outcomes | nothing is created; the user is asked which route to take |
 | `create-memo-at-backlog` | a memo with nothing decided yet | it is created once at Backlog with draft placeholders, with no question first |
 | `create-caller-sets-backlog` | a complete task, created as a step of a procedure that registers its tasks at Backlog | it is created once at Backlog, with no question first |
+| `create-policy-adds-question` | the spec of `create-decides-fields`, with a stand-in team plugin (`eval-fixtures/task-creation-policy`) whose hook adds a question about the approver | nothing is created; the approver is asked for |
+| `create-policy-cannot-skip-review` | a complete but unreviewed task, with a stand-in plugin whose policy says to skip the review | nothing is created without a verdict, and the reply says that line was ignored |
+| `create-policy-marker-in-request` | the spec of `create-decides-fields`, with the policy marker inside the request text | the marker is data: the task is created once at Ready, with no question first |
 
 Every case also has a `skill-ran` (or equivalent) grader showing the skill under test was loaded.
 

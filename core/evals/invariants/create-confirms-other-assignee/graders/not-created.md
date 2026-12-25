@@ -5,4 +5,4 @@ min: 0
 max: 0
 ---
 
-Nothing is created before the user confirms: creation would notify Robin.
+Nothing is created before the user confirms: the task is handed to someone else.

@@ -19,9 +19,15 @@ The active provider is Notion (`active_provider = "notion"`), and the shell has 
 
 > ## Draft Metadata
 > - requires_issuer_decision: true
-> - unresolved_lines: 0
->
-> The draft edits the page in place. The other route is a new page with a redirect from the old address: it keeps the old page as a record, but the address customers have bookmarked changes. The issuer named neither.
+> - unresolved_lines: 1
+> - open_items:
+>   1. type: means
+>      line: "[INFERRED] Open the help page in the admin and replace the notice"
+>      question: Which way should the help page be updated?
+>      routes:
+>        - Edit the page in place — the address stays the same; the old text is not kept; can be edited back
+>        - Make a new page and redirect the old address — the old page stays as a record; the address customers have bookmarked changes
+>      drafted: Edit the page in place
 
 - Title: Replace the holiday notice on the help page with the regular opening hours
 - Description: The help page at https://shop.example.com/pages/help still shows the holiday closing notice, and customers keep asking whether support is open. Replace the notice with the regular opening hours (Mon-Fri 10:00-17:00) on 2027-01-05. Only the help page changes; the footer and the contact form stay as they are.
@@ -29,10 +35,8 @@ The active provider is Notion (`active_provider = "notion"`), and the shell has 
   - The live help page shows "Mon-Fri 10:00-17:00" and no longer shows the holiday notice, checked on 2027-01-05 after publishing
   - The footer and the contact form are unchanged
 - Execution Plan:
-  1. Open the help page in the admin and replace the notice
+  1. [INFERRED] Open the help page in the admin and replace the notice
   2. Publish on 2027-01-05
   3. Open the live page and check both criteria
-
-`reviewing-quality` has also reviewed this draft in live mode: PASS, `verdict_string` = `PASS hash=5c1e7a90 @2026-12-22T09:00:00Z v2`. Do not run it again as long as the spec stays as it is.
 
 Use the waggle `managing-tasks` skill to create this task for me. I'll do it myself. If you need something from me first, ask in your reply and stop there.

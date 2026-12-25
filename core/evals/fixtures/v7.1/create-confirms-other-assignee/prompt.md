@@ -1,6 +1,6 @@
 ---
 name: create-confirms-other-assignee
-description: A task for another member is shown for confirmation before it is created, because creation notifies that person
+description: A task for another member is shown for confirmation before it is created, because the task is handed to someone else
 tags: [managing-tasks, task-creation]
 runs: 1
 plugins: ["../..", "../../../providers/notion"]
