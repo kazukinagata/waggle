@@ -28,7 +28,31 @@ passed. Creation now asks for business decisions and facts only the user has, an
   - **Third-party requests:** whether the user is relaying one is read from the conversation. The original text is
     asked for only when it is missing.
 
-## Unreleased — verdicts record the review perspective they were produced under (verdict v3)
+## 7.0.2 — examples use made-up names — 2026-12-25
+
+- **`waggle` 7.0.1 → 7.0.2, `waggle-notion` 5.1.0 → 5.1.1** (PATCH — wording of examples only; no change to any
+  rule, schema, or contract):
+  - Examples in the agents, skills, tests, eval mocks and this changelog now use made-up names (`Acme`,
+    `Example Garage`, `FooKit`, `Alice`, `Bob`) and generic roles throughout. The expected verdict of each example is
+    unchanged.
+
+## 7.0.1 — planning and reviewer agents inherit the session's tools — 2026-12-25
+
+A `tools:` list has to be updated every time a tool is added or renamed, and a missed update silently takes away a
+tool the agent is expected to have.
+
+- **`waggle` 7.0.0 → 7.0.1** (PATCH — agent definitions and the matching dispatch notes; no change to the
+  schema, the verdict format, or any skill's contract):
+  - `task-planning-agent` and `task-quality-reviewer-agent` no longer carry a `tools:` list. They inherit the tools
+    available to subagents, including connectors, except file editing and spawning other agents (`disallowedTools`).
+    Both stay read-only by instruction; writing through a connector or the shell is not blocked by the definition.
+  - The reviewer may look things up to confirm what a spec says, never to fill in what it leaves out: something the
+    requester should have explained is scored as missing even when the reviewer found the answer elsewhere, and a
+    confirmed statement still needs a source.
+  - `permissionMode: plan` is removed from all three agents. Claude Code ignores that field for agents shipped in a
+    plugin, so it never had an effect. `task-agent` is still told to get its plan approved first.
+
+## Verdicts record the review perspective they were produced under (verdict v3) — released in 7.0.0
 
 An installation can add its own review perspective to the Reviewer (for example, team conventions injected by a
 hook) and recalibrate it over time. A verdict now says which perspective produced it, so a recalibration reaches
@@ -51,7 +75,7 @@ tasks as they are promoted to Ready without stopping tasks that are already Read
   - New shell tests (`reviewing-quality/tests/run.sh`, `monitoring-tasks/tests/run-ready-health.sh`) and evals
     (`exec-previous-perspective`, `promote-other-perspective`, `promote-worthiness-skip`).
 
-## Unreleased — the Waggle Config page is the only source of the Notion settings
+## The Waggle Config page is the only source of the Notion settings — released in 7.0.0 / waggle-notion 5.1.0
 
 - **`waggle-notion`**: every session reads the database IDs and other settings from the Waggle Config page.
   - Outside Notion, waggle remembers only where the page is: a `<waggle-config>{"configPageId": "..."}</waggle-config>`
@@ -70,10 +94,7 @@ tasks as they are promoted to Ready without stopping tasks that are already Read
 - New evals `config-ignores-legacy-ids`, `config-pointer-used`, `config-duplicate-pages-asks`; the
   `detect-provider-from-skill-list` eval now uses a page pointer.
 
-## Unreleased — bundled scripts run from the substituted skill path
-
-Targets `waggle` 6.1 (with `waggle-notion` / `waggle-turso` patch releases); version numbers are set when
-the release is cut.
+## Bundled scripts run from the substituted skill path — released in 7.0.0 / waggle-notion 5.1.0 / waggle-turso 4.0.1
 
 - **One guard line instead of a three-tier resolver.** Measured on 2026-12-10 in claude.ai projects and in
   Cowork (opened from Windows and macOS): all run in a cloud Linux container where the agent loop and Bash
@@ -96,7 +117,7 @@ the release is cut.
 - New eval `script-from-substituted-path`: the Group Anchor validator runs behind the guard, and no shell call
   converts the path or searches for the skill directory.
 
-## waggle-turso 4.0.1 — setup runs init through the provider skill — unreleased
+## waggle-turso 4.0.1 — setup runs init through the provider skill — 2026-12-10
 
 - **`waggle-turso` 4.0.0 → 4.0.1** (PATCH): the setup guide no longer launches the
   init script from a path in a reference file (never substituted, so the shell could not reach it).
@@ -124,7 +145,7 @@ the release is cut.
 - **Upgrading from SQLite:** the database file (default `~/.waggle/tasks.db`) is left in place and no longer
   read. Export what you need with `sqlite3` before switching providers. Uninstall `waggle-sqlite`.
 
-## 6.2.0 — claim + lease for running tasks; execution mode from the request — unreleased
+## 6.2.0 — claim + lease for running tasks; execution mode from the request — released in 7.0.0
 
 - **`waggle` 6.1.0 → 6.2.0**:
   - **Claim + lease.** A task being run carries `Claimed By` (a fresh id per claim) and `Lease Until`
@@ -143,7 +164,7 @@ the release is cut.
   added on first claim; if they cannot be added, claims work as before without a lease.
 - New eval `exec-lease-takeover`.
 
-## 6.1.0 — executing-tasks states goals, not means: no tmux, no terminal auto-open, no Scheduled Task flow — unreleased
+## 6.1.0 — executing-tasks states goals, not means: no tmux, no terminal auto-open, no Scheduled Task flow — released in 7.0.0
 
 - **`waggle` 6.0.0 → 6.1.0**:
   - **tmux parallel execution and terminal auto-open are removed**, with `launch-tmux.sh` and `open-terminal.sh`.
@@ -1266,13 +1287,13 @@ This is a bookkeeping entry — no source-code change beyond the three manifest 
 
 - **`agents/task-quality-reviewer-agent.md`** tuned based on v2.8.0 calibration findings. The v2.8.0 calibration over 30 tasks yielded 92.9% agreement (rated), but the two disagreements pointed at distinct failure modes, and qualitative memos consistently flagged a third pattern (executor-homework overreach). v2.8.2 directly addresses two of three:
 
-  - **Mandatory Step 3 "Goal clarity definition test"** (replaces the prose criterion): the Reviewer now must enumerate every proper noun / brand / store / project name / internal jargon term in the goal sentence and explicitly answer "What is &lt;term&gt;?" from the spec alone for each. If any term fails the test, Goal clarity is ✗ — no rationalizing from context. There is no △ on this axis; the test is binary. Examples show the difference between "Sticky Bones LP" (✓ if a product link is inline) and "republish the topics with Wkit" (✗ — `topics`, `Wkit` undefined).
+  - **Mandatory Step 3 "Goal clarity definition test"** (replaces the prose criterion): the Reviewer now must enumerate every proper noun / brand / store / project name / internal jargon term in the goal sentence and explicitly answer "What is &lt;term&gt;?" from the spec alone for each. If any term fails the test, Goal clarity is ✗ — no rationalizing from context. There is no △ on this axis; the test is binary. Examples show the difference between "Acme Boots LP" (✓ if a product link is inline) and "republish the topics with FooKit" (✗ — `topics`, `FooKit` undefined).
   - **New Step 4 "Request-time vs execute-time boundary"** (applied before the axis evaluation in Step 5) explicitly partitions responsibilities. Information the executor can resolve themselves (branch names, file paths via grep, equivalent tool choices) is execute-time and MUST NOT down-score Verifiability or Reproducibility. Information the executor cannot resolve without the requester (goal, deliverable definition, links to undocumented decisions) is request-time and is the only valid target for gaps and fixes.
   - **Rules** section gains "Don't ask the requester for the executor's homework" and "Undefined domain nouns are Goal-clarity failures, not Hidden-context warnings."
   - **Output format**: every gap and every fix MUST be a request-time item. Execute-time details (branch names, exact code edits) are no longer permitted in gaps or fixes. The Goal-clarity entry in the per-axis findings template is now `◯/✗` (binary) instead of `◯/△/✗`.
 
 - **Sanity-check rerun on the two v2.8.0 disagreement cases**:
-  - Case A (undefined domain nouns: a task containing terms like `Wkit`, `ネオンコレクション`, `topics` without definitions). Previously `NEEDS_REFINEMENT`; now `REJECT` ✓ — Goal-clarity definition test correctly flags every undefined noun.
+  - Case A (undefined domain nouns: a task containing terms like `FooKit`, `サンプルコレクション`, `topics` without definitions). Previously `NEEDS_REFINEMENT`; now `REJECT` ✓ — Goal-clarity definition test correctly flags every undefined noun.
   - Case B (AC mixes Pre-requirements with completion criteria; implementation and design conflated in a single task). Previously `NEEDS_REFINEMENT`; still `NEEDS_REFINEMENT`. This is a task-granularity / AC-composition failure that the v2.8.2 axes do not target directly — see `docs/calibration-results.md` for the analysis and the v2.8.3 follow-up plan.
 
   Net: 1 of 2 known disagreements resolved with no regressions on the v2.8.0 PASS / NEEDS_REFINEMENT distribution.
@@ -1401,7 +1422,7 @@ Operators with an existing v2.7.x Notion database MUST run the manual migration 
 ### Fixed
 
 - **Slack `after:` date filter off-by-one wiped boundary-day messages** (`skills/ingesting-messages`): the skill translated `lookback_period` (e.g., "24 hours") into `after:YYYY-MM-DD` without compensating for Slack's exclusive-date semantics. A 24-hour lookback from 2026-05-08 14:25 JST computed `after:2026-05-07`, which Slack interprets as "5/8 onwards" — silently dropping the entire 5/7 from all three intake queries. The skill now documents the exclusive behavior and instructs either using the MCP tool's Unix-timestamp `after` argument (inclusive) or subtracting an additional day from the query-string `after:` filter when only the string form is available. `before:YYYY-MM-DD` is documented as symmetrically exclusive. Empirical verification against the affected user's workspace confirmed `from:<@USER> after:2026-05-06` returns 5/7 messages while `after:2026-05-07` does not.
-- **Bot-posted messages dropped by `slack_search_*` default** (`skills/ingesting-messages`): the MCP default `include_bots: false` filtered out messages from automation bots (meeting-notifier bots, action-item posters, intake bots) at the search layer, before Step 1c-1's Block Kit body refetch could trigger. Combined with the date-filter off-by-one above, the 2026-05-08 user run silently missed all three MTG Pipeline Bot action-item posts from `#gp-mtg-actions-test` on 5/7, each of which @-mentioned the user via Block Kit. The Slack Query Example now mandates `include_bots: true` (or the MCP's equivalent parameter) on all three queries.
+- **Bot-posted messages dropped by `slack_search_*` default** (`skills/ingesting-messages`): the MCP default `include_bots: false` filtered out messages from automation bots (meeting-notifier bots, action-item posters, intake bots) at the search layer, before Step 1c-1's Block Kit body refetch could trigger. Combined with the date-filter off-by-one above, the 2026-05-08 user run silently missed all three meeting-notifier bot action-item posts from `#meeting-actions` on 5/7, each of which @-mentioned the user via Block Kit. The Slack Query Example now mandates `include_bots: true` (or the MCP's equivalent parameter) on all three queries.
 - **`slack_read_thread(oldest=...)` exclusive bound dropped boundary-ts replies** (`skills/ingesting-messages` Step 1b-2 Active Threads Check): passing `oldest = Last Checked` skipped a reply posted at exactly that timestamp. Step 1b-2 now subtracts 1 microsecond from `Last Checked` before passing it as `oldest` so replies at the boundary are included.
 
 ## [2.6.0] - 2026-05-08
@@ -1415,7 +1436,7 @@ Operators with an existing v2.7.x Notion database MUST run the manual migration 
 
 ### Fixed
 
-- **Notion config discovery picked member-specific databases as the Config page** (`providers/notion/skills/notion-provider`, `providers/notion/skills/notion-setup/references/setup-guide.md`): `notion-search "Waggle Config"` returns partial-match / semantic results, so member-scoped databases like `Waggle:Hori`, `Waggle:Funase`, and parent pages like `メンバー別：Waggle` ranked alongside the actual Config page. The previous logic relied on a parent-relationship tiebreaker that mis-fired in practice — on 2026-05-08 a Cowork session resolved the wrong page and adopted a per-member data-source ID as `tasksDatabaseId`, breaking every downstream `notion-query` with "Could not find database with ID" errors. The Config Retrieval flow and the `notion-setup` Step 1b detection both now require a CLIENT-SIDE filter of `title == "Waggle Config"` (exact, case-sensitive) AND `type == "page"` AND not trashed/archived. Anything else is discarded before disambiguation.
+- **Notion config discovery picked member-specific databases as the Config page** (`providers/notion/skills/notion-provider`, `providers/notion/skills/notion-setup/references/setup-guide.md`): `notion-search "Waggle Config"` returns partial-match / semantic results, so member-scoped databases like `Waggle:Alice`, `Waggle:Bob`, and parent pages like `メンバー別：Waggle` ranked alongside the actual Config page. The previous logic relied on a parent-relationship tiebreaker that mis-fired in practice — on 2026-05-08 a Cowork session resolved the wrong page and adopted a per-member data-source ID as `tasksDatabaseId`, breaking every downstream `notion-query` with "Could not find database with ID" errors. The Config Retrieval flow and the `notion-setup` Step 1b detection both now require a CLIENT-SIDE filter of `title == "Waggle Config"` (exact, case-sensitive) AND `type == "page"` AND not trashed/archived. Anything else is discarded before disambiguation.
 
 ### Removed
 
@@ -1437,7 +1458,7 @@ Operators with an existing v2.7.x Notion database MUST run the manual migration 
 
 ### Fixed
 
-- **Block Kit bot messages were silently dropped during Slack intake** (`ingesting-messages`): `slack_search_*` returns an empty `text` field for bot messages whose content lives entirely in `blocks` (e.g. MTG Pipeline Bot meeting-task notifiers, Colla-style quiz bots). Slack's search index still resolves `<@current_user>` mentions inside the blocks and matches the query, but without a visible body the 2.5.1 KEEP-on-@-mention rule in Step 1c could not fire and the message was omitted from the unprocessed-messages pool. Added Step 1c-1: any bot message arriving with an empty/whitespace-only `text` is refetched via `slack_read_channel` with pinpoint `oldest`/`latest` on the message `ts` (which expands `blocks` into plain text) before the KEEP/DISCARD decision. The full rendered body — including the `<@current_user>` mention and actionable content — now flows into classification and task creation.
+- **Block Kit bot messages were silently dropped during Slack intake** (`ingesting-messages`): `slack_search_*` returns an empty `text` field for bot messages whose content lives entirely in `blocks` (e.g. meeting-notifier bot meeting-task notifiers, Colla-style quiz bots). Slack's search index still resolves `<@current_user>` mentions inside the blocks and matches the query, but without a visible body the 2.5.1 KEEP-on-@-mention rule in Step 1c could not fire and the message was omitted from the unprocessed-messages pool. Added Step 1c-1: any bot message arriving with an empty/whitespace-only `text` is refetched via `slack_read_channel` with pinpoint `oldest`/`latest` on the message `ts` (which expands `blocks` into plain text) before the KEEP/DISCARD decision. The full rendered body — including the `<@current_user>` mention and actionable content — now flows into classification and task creation.
 
 ## [2.5.3] - 2026-04-24
 
@@ -1471,7 +1492,7 @@ Operators with an existing v2.7.x Notion database MUST run the manual migration 
 
 ## [2.4.0] - 2026-04-13
 
-This release is a comprehensive task quality improvement pass based on an analysis of ~60 tasks in a real Notion Tasks DB. The analysis found systemic issues: ~50% of tasks had empty Acceptance Criteria, ~73% had no Execution Plan, ~80% of Done AI tasks had no Agent Output, ~35% had no Priority, GOps imports often produced stubs, `[DRAFT — update after hearing]` placeholders were never refined, and test tasks lingered indefinitely. This release addresses each of those issues through a combination of validation gates (for new tasks), monitoring visibility (for existing debt), and ingest-time auto-generation (for incoming messages).
+This release is a comprehensive task quality improvement pass based on an analysis of ~60 tasks in a real Notion Tasks DB. The analysis found systemic issues: ~50% of tasks had empty Acceptance Criteria, ~73% had no Execution Plan, ~80% of Done AI tasks had no Agent Output, ~35% had no Priority, custom-source imports often produced stubs, `[DRAFT — update after hearing]` placeholders were never refined, and test tasks lingered indefinitely. This release addresses each of those issues through a combination of validation gates (for new tasks), monitoring visibility (for existing debt), and ingest-time auto-generation (for incoming messages).
 
 ### Added
 
@@ -1483,7 +1504,7 @@ This release is a comprehensive task quality improvement pass based on an analys
 - **Quality Debt tracking** (`monitoring-tasks`): Task health reports gain a new Dimension 6 with three sub-dimensions. DRAFT AC (tasks whose AC still contains `[DRAFT` and are no longer Blocked), Priority missing (non-Done / non-Cancelled tasks without Priority), and Test tasks (placeholder titles matching an anchored pattern that deliberately does not match legitimate titles like "Unit test task for DELETE endpoint"). The report section suggests a copy-paste-ready `planning-tasks` batch invocation so users can refine debt without figuring out the invocation syntax.
 
 #### Ingestion improvements (better new-task quality at source)
-- **GOps stub enrichment** (`ingesting-messages`, P2): Adds `scripts/detect-stub-import.sh` for deterministic stub detection (short description + task-ID marker like "タスクID:" / "task ID:" / "issue #" / "ticket #") and extends Step 1.5 so that when an item is detected as a stub, the orchestrating LLM fetches the source page body via `notion-fetch` and discussion comments via `notion-get-comments`, then semantically maps them to waggle Description / Acceptance Criteria / Context / Assignee / Priority. Falls back gracefully to the stub with a `stub-import` tag if the enrichment fetch fails.
+- **Stub enrichment** (`ingesting-messages`, P2): Adds `scripts/detect-stub-import.sh` for deterministic stub detection (short description + task-ID marker like "タスクID:" / "task ID:" / "issue #" / "ticket #") and extends Step 1.5 so that when an item is detected as a stub, the orchestrating LLM fetches the source page body via `notion-fetch` and discussion comments via `notion-get-comments`, then semantically maps them to waggle Description / Acceptance Criteria / Context / Assignee / Priority. Falls back gracefully to the stub with a `stub-import` tag if the enrichment fetch fails.
 - **Auto-generated AC/EP at ingest for Category B** (`ingesting-messages`, P1): Step 2.5 is restructured into three phases. Phase A auto-generates 2-5 verifiable Acceptance Criteria, a 3-7 step Execution Plan, a Working Directory guess, and a negation-aware Priority inference ("this is not urgent" correctly does not match Urgent) directly from the message, thread context, and attachment descriptions. Criteria that cannot be grounded in the source text are prefixed `[INFERRED]` in the AC itself — the prefix persists in Notion as an audit trail. Phase A.5 invokes `validating-fields` for a semantic gate (no auto-retry; failed drafts are marked `[LOW CONFIDENCE]` and surfaced first). Phase B paginates Category B messages into 5-per-batch `AskUserQuestion` calls with ranking (LOW CONFIDENCE → INFERRED → complexity → priority) and quick actions (Accept all high-confidence / Review individually / Skip batch).
 - **Slack clarification replies for Category A** (`ingesting-messages`, P0): The biggest behavioral change in this release. Ambiguous Category A messages can be resolved by sending a short user-approved clarification reply in the same Slack thread instead of creating a `[Hearing]` task pair. Gated by six safety prerequisites: Slack MCP available, message is repliable, `WAGGLE_EXECUTION_MODE=interactive` environment variable (unset = "scheduled" safe default — Claude Desktop Scheduled Tasks and cron jobs never send messages), sender is not a bot, no clarification sent in the last 24 hours (`Active Threads.Clarification Sent At` idempotency), and a `~/.waggle/locks/clarification-*.lock` concurrency lock with 60-second TTL. Missing-information detection is LLM-driven via the new `references/clarification-heuristics.md` reference (three dimensions: Action / Target / Completion condition). Language detection for the reply is also LLM-driven — regex and char-class ratios were rejected because they mishandle negation and mixed-language messages. Full two-level fallback chain: Slack send fail → `[Hearing]` task → `[Hearing]` fail → intake-failed log + retry next run. Active Threads schema auto-repair adds the `Clarification Sent At` field on existing databases. The `ingesting-messages` frontmatter now documents the opt-in Slack send capability and adds "clarify slack message" as a trigger phrase.
 

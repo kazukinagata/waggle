@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Detect whether a custom-source intake item is a "stub" — a placeholder with
 # almost no content, typically just a reference ID and a status keyword. The
-# canonical example is a GOps task imported with description like
-# "GOpsタスク (タスクID: 4548). 見積前" — the item exists but the waggle task
+# canonical example is a ticket imported with description like
+# "運用タスク (タスクID: 1234). 見積前" — the item exists but the waggle task
 # it produces would be useless without enrichment.
 #
 # This script performs structural detection only. Semantic enrichment
@@ -13,8 +13,8 @@
 #
 # Input JSON (flat):
 #   {
-#     "description": "GOpsタスク (タスクID: 4548). 見積前",
-#     "source_name": "gops",
+#     "description": "運用タスク (タスクID: 1234). 見積前",
+#     "source_name": "ticket-tracker",
 #     "title": "..."  # optional, used as fallback if description is empty
 #   }
 #

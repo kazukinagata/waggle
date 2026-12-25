@@ -49,7 +49,7 @@ keep only results where:
   AND result is not trashed/archived
 ```
 
-Discard everything else. In particular, member-scoped databases such as `Waggle:Hori`, `Waggle:Funase`, parent pages like `メンバー別：Waggle`, or any other partial-match hit MUST be dropped — they are never the Config page.
+Discard everything else. In particular, member-scoped databases such as `Waggle:Alice`, `Waggle:Bob`, parent pages like `メンバー別：Waggle`, or any other partial-match hit MUST be dropped — they are never the Config page.
 
 After filtering:
 

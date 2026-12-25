@@ -34,7 +34,7 @@ For each Category A message, reason about whether each dimension is sufficiently
 **Clear** — the message names a concrete target the LLM can identify:
 - A file path, repo name, URL, issue number, PR number, well-known entity
 - "Update `src/auth/login.ts`"
-- "anuansの商品ページ" (a named store + concrete page)
+- "Acme Bootsの商品ページ" (a named store + concrete page)
 
 **Ambiguous** — references the LLM cannot resolve:
 - "the thing", "that issue", "our site" without surrounding context

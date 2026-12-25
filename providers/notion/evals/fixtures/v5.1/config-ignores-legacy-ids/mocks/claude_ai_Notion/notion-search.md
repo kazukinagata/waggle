@@ -7,9 +7,9 @@
       "url": "https://www.notion.so/c0ffee0000004000800000000000000a",
       "parent_title": "Waggle",
       "created_time": "2026-10-01T09:00:00Z",
-      "created_by": "Kazuki Nagata",
+      "created_by": "Alice Example",
       "last_edited_time": "2026-12-09T10:00:00Z",
-      "last_edited_by": "Kazuki Nagata"
+      "last_edited_by": "Alice Example"
     }
   ]
 }
