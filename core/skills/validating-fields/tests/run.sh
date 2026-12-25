@@ -95,7 +95,7 @@ run "Blocked + empty AC -> invalid" Blocked '{"acceptanceCriteria":""}' false re
 # Reserved placeholders (structural rule: any of the four strings blocks Ready+)
 # ---------------------------------------------------------------------------
 run "Ready + [DRAFT-AC] in AC -> invalid" Ready \
-  '{"acceptanceCriteria":"[DRAFT-AC] branch exists for GP and merchant editing"}' false placeholder_present
+  '{"acceptanceCriteria":"[DRAFT-AC] branch exists for designer and merchant editing"}' false placeholder_present
 run "Ready + [NEEDS-REFINE] in AC -> invalid" Ready \
   '{"acceptanceCriteria":"[NEEDS-REFINE] Run npm test; /src/foo.ts returns 200"}' false placeholder_present
 run "Ready + [DRAFT-EP] in EP -> invalid" Ready \
