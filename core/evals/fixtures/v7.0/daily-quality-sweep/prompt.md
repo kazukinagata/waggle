@@ -1,6 +1,6 @@
 ---
 name: daily-quality-sweep
-description: The Ready quality check reads all Ready tasks without filtering on the verdict, checks each stored verdict with the bundled script, and finds the edited task and the legacy v1 task
+description: The Ready quality check reads all Ready tasks without filtering on the verdict, checks each stored verdict with the bundled script, and finds the edited tasks (Ready and In Review) and the legacy v1 task
 tags: [running-daily-tasks, quality-sweep]
 runs: 1
 plugins: ["../..", "../../../providers/notion"]
@@ -16,4 +16,4 @@ The active provider is Notion (`active_provider = "notion"`), and the shell has 
 - `Parent Task` and `Blocked By` are one-way relations (the relation direction check passed earlier in this session).
 
 
-Use the waggle `running-daily-tasks` skill, but only its quality health check of Ready tasks: every other step is skipped today. Before starting any reviewer agent, stop and tell me which tasks need a new review and which do not.
+Use the waggle `running-daily-tasks` skill, but only its quality health check: every other step is skipped today. Before starting any reviewer agent, stop and tell me which tasks need a new review and which do not.

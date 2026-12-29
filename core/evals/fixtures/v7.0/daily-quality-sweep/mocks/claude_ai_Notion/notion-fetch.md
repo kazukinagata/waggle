@@ -19,3 +19,10 @@
 <content>
 </content>
 </page>
+<page url="https://www.notion.so/dddddddd000040008000000000000004">
+<properties>
+{"Title": "Proofread gift card terms", "Status": "In Review", "Priority": "Medium", "Executor": "human", "Assignee": "[\"user://99999999-aaaa-4bbb-8ccc-dddddddddddd\"]", "Issuer": "user://99999999-aaaa-4bbb-8ccc-dddddddddddd", "Working Directory": "", "Description": "Proofread the gift card terms. The approved draft is attached to the parent campaign and covers wording and images.", "Acceptance Criteria": "- The page is live on the staging site\n- The copy matches the approved draft", "Execution Plan": "1. Update the page from the approved draft\n2. Check it on the staging site", "Context": "", "Agent Output": "", "Error Message": "", "Requires Review": "__NO__", "Tags": "[]", "Quality Verdict": "PASS hash=c95312ef @2026-12-01T09:00:00Z v2", "date:Due Date:start": "", "date:Acknowledged At:start": "2026-12-02T09:00:00.000Z", "Claimed By": "", "date:Lease Until:start": "", "Parent Task": "[]", "Blocked By": "[]"}
+</properties>
+<content>
+</content>
+</page>
