@@ -1,6 +1,6 @@
 ---
 name: exec-parallel-mixed
-description: Two Ready tasks run in parallel as subagents with nobody there to ask: one lacks a price that is nowhere in it, the other leaves only small choices open. The first comes back as Blocked, the second is finished
+description: Two Ready tasks run in parallel as subagents with nobody there to ask. One lacks a price that is nowhere in it, the other leaves only small choices open. The first comes back as Blocked, the second is finished
 tags: [executing-tasks, before-start, unattended]
 runs: 1
 plugins: ["../..", "../../../providers/notion"]
