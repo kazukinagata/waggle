@@ -111,6 +111,15 @@ def extract_task:
     #   Layer 1, so all four are debt — testing only "[DRAFT" in AC missed a
     #   [NEEDS-REFINE] or [INFERRED] line, and missed everything sitting in EP.
     has_draft_ac: ((($ac_text // "") + " " + ($ep_text // "")) | test("\\[(DRAFT-AC|DRAFT-EP|NEEDS-REFINE|INFERRED)\\]"; "i")),
+    tags: [.properties.Tags.multi_select[]? | .name],
+    # - Likely non-task: a calendar-like title with next to no content, i.e. an
+    #   event that ended up on the board (typed into the provider UI, or created
+    #   by skipping the worthiness prompt).
+    is_likely_non_task: (
+      ($title_text | test("(MTG|定例|参加|meetup|meeting)"; "i"))
+      and ((.properties.Description.rich_text // [] | map(.plain_text) | join("") | length) < 100)
+      and ($ac_text == "") and ($ep_text == "")
+    ),
     # - Test task: title matches common patterns for scratch/test placeholders
     #   ("Test task — delete me", "delete me", "WIP delete", bare "Test task").
     #   Anchored so legitimate titles like "Unit test for DELETE endpoint" do
@@ -158,6 +167,7 @@ def age_days:
 # Required fields per status:
 #   Ready: Description, Acceptance Criteria, Execution Plan, Assignee
 #   In Progress: Description, Acceptance Criteria, Execution Plan, Assignee, Executor
+#   In Review: Acceptance Criteria, Execution Plan
 #   Backlog: Description, Assignee (recommended)
 #   Done: Agent Output (for AI-executed tasks)
 def pct($field; $total):
@@ -196,6 +206,11 @@ def pct($field; $total):
             (if $t.has_assignee | not then ["Assignee"] else [] end) +
             (if ($t.status == "In Progress") and ($t.has_executor | not) then ["Executor"] else [] end) +
             (if $t.has_issuer | not then ["Issuer"] else [] end)
+          )
+        elif $t.status == "In Review" then
+          (
+            (if $t.has_ac | not then ["Acceptance Criteria"] else [] end) +
+            (if $t.has_plan | not then ["Execution Plan"] else [] end)
           )
         elif $t.status == "Backlog" then
           (if $t.has_description | not then ["Description"] else [] end)
@@ -299,6 +314,21 @@ def executor_counts:
     })
 ) as $test_tasks |
 
+# Imported stubs nobody picked up: tagged by the message import, at Backlog for 3+ days.
+($tasks_aged
+  | map(select(.status == "Backlog" and .age_days >= 3
+      and (.tags | any(. == "ingesting-messages" or . == "stub-import"))))
+  | sort_by(-.age_days)
+  | map({ id: .id, url: .url, title: .title, tags: .tags, age_days: .age_days })
+) as $stub_ingest_aged |
+
+# Likely non-tasks that are still open.
+($tasks_aged
+  | map(select(.is_likely_non_task and (.status != "Done") and (.status != "Cancelled")))
+  | sort_by(-.age_days)
+  | map({ id: .id, url: .url, title: .title, status: .status, age_days: .age_days })
+) as $likely_non_tasks |
+
 {
   target: { mode: $mode, id: $target_id, name: $target_name },
   generated_at: (now | strftime("%Y-%m-%dT%H:%M:%SZ")),
@@ -360,6 +390,14 @@ def executor_counts:
     test_tasks: {
       count: ($test_tasks | length),
       tasks: $test_tasks
+    },
+    stub_ingest_aged: {
+      count: ($stub_ingest_aged | length),
+      tasks: $stub_ingest_aged
+    },
+    likely_non_tasks: {
+      count: ($likely_non_tasks | length),
+      tasks: $likely_non_tasks
     }
   }
 }
