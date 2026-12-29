@@ -21,6 +21,10 @@ contradict each other.
     Acceptance Criteria or Execution Plan now come from `analyze-tasks.sh`. The skill described them, but the script
     never produced them. When the script cannot run (for example without `jq`), the report says so and shows only
     the lists that need no computing; before, the skill also told Claude to compute the numbers by hand.
+  - **Re-opening a Done task** carries its stored verdict forward, like every other move after Ready. The rules did
+    not say so, and Claude could start a new review, replace the PASS with a REJECT, and refuse to re-open the task.
+    A parent closed or re-opened by the cascade carries its verdict too; this is now said where the cascade is
+    described, since it was missed.
   - Ten new eval cases cover these three skills.
 
 ## 7.0.2 — examples use made-up names — 2026-12-25
