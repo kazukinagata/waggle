@@ -87,6 +87,9 @@ set again, because an HTTP 200 does not prove the ALTER succeeded. If init exits
 non-zero, report that the column could not be added and treat Group Anchor as
 unavailable (warn once and skip grouping; other operations continue).
 
+The claim columns `claimed_by` and `lease_until` are added the same way: before the first claim, probe
+`name='claimed_by'` with the block above, and run init when it returns `0`.
+
 `init-db.sh` also migrates column additions on an already-initialized database (`CREATE TABLE IF NOT EXISTS` does not alter an existing table). It queries `pragma_table_info('tasks')` and conditionally runs `ALTER TABLE ... ADD COLUMN` for newer columns such as `attachments` (the `Attachments` extended field), so re-running it on any existing DB is safe and a no-op once present.
 
 On a `tasks` table created before waggle 6.0.0, `init-db.sh` also rebuilds the table once so that its Executor check allows `ai`, keeping every column and row. It runs in one transaction, so a failure changes nothing. It refuses, and says what to change by hand, when the table's Executor check was edited by hand or the table has triggers, indexes, or views that waggle did not create.
@@ -124,6 +127,59 @@ bash "$SKILL_DIR/$SCRIPT" \
 ```
 
 `tags`, `assignee`, and `attachments` are stored as JSON-array text. For `attachments`, set a JSON array of file descriptors — this provider does **not** host files (`supportsFileHosting=false`), so each `url` must be an externally-hosted, caller-supplied URL (e.g. `[{"url":"https://files.example.com/spec.pdf","name":"spec.pdf","mime_type":"application/pdf"}]`).
+
+### Claiming a Task
+
+`claimed_by` and `lease_until` hold the execution claim (the `waggle-protocol` skill, § Execution Claim
+and Lease). Turso runs each statement atomically, so claim with one conditional UPDATE: the check and the
+write cannot be separated by another session, and exactly one of two simultaneous claims succeeds.
+
+Every statement below prints the number of rows it changed. `1` means it took effect. `0` means the
+condition no longer held and nothing was written. `statement failed: ...` is a database error, not a
+lost claim.
+
+Claim (the claim id is fresh for each claim; for a later start, count the 4 hours from that start):
+```bash
+SCRIPT=scripts/turso-exec.sh; SKILL_DIR="${CLAUDE_SKILL_DIR}"
+[ -f "$SKILL_DIR/$SCRIPT" ] || { echo "waggle: $SCRIPT not found in the skill directory. Operation not performed." >&2; exit 1; }
+bash "$SKILL_DIR/$SCRIPT" \
+  "UPDATE tasks SET status = 'In Progress', dispatched_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now'), claimed_by = '<claim_id>', lease_until = strftime('%Y-%m-%dT%H:%M:%SZ', 'now', '+4 hours'), updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+ WHERE id = '<task_id>' AND (status = 'Ready' OR (status = 'In Progress' AND datetime(lease_until) < datetime('now')))
+   AND NOT EXISTS (SELECT 1 FROM task_dependencies d JOIN tasks b ON b.id = d.blocked_by_id WHERE d.task_id = tasks.id AND b.status IS NOT 'Done')
+ RETURNING id;" \
+  | jq -e 'if .results[0].type == "ok" then (.results[0].response.result.rows | length) else error("statement failed: \(.results[0].error.message // "unknown")") end'
+```
+
+`0`: another session holds the task, or it is no longer Ready, or a blocker is not Done. Do not start it.
+If the call's answer was lost, read the task: `claimed_by` equal to this claim id means the claim succeeded.
+
+Renew while the work runs:
+```bash
+SCRIPT=scripts/turso-exec.sh; SKILL_DIR="${CLAUDE_SKILL_DIR}"
+[ -f "$SKILL_DIR/$SCRIPT" ] || { echo "waggle: $SCRIPT not found in the skill directory. Operation not performed." >&2; exit 1; }
+bash "$SKILL_DIR/$SCRIPT" \
+  "UPDATE tasks SET lease_until = strftime('%Y-%m-%dT%H:%M:%SZ', 'now', '+4 hours'), updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+ WHERE id = '<task_id>' AND status = 'In Progress' AND claimed_by = '<claim_id>'
+ RETURNING id;" \
+  | jq -e 'if .results[0].type == "ok" then (.results[0].response.result.rows | length) else error("statement failed: \(.results[0].error.message // "unknown")") end'
+```
+
+Record the result and end the claim (`Done`, or `In Review` when Requires Review is on; for `Blocked`, set
+`error_message` instead of `agent_output`):
+```bash
+SCRIPT=scripts/turso-exec.sh; SKILL_DIR="${CLAUDE_SKILL_DIR}"
+[ -f "$SKILL_DIR/$SCRIPT" ] || { echo "waggle: $SCRIPT not found in the skill directory. Operation not performed." >&2; exit 1; }
+bash "$SKILL_DIR/$SCRIPT" \
+  "UPDATE tasks SET agent_output = '<result>', status = '<next_status>', claimed_by = NULL, lease_until = NULL, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+ WHERE id = '<task_id>' AND status = 'In Progress' AND claimed_by = '<claim_id>'
+ RETURNING id;" \
+  | jq -e 'if .results[0].type == "ok" then (.results[0].response.result.rows | length) else error("statement failed: \(.results[0].error.message // "unknown")") end'
+```
+
+`0` on a renewal or a result: the claim is no longer held. Write nothing else to the task and report what was done.
+
+Any other status write that moves a task out of `In Progress`, or into it without a claim, also sets
+`claimed_by = NULL, lease_until = NULL`.
 
 ### Get Task
 
@@ -188,6 +244,7 @@ resolver lines never change; only the arguments do.
 | Ready agent tasks (Executor `ai`, or a value stored before waggle 6.0.0 and read as `ai`) | `t.status = 'Ready' AND t.executor IN ('ai','cli','claude-code','claude-desktop','cowork')` |
 | Assigned to current user | `t.assignee LIKE '%<user_id>%'` |
 | Owned by user via Assignee OR Issuer fallback (v2.8.1+) | `(t.assignee LIKE '%<user_id>%' OR (t.issuer = '<user_id>' AND (t.assignee IS NULL OR t.assignee = '' OR t.assignee = '[]')))` |
+| Agent tasks whose lease has passed (reclaimable) | `t.status = 'In Progress' AND t.executor IN ('ai','cli','claude-code','claude-desktop','cowork') AND datetime(t.lease_until) < datetime('now')` |
 | In Progress tasks (for concurrency check) | `t.status = 'In Progress' AND t.assignee LIKE '%<user_id>%'` |
 
 Note that `t.issuer` is a single-value `TEXT` column (not a JSON array), so it uses `=`
@@ -285,22 +342,23 @@ Clear Group Anchor (always allowed):
   in the `provider-contract` skill) and capturing its stdout, then inject that value in
   place of `<absolute_path_to_turso_exec_sh>`:
 
-  "Run: `bash \"<absolute_path_to_turso_exec_sh>\" \"UPDATE tasks SET agent_output = '<result>', status = 'Done', updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE id = '<task_id>';\"`"
+  "Run: `bash \"<absolute_path_to_turso_exec_sh>\" \"UPDATE tasks SET agent_output = '<result>', status = 'Done', claimed_by = NULL, lease_until = NULL, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE id = '<task_id>' AND status = 'In Progress' AND claimed_by = '<claim_id>' RETURNING id;\"`"
 
   A receiving agent runs in its own session and cannot resolve either variable.
 
 ## On Completion Template
 
-The following template is injected into dispatch prompts by `executing-tasks`. Placeholders are resolved at dispatch time. `<absolute_path_to_turso_exec_sh>` is resolved at dispatch generation time to the absolute path of `scripts/turso-exec.sh` **as the dispatched agent's shell will see it** — obtained by running the **printing** variant of the resolver (the one ending in `printf '%s\n' "$SKILL_DIR/$SCRIPT"`, defined in the `provider-contract` skill) and injecting its captured stdout literally. The ordinary block in § Invoking Bundled Scripts ends by executing the script, so it cannot supply the path. Assert that no `${CLAUDE_*}` variable and no `$SKILL_DIR` reference survives into the emitted template.
+The following template is injected into dispatch prompts by `executing-tasks`. Placeholders are resolved at dispatch time; `<claim_id>` is the id the dispatcher claimed the task with. `<absolute_path_to_turso_exec_sh>` is resolved at dispatch generation time to the absolute path of `scripts/turso-exec.sh` **as the dispatched agent's shell will see it** — obtained by running the **printing** variant of the resolver (the one ending in `printf '%s\n' "$SKILL_DIR/$SCRIPT"`, defined in the `provider-contract` skill) and injecting its captured stdout literally. The ordinary block in § Invoking Bundled Scripts ends by executing the script, so it cannot supply the path. Assert that no `${CLAUDE_*}` variable and no `$SKILL_DIR` reference survives into the emitted template.
 
 ```
 Task ID: <task_id>
 Turso exec script: <absolute_path_to_turso_exec_sh>
 
 On completion:
-1. Run: bash "<absolute_path_to_turso_exec_sh>" "UPDATE tasks SET agent_output='<result>', status='Done', updated_at=strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE id='<task_id>';"
+1. Run: bash "<absolute_path_to_turso_exec_sh>" "UPDATE tasks SET agent_output='<result>', status='Done', claimed_by=NULL, lease_until=NULL, updated_at=strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE id='<task_id>' AND status='In Progress' AND claimed_by='<claim_id>' RETURNING id;"
    - If Requires Review = ON: set status to 'In Review' instead of 'Done'
-2. On error: bash "<absolute_path_to_turso_exec_sh>" "UPDATE tasks SET error_message='<error>', status='Blocked', updated_at=strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE id='<task_id>';"
+2. On error: bash "<absolute_path_to_turso_exec_sh>" "UPDATE tasks SET error_message='<error>', status='Blocked', claimed_by=NULL, lease_until=NULL, updated_at=strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE id='<task_id>' AND status='In Progress' AND claimed_by='<claim_id>' RETURNING id;"
+3. The answer carries the task id in "rows" when it was written. Empty "rows" means you no longer hold the claim: write nothing more and report what you did. A result of type "error" is a database error: nothing was written.
 ```
 
 ## Task Field Mapping
@@ -324,6 +382,8 @@ schema, with the input aliases `parentTaskId` / `groupAnchorId` for the single-v
 | working_directory | `workingDirectory` |
 | session_reference | `sessionReference` |
 | dispatched_at | `dispatchedAt` |
+| claimed_by | `claimedBy` |
+| lease_until | `leaseUntil` |
 | agent_output | `agentOutput` |
 | error_message | `errorMessage` |
 | context | `context` |

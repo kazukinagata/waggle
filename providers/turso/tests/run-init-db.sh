@@ -85,6 +85,78 @@ old_db "$WORK/probe-fails.db"
 expect "column probe returns a statement error -> fails" nonzero "$WORK/probe-fails.db" "name='group_anchor_id'"
 expect "index creation returns a statement error -> fails" nonzero "$WORK/fresh.db" "idx_tasks_group_anchor"
 
+# --- Execution claim (claimed_by / lease_until) -----------------------------------------
+# The statements are the ones SKILL.md tells an agent to run, taken from its text.
+python3 - "$HERE/../skills/turso-provider/SKILL.md" "$WORK" "$HERE/../skills/working-shared-board/SKILL.md" <<'PYC'
+import re, sqlite3, sys
+from datetime import datetime, timedelta, timezone
+doc = open(sys.argv[1]).read()
+section = doc.split("### Claiming a Task")[1].split("### Get Task")[0]
+claim, renew, finish = re.findall(r'"(UPDATE tasks.*?RETURNING id;)"', section, re.S)
+passed = failed = 0
+def check(name, cond):
+    global passed, failed
+    print(("PASS: " if cond else "FAIL: ") + name)
+    passed, failed = passed + bool(cond), failed + (not cond)
+def run(sql, **kw):
+    for k, v in kw.items(): sql = sql.replace(f"<{k}>", v)
+    return len(c.execute(sql).fetchall())
+for name in ("fresh", "old"):
+    c = sqlite3.connect(f"{sys.argv[2]}/{name}.db")
+    cols = {r[1] for r in c.execute("PRAGMA table_info(tasks)")}
+    check(f"{name} database -> claim columns present", {"claimed_by", "lease_until"} <= cols)
+c = sqlite3.connect(f"{sys.argv[2]}/fresh.db", isolation_level=None)
+row = lambda i: c.execute("SELECT status, claimed_by, lease_until, agent_output FROM tasks WHERE id=?", (i,)).fetchone()
+ago = (datetime.now(timezone.utc) - timedelta(minutes=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+c.executemany("INSERT INTO tasks(id,title,status,lease_until) VALUES(?,?,?,?)", [
+    ("r","r","Ready",None), ("b","b","Ready",None), ("x","x","In Progress",ago), ("n","n","In Progress",None)])
+c.execute("INSERT INTO task_dependencies VALUES('b','r')")
+check("claim a Ready task", run(claim, task_id="r", claim_id="c1") == 1 and row("r")[:2] == ("In Progress", "c1"))
+check("second claim gets nothing", run(claim, task_id="r", claim_id="c2") == 0 and row("r")[1] == "c1")
+check("blocked task is not claimable", run(claim, task_id="b", claim_id="c1") == 0)
+check("lapsed lease can be taken over", run(claim, task_id="x", claim_id="c3") == 1 and row("x")[1] == "c3")
+check("no lease -> never taken over", run(claim, task_id="n", claim_id="c4") == 0)
+check("renew needs the claim id", run(renew, task_id="r", claim_id="c2") == 0 and run(renew, task_id="r", claim_id="c1") == 1)
+check("result needs the claim id", run(finish, task_id="r", claim_id="c2", result="no", next_status="Done") == 0 and row("r")[0] == "In Progress")
+check("result ends the claim", run(finish, task_id="r", claim_id="c1", result="ok", next_status="Done") == 1 and row("r") == ("Done", None, None, "ok"))
+check("blocker Done -> claimable", run(claim, task_id="b", claim_id="c5") == 1)
+# working-shared-board: the same board, reached by an agent that has only a SQL tool
+board = re.findall(r"```sql\n(.*?)```", open(sys.argv[3]).read(), re.S)
+b_list, b_claim, b_read, b_renew, b_done, b_blocked = board
+c.executemany("INSERT INTO tasks(id,title,status,executor,assignee,requires_review,lease_until) VALUES(?,?,?,?,?,?,?)", [
+    ("s1","s1","Ready","ai",'["codex","claude"]',1,None), ("s2","s2","Ready","ai",'["claude"]',0,None),
+    ("s3","s3","Ready","human",'["codex"]',0,None), ("s4","s4","In Progress","ai",'["codex"]',0,ago),
+    ("s5","s5","Ready","ai","not json",0,None), ("s6","s6","In Progress","ai",'["codex"]',0,None)])
+me = {"your_name": "codex"}
+ids = [r[0] for r in c.execute(b_list.replace("<your_name>", "codex"))]
+check("board: lists only this agent's open AI tasks", sorted(ids) == ["s1", "s4"])
+check("board: another agent's task is not claimable", run(b_claim, task_id="s2", claim_id="d1", **me) == 0)
+check("board: claim, then the plugin's own claim gets nothing",
+      run(b_claim, task_id="s1", claim_id="d1", **me) == 1 and run(claim, task_id="s1", claim_id="c9") == 0)
+check("board: read works", run(b_read, task_id="s1") == 1)
+check("board: renew needs the claim id", run(b_renew, task_id="s1", claim_id="zz") == 0 and run(b_renew, task_id="s1", claim_id="d1") == 1)
+check("board: result needs the claim id", run(b_done, task_id="s1", claim_id="zz", result="no") == 0)
+check("board: Requires Review -> In Review", run(b_done, task_id="s1", claim_id="d1", result="ok") == 1 and row("s1") == ("In Review", None, None, "ok"))
+check("board: lapsed lease taken over, then Blocked",
+      run(b_claim, task_id="s4", claim_id="d2", **me) == 1
+      and run(b_blocked.replace("<what is missing, and who can supply it>", "no access"), task_id="s4", claim_id="d2") == 1
+      and row("s4")[0] == "Blocked")
+norm = lambda s: " ".join(s.split())
+where = lambda s: norm(s).split("WHERE ", 1)[1].rstrip(";")
+own = " AND EXISTS (SELECT 1 FROM json_each(CASE WHEN json_valid(assignee) THEN assignee ELSE '[]' END) WHERE value = '<your_name>')"
+check("board: claims under the provider's own condition", norm(where(b_claim)).replace(own, "") == norm(where(claim)))
+sys.exit(1 if failed else 0)
+PYC
+[ $? -eq 0 ] && ok "execution claim statements" || no "execution claim statements" "see above"
+
+# turso-exec.sh accepts the libsql:// form that Turso shows
+mkdir -p "$WORK/bin"
+printf '#!/bin/sh\nfor a; do case "$a" in http*|libsql*) echo "$a" > "$URL_LOG";; esac; done\nprintf "{}\\n200"\n' > "$WORK/bin/curl"
+chmod +x "$WORK/bin/curl"
+URL_LOG="$WORK/url" PATH="$WORK/bin:$PATH" TURSO_URL="libsql://db-org.turso.io" TURSO_AUTH_TOKEN=t \
+  bash "$HERE/../skills/turso-provider/scripts/turso-exec.sh" "SELECT 1" >/dev/null
+[ "$(cat "$WORK/url")" = "https://db-org.turso.io/v2/pipeline" ] && ok "libsql:// URL -> https" || no "libsql:// URL -> https" "$(cat "$WORK/url")"
+
 # --- Executor values (waggle 6.0.0) ---------------------------------------------------
 # A database created by the pre-6.0.0 init-db.sh has a CHECK that rejects 'ai'.
 sq(){ python3 -c "import sqlite3,sys;c=sqlite3.connect(sys.argv[1]);r=c.execute(sys.argv[2]).fetchall();c.commit();print('\n'.join('|'.join('' if v is None else str(v) for v in row) for row in r))" "$1" "$2" 2>&1; }

@@ -4,6 +4,18 @@ All notable changes to the Waggle project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## waggle-turso 4.1.0 — one board for agents from different vendors
+
+- **`waggle-turso` 4.0.1 → 4.1.0** (MINOR — additive; `waggle` and `waggle-notion` are unchanged):
+  - **Execution claim and lease**: `tasks` gains `claimed_by` and `lease_until` (added to an existing database by
+    `init-db.sh`). A task is claimed with one conditional `UPDATE`, so of two sessions that claim at the same moment
+    exactly one gets it. Renewals and results are written only while the claim is held.
+  - **New skill `working-shared-board`**: an agent that does not run waggle, such as Codex, sees its tasks, takes one
+    and returns the result through any Turso SQL tool (for example Turso's official MCP server). It runs no bundled
+    script.
+  - `query-tasks.sh` also returns `claimed_by`, `lease_until`, `start_date` and `issuer`.
+  - `TURSO_URL` may be the `libsql://` form that Turso shows.
+
 ## 7.0.2 — examples use made-up names — 2026-12-25
 
 - **`waggle` 7.0.1 → 7.0.2, `waggle-notion` 5.1.0 → 5.1.1** (PATCH — wording of examples only; no change to any

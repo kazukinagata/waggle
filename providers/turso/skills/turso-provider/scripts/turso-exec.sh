@@ -4,7 +4,8 @@
 # Usage: turso-exec.sh <sql_statement> [sql_statement2] ...
 #
 # Environment:
-#   TURSO_URL        (required) — Turso database HTTP URL (e.g. https://db-name-org.turso.io)
+#   TURSO_URL        (required) — Turso database URL (https://db-name-org.turso.io; the libsql://
+#                      form that Turso shows is accepted too)
 #   TURSO_AUTH_TOKEN (required) — Turso authentication token
 #
 # Environment (optional):
@@ -31,6 +32,10 @@ if [ -z "${TURSO_AUTH_TOKEN:-}" ]; then
   echo "Error: TURSO_AUTH_TOKEN environment variable is not set." >&2
   exit 1
 fi
+
+# Turso shows the URL as libsql://…; the HTTP API is the same host over https.
+TURSO_URL="${TURSO_URL/#libsql:\/\//https://}"
+TURSO_URL="${TURSO_URL%/}"
 
 if ! command -v jq &>/dev/null; then
   echo "Error: jq is required but not installed." >&2
