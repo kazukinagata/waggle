@@ -1,0 +1,1 @@
+{"rows": [{"id": "bbbb0000bbbb0000bbbb0000bbbb0002", "title": "Shorten the greeting", "description": "Shorten the greeting in the result of the task this one waits for to at most five words, because it is cut off on phones.", "acceptance_criteria": "The result contains one greeting of at most five words.", "context": "", "status": "Backlog"}]}

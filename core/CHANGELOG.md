@@ -4,6 +4,17 @@ All notable changes to the Waggle project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## waggle-turso 4.2.0 — the database refuses a Ready task without a purpose or a goal
+
+- **`waggle-turso` 4.1.0 → 4.2.0** (MINOR — additive; `waggle` and `waggle-notion` are unchanged):
+  - **The database refuses it, not only the skill text.** Any agent with SQL access could `INSERT` a task as `Ready`
+    with nothing in it. Two triggers now refuse a write that makes a task `Ready` or `In Progress` while its
+    `description` or `acceptance_criteria` is blank, a person's task included. `context` and `execution_plan` may be
+    empty. `turso-provider` adds the triggers to an existing database by itself.
+  - Tasks that already are `Ready` or `In Progress` without them keep working: they can be edited, claimed and finished.
+  - **`working-shared-board`** also says how to put a task on the board: what the receiver needs, no invented
+    requirements, and a task that waits for another one becomes `Ready` last, after it is linked.
+
 ## waggle-turso 4.1.0 — one board for agents from different vendors
 
 - **`waggle-turso` 4.0.1 → 4.1.0** (MINOR — additive; `waggle` and `waggle-notion` are unchanged):

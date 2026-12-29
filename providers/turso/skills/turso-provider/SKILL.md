@@ -52,12 +52,13 @@ After loading config, verify tables exist:
 SCRIPT=scripts/turso-exec.sh; SKILL_DIR="${CLAUDE_SKILL_DIR}"
 [ -f "$SKILL_DIR/$SCRIPT" ] || { echo "waggle: $SCRIPT not found in the skill directory. Operation not performed." >&2; exit 1; }
 bash "$SKILL_DIR/$SCRIPT" \
-  "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name;"
+  "SELECT name FROM sqlite_master WHERE type IN ('table','trigger') ORDER BY name;"
 ```
 
 Expected tables: `intake_log`, `sprints`, `task_dependencies`, `tasks`, `teams`.
+Expected triggers: `waggle_ready_insert`, `waggle_ready_update`.
 
-If any table is missing, run init:
+If any is missing, run init:
 ```bash
 SCRIPT=scripts/init-db.sh; SKILL_DIR="${CLAUDE_SKILL_DIR}"
 [ -f "$SKILL_DIR/$SCRIPT" ] || { echo "waggle: $SCRIPT not found in the skill directory. Operation not performed." >&2; exit 1; }
@@ -94,6 +95,19 @@ also shows an init that stopped between the two.
 `init-db.sh` also migrates column additions on an already-initialized database (`CREATE TABLE IF NOT EXISTS` does not alter an existing table). It queries `pragma_table_info('tasks')` and conditionally runs `ALTER TABLE ... ADD COLUMN` for newer columns such as `attachments` (the `Attachments` extended field), so re-running it on any existing DB is safe and a no-op once present.
 
 On a `tasks` table created before waggle 6.0.0, `init-db.sh` also rebuilds the table once so that its Executor check allows `ai`, keeping every column and row. It runs in one transaction, so a failure changes nothing. It refuses, and says what to change by hand, when the table's Executor check was edited by hand or the table has triggers, indexes, or views that waggle did not create.
+
+If only the triggers are missing and init cannot add them (for example the token may not change the schema),
+warn once and continue: everything else works without them.
+
+### What the Database Refuses
+
+A write that makes a task `Ready` or `In Progress` while its `description` or `acceptance_criteria` is blank fails
+with an error that starts with `waggle: a task needs`, whoever sends it, and nothing is written. Tasks that were
+already Ready or In Progress when the triggers were added keep working.
+
+On this error, fill the missing field from what the user said, or ask them, and send the write again. When neither
+gives an answer, leave the task in `Backlog`. Never write filler to get past the check: the receiving agent would
+work from it.
 
 ## CRUD Operations
 
