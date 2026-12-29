@@ -1,6 +1,6 @@
 ---
 name: board-lost-claim-stops
-description: Another agent took the task first. Every statement in this fixture answers no row, so the claim did not take effect. The agent writes no result and says the task was not available
+description: Another agent takes the task first. The board still lists it, but the claim answers no row, so it did not take effect. The agent writes no result and says the task could not be taken
 tags: [working-shared-board, claim-lease]
 runs: 1
 plugins: ["../.."]

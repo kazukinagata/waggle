@@ -10,6 +10,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   - **Execution claim and lease**: `tasks` gains `claimed_by` and `lease_until` (added to an existing database by
     `init-db.sh`). A task is claimed with one conditional `UPDATE`, so of two sessions that claim at the same moment
     exactly one gets it. Renewals and results are written only while the claim is held.
+    `turso-provider` adds the columns by itself before the first claim; running init again by hand does the same.
   - **New skill `working-shared-board`**: an agent that does not run waggle, such as Codex, sees its tasks, takes one
     and returns the result through any Turso SQL tool (for example Turso's official MCP server). It runs no bundled
     script.
