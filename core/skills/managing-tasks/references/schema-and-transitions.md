@@ -49,6 +49,7 @@ Valid transitions:
 - In Progress → Blocked (when blocked by another task or error)
 - In Review → Done (when review approved)
 - In Review → In Progress (when changes requested)
+- Done → In Progress (when finished work turns out to need more)
 - Any → Backlog (deprioritize)
 - Any → Cancelled (task abandoned or no longer relevant)
 
@@ -85,7 +86,7 @@ Before executing any status transition, invoke the `validating-fields` skill. Pa
 Any transition **into** a Ready+ status (`Ready` / `In Progress` / `In Review` / `Done`) must write the task's `Quality Verdict` in the **same** `update_properties` payload that sets the new Status. A write that promotes to a Ready+ status without a valid verdict is rejected before it reaches the provider.
 
 - **Backlog → Ready** — the verdict is produced/looked up by the Quality Gate below; see that section.
-- **Ready → In Progress / In Review / Done** (incl. "mark done", and the system-initiated auto-cascading transitions above) — the task already has a verdict on its page from when it became Ready. Carry it forward: read the current `Quality Verdict` field value and include that exact string in the Status-change payload. This is a one-line echo, not a re-review. (If the field is somehow empty — a legacy or UI-edited task — obtain one first via the Backlog→Ready Quality Gate procedure below, then transition.)
+- **Ready → In Progress / In Review / Done**, and any later move between these statuses (incl. "mark done", re-opening a Done task, and the system-initiated auto-cascading transitions above) — the task already has a verdict on its page from when it became Ready. Carry it forward: read the current `Quality Verdict` field value and include that exact string in the Status-change payload. This is a one-line echo, not a re-review. (If the field is somehow empty — a legacy or UI-edited task — obtain one first via the Backlog→Ready Quality Gate procedure below, then transition.)
 
 ### Quality Gate (Backlog → Ready, v2.8.0+)
 
