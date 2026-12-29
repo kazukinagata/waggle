@@ -111,10 +111,6 @@ def extract_task:
     #   Layer 1, so all four are debt — testing only "[DRAFT" in AC missed a
     #   [NEEDS-REFINE] or [INFERRED] line, and missed everything sitting in EP.
     has_draft_ac: ((($ac_text // "") + " " + ($ep_text // "")) | test("\\[(DRAFT-AC|DRAFT-EP|NEEDS-REFINE|INFERRED)\\]"; "i")),
-    # - Test task: title matches common patterns for scratch/test placeholders
-    #   ("Test task — delete me", "delete me", "WIP delete", bare "Test task").
-    #   Anchored so legitimate titles like "Unit test for DELETE endpoint" do
-    #   not match.
     tags: [.properties.Tags.multi_select[]? | .name],
     # - Likely non-task: a calendar-like title with next to no content, i.e. an
     #   event that ended up on the board (typed into the provider UI, or created
@@ -124,6 +120,10 @@ def extract_task:
       and ((.properties.Description.rich_text // [] | map(.plain_text) | join("") | length) < 100)
       and ($ac_text == "") and ($ep_text == "")
     ),
+    # - Test task: title matches common patterns for scratch/test placeholders
+    #   ("Test task — delete me", "delete me", "WIP delete", bare "Test task").
+    #   Anchored so legitimate titles like "Unit test for DELETE endpoint" do
+    #   not match.
     is_test_task: ($title_text | test("^(test\\s*task\\s*[—\\-–]\\s*(delete\\s*me|wip)|delete\\s*me$|wip\\s*delete|test\\s*task$)"; "i"))
   };
 
