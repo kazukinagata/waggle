@@ -24,6 +24,9 @@ def read_frontmatter(path):
         m = re.match(r"^([A-Za-z_][\w-]*):\s*(.*)$", line)
         if not m:
             raise ValueError(f"{path}: cannot parse front matter line: {line!r}")
+        if m.group(2)[:1] not in ("'", '"', "[", "{") and re.search(r":(\s|$)", m.group(2)):
+            # `claude plugin eval` reads real YAML, where this line is an error and the case never runs
+            raise ValueError(f"{path}: quote the value, or drop its colon: {line!r}")
         meta[m.group(1)] = parse_scalar(m.group(2))
     return meta, text[end + 4:].lstrip("\n")
 

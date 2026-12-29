@@ -4,6 +4,19 @@ All notable changes to the Waggle project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 7.1.0 and waggle-turso 4.3.0 — the executor checks the task before it starts
+
+- **`waggle` 7.0.3 → 7.1.0** (MINOR — additive; `waggle-notion` is unchanged):
+  - **`executing-tasks`**: before starting, whoever does the work (this session, a subagent, or a separate session) sees
+    whether the task says what it is for, what counts as done, and how to check that. When something the result depends
+    on is missing and cannot be found, it no longer fills it in: it asks the user when one is present, and otherwise sets
+    the task to `Blocked` with what is missing and who can answer. Small open choices never stop the work; what was
+    assumed goes into `Agent Output`.
+  - **`running-daily-tasks`**: a Blocked task with no `Blocked By` is shown with its question and who can answer it.
+  - **Spec**: `waggle-protocol` § Before the Work Starts.
+- **`waggle-turso` 4.2.0 → 4.3.0** (MINOR — additive): `working-shared-board` has the same check for agents that take a
+  task without the waggle plugin.
+
 ## waggle-turso 4.2.0 — the database refuses a Ready task without a purpose or a goal
 
 - **`waggle-turso` 4.1.0 → 4.2.0** (MINOR — additive; `waggle` and `waggle-notion` are unchanged):

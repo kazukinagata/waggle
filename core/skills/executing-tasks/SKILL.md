@@ -86,6 +86,21 @@ them, claim as before 6.2.0: write Status, Dispatched At and the Quality Verdict
 the read-back, the renewals and the holding checks, and leave the `## Claim` section out of the dispatch
 prompt. Say once that this run's claims carry no lease.
 
+## Before the Work Starts
+
+Whoever does the work (this session, a subagent, or a separate session) is the first to act on the task's text.
+Before starting, read the whole task and what it points to, and see whether it tells you what the work is for, what
+counts as done, and how to check that.
+
+- **It does** → start. Small open choices (wording, naming, order, which of two equal ways) are yours: decide, and say
+  in Agent Output what you assumed. Never stop for them.
+- **It cannot be done as written** → a fact, a file or a decision that the result depends on is missing. Look first
+  where the task points. If it is not there and a guess could be wrong without anyone noticing, do not guess and do not
+  deliver a placeholder:
+  - The user is here in this conversation → ask them, and go on with the answer.
+  - Nobody can answer now → set the task to "Blocked", with an Error Message that says what is missing and who can
+    answer it (the Issuer, unless the task names someone else).
+
 ## Execution Flow
 
 ### Subtask Independence
@@ -186,8 +201,11 @@ Whatever the method, these hold:
 ### When "One at a time" is selected
 
 1. Let the user choose which task to execute
-2. Claim it (see Claiming a Task)
-3. Execute within the current session:
+2. Check that it can be done as written (see Before the Work Starts). Ask the user now, before claiming, for
+   anything that is missing
+3. Claim it (see Claiming a Task). If something is missing and nobody can answer, set it to "Blocked" under this claim
+   and stop here
+4. Execute within the current session:
    - If Working Directory is set: `cd <Working Directory>`
    - If Branch is set: `git checkout <branch> || git checkout -b <branch>`
    - Perform work based on the task's Description, Acceptance Criteria, and Execution Plan

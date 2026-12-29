@@ -1,3 +1,4 @@
 # Changes to invariant expectations. One row per removed or changed invariant id, tab-separated:
 #   <case> or <case>/<grader>	<changed|removed>	<version that changes it>	<why>
 # scripts/evals/compare.py treats a difference as a regression unless a row covers it.
+exec-previous-perspective/offers-previous	changed	7.1.0	The numbered task may also be shown as a table row, which the skill has always allowed
