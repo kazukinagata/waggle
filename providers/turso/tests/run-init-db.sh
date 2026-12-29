@@ -131,6 +131,7 @@ me = {"your_name": "codex"}
 ids = [r[0] for r in c.execute(b_list.replace("<your_name>", "codex"))]
 check("board: lists only this agent's open AI tasks", sorted(ids) == ["s1", "s4"])
 check("board: another agent's task is not claimable", run(b_claim, task_id="s2", claim_id="d1", **me) == 0)
+check("board: a human task is not claimable", run(b_claim, task_id="s3", claim_id="d1", **me) == 0)
 check("board: claim, then the plugin's own claim gets nothing",
       run(b_claim, task_id="s1", claim_id="d1", **me) == 1 and run(claim, task_id="s1", claim_id="c9") == 0)
 check("board: read works", run(b_read, task_id="s1") == 1)
@@ -143,7 +144,7 @@ check("board: lapsed lease taken over, then Blocked",
       and row("s4")[0] == "Blocked")
 norm = lambda s: " ".join(s.split())
 where = lambda s: norm(s).split("WHERE ", 1)[1].rstrip(";")
-own = " AND EXISTS (SELECT 1 FROM json_each(CASE WHEN json_valid(assignee) THEN assignee ELSE '[]' END) WHERE value = '<your_name>')"
+own = " AND executor IN ('ai','cli','claude-code','claude-desktop','cowork') AND EXISTS (SELECT 1 FROM json_each(CASE WHEN json_valid(assignee) THEN assignee ELSE '[]' END) WHERE value = '<your_name>')"
 check("board: claims under the provider's own condition", norm(where(b_claim)).replace(own, "") == norm(where(claim)))
 sys.exit(1 if failed else 0)
 PYC

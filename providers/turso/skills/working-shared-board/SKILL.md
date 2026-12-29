@@ -58,12 +58,13 @@ Make a new random claim id (16 hex characters) for every attempt.
 ```sql
 UPDATE tasks SET status = 'In Progress', dispatched_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now'), claimed_by = '<claim_id>', lease_until = strftime('%Y-%m-%dT%H:%M:%SZ', 'now', '+4 hours'), updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
 WHERE id = '<task_id>' AND (status = 'Ready' OR (status = 'In Progress' AND datetime(lease_until) < datetime('now')))
+  AND executor IN ('ai','cli','claude-code','claude-desktop','cowork')
   AND EXISTS (SELECT 1 FROM json_each(CASE WHEN json_valid(assignee) THEN assignee ELSE '[]' END) WHERE value = '<your_name>')
   AND NOT EXISTS (SELECT 1 FROM task_dependencies d JOIN tasks b ON b.id = d.blocked_by_id WHERE d.task_id = tasks.id AND b.status IS NOT 'Done')
 RETURNING id;
 ```
 
-No row: another agent holds it, or it waits for another task. Do not start it; try the next one. If the answer
+No row: another agent holds it, it waits for another task, or it is not an AI task assigned to you. Do not start it; try the next one. If the answer
 was lost, read the task: the claim succeeded when `claimed_by` is your claim id.
 
 Then read it:
