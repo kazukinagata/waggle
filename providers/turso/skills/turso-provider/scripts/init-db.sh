@@ -274,4 +274,27 @@ if [ "$has_check" = "1" ]; then
   fi
 fi
 
+# Purpose and goal before a task can start. Any agent with SQL access can write a task, so
+# the rule sits in the database: a task becomes Ready or In Progress only with a non-blank
+# description and acceptance_criteria. A task that was already one of the two (written before
+# the triggers existed) stays editable, claimable and finishable; what it already has cannot
+# be emptied. Created last, so the rebuild above never meets them.
+if [ "$(value "SELECT COUNT(*) FROM pragma_table_info('tasks') WHERE name IN ('description','acceptance_criteria')")" != "2" ]; then
+  # A trigger that names a missing column makes every later write to the table fail.
+  echo "Error: the tasks table has no description or acceptance_criteria column, so the check before Ready was not added." >&2
+  exit 1
+fi
+blank() { printf "trim(coalesce(%s,''),' '||char(9)||char(10)||char(13)||char(12288))=''" "$1"; }
+STARTABLE="NEW.status IN ('Ready','In Progress')"
+REFUSE="BEGIN SELECT RAISE(ABORT,'waggle: a task needs a description (why) and acceptance_criteria (when it is done) to be Ready or In Progress'); END"
+create_trigger() { # <name> <event and condition>
+  "$SCRIPT_DIR/turso-exec.sh" "CREATE TRIGGER IF NOT EXISTS $1 $2 $REFUSE" > /dev/null || true
+  if [ "$(value "SELECT COUNT(*) FROM sqlite_master WHERE type='trigger' AND tbl_name='tasks' AND name='$1'")" != "1" ]; then
+    echo "Error: could not create trigger $1, so the database does not refuse a Ready task without a purpose or goal." >&2
+    exit 1
+  fi
+}
+create_trigger waggle_ready_insert "BEFORE INSERT ON tasks WHEN $STARTABLE AND ($(blank NEW.description) OR $(blank NEW.acceptance_criteria))"
+create_trigger waggle_ready_update "BEFORE UPDATE ON tasks WHEN $STARTABLE AND (($(blank NEW.description) AND NOT (coalesce(OLD.status,'') IN ('Ready','In Progress') AND $(blank OLD.description))) OR ($(blank NEW.acceptance_criteria) AND NOT (coalesce(OLD.status,'') IN ('Ready','In Progress') AND $(blank OLD.acceptance_criteria))))"
+
 echo "Turso database initialized."

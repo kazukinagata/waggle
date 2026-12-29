@@ -64,7 +64,7 @@ ok(){ echo "PASS: $1"; PASS=$((PASS+1)); }
 no(){ echo "FAIL: $1 ($2)"; FAIL=$((FAIL+1)); }
 col(){ python3 -c "import sqlite3,sys;print(sqlite3.connect(sys.argv[1]).execute(\"SELECT COUNT(*) FROM pragma_table_info('tasks') WHERE name='group_anchor_id'\").fetchone()[0])" "$1"; }
 init(){ FAKE_DB="$1" FAKE_FAIL="${2:-}" bash "$WORK/init-db.sh" >/dev/null 2>&1; }
-old_db(){ python3 -c "import sqlite3,sys;c=sqlite3.connect(sys.argv[1]);c.execute('CREATE TABLE tasks (id TEXT PRIMARY KEY, title TEXT, status TEXT, priority TEXT, executor TEXT, sprint_id TEXT, parent_task_id TEXT, attachments TEXT, start_date TEXT)');c.execute(\"INSERT INTO tasks (id,title) VALUES ('a','x')\");c.commit()" "$1"; }
+old_db(){ python3 -c "import sqlite3,sys;c=sqlite3.connect(sys.argv[1]);c.execute('CREATE TABLE tasks (id TEXT PRIMARY KEY, title TEXT, description TEXT, acceptance_criteria TEXT, status TEXT, priority TEXT, executor TEXT, sprint_id TEXT, parent_task_id TEXT, attachments TEXT, start_date TEXT)');c.execute(\"INSERT INTO tasks (id,title) VALUES ('a','x')\");c.commit()" "$1"; }
 
 # expect <name> <exit:0|nonzero> <db> [fail-regex] [expected-col]
 expect() {
@@ -117,7 +117,7 @@ for name in ("fresh", "old"):
 c = sqlite3.connect(f"{sys.argv[2]}/fresh.db", isolation_level=None)
 row = lambda i: c.execute("SELECT status, claimed_by, lease_until, agent_output FROM tasks WHERE id=?", (i,)).fetchone()
 ago = (datetime.now(timezone.utc) - timedelta(minutes=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
-c.executemany("INSERT INTO tasks(id,title,status,lease_until) VALUES(?,?,?,?)", [
+c.executemany("INSERT INTO tasks(id,title,status,lease_until,description,acceptance_criteria) VALUES(?,?,?,?,'why','done when')", [
     ("r","r","Ready",None), ("b","b","Ready",None), ("x","x","In Progress",ago), ("n","n","In Progress",None)])
 c.execute("INSERT INTO task_dependencies VALUES('b','r')")
 check("claim a Ready task", run(claim, task_id="r", claim_id="c1") == 1 and row("r")[:2] == ("In Progress", "c1"))
@@ -131,8 +131,8 @@ check("result ends the claim", run(finish, task_id="r", claim_id="c1", result="o
 check("blocker Done -> claimable", run(claim, task_id="b", claim_id="c5") == 1)
 # working-shared-board: the same board, reached by an agent that has only a SQL tool
 board = re.findall(r"```sql\n(.*?)```", open(sys.argv[3]).read(), re.S)
-b_list, b_claim, b_read, b_inputs, b_renew, b_done, b_blocked = board
-c.executemany("INSERT INTO tasks(id,title,status,executor,assignee,requires_review,lease_until) VALUES(?,?,?,?,?,?,?)", [
+b_list, b_claim, b_read, b_inputs, b_renew, b_done, b_blocked, b_post, b_wait, b_ready = board
+c.executemany("INSERT INTO tasks(id,title,status,executor,assignee,requires_review,lease_until,description,acceptance_criteria) VALUES(?,?,?,?,?,?,?,'why','done when')", [
     ("s1","s1","Ready","ai",'["codex","claude"]',1,None), ("s2","s2","Ready","ai",'["claude"]',0,None),
     ("s3","s3","Ready","human",'["codex"]',0,None), ("s4","s4","In Progress","ai",'["codex"]',0,ago),
     ("s5","s5","Ready","ai","not json",0,None), ("s6","s6","In Progress","ai",'["codex"]',0,None),
@@ -141,7 +141,7 @@ me = {"your_name": "codex"}
 ids = [r[0] for r in c.execute(b_list.replace("<your_name>", "codex"))]
 # 20 waiting tasks of a higher priority must not push the one that can start out of the list
 q = sqlite3.connect(f"{sys.argv[2]}/fresh.db"); q.execute("DELETE FROM task_dependencies"); q.execute("DELETE FROM tasks")
-q.executemany("INSERT INTO tasks(id,title,status,priority,executor,assignee) VALUES(?,?,?,?,'ai',?)",
+q.executemany("INSERT INTO tasks(id,title,status,priority,executor,assignee,description,acceptance_criteria) VALUES(?,?,?,?,'ai',?,'why','done when')",
     [("gate","gate","Backlog","High",'["claude"]'), ("go","go","Ready","Medium",'["codex"]')]
     + [(f"w{i}",f"w{i}","Ready","High",'["codex"]') for i in range(20)])
 q.executemany("INSERT INTO task_dependencies VALUES(?,'gate')", [(f"w{i}",) for i in range(20)])
@@ -168,6 +168,29 @@ check("board: lapsed lease taken over, then Blocked",
       run(b_claim, task_id="s4", claim_id="d2", **me) == 1
       and run(b_blocked.replace("<what is missing, and who can supply it>", "no access"), task_id="s4", claim_id="d2") == 1
       and row("s4")[0] == "Blocked")
+# posting: a complete task is claimable, an empty one is refused, a waiting one is made Ready last
+def post(**kw):
+    sql = b_post
+    for k, v in {"title": "t", "description": "why", "criteria": "done when", "context": "", "status": "Ready",
+                 "priority": "Medium", "receiver": "codex", "your_name": "claude", **kw}.items(): sql = sql.replace(f"<{k}>", v)
+    r = c.execute(sql).fetchone()
+    return r and r[0]
+p1 = post()
+check("board: a posted task is listed for its receiver", p1 in [r[0] for r in c.execute(b_list.replace("<your_name>", "codex"))])
+for miss in ("description", "criteria"):
+    try: post(**{miss: " "}); refused = ""
+    except sqlite3.Error as e: refused = str(e)
+    check(f"board: posting Ready with an empty {miss} is refused, and says why", "waggle:" in refused)
+check("board: a garbled task is not posted", post(description="?????") is None)
+p2 = post(status="Backlog")
+check("board: only the poster links it, and only to a task that exists",
+      run(b_wait, task_id=p2, blocker_id=p1, your_name="muse") == 0
+      and run(b_wait, task_id=p2, blocker_id="gone", your_name="claude") == 0
+      and run(b_wait, task_id=p1, blocker_id=p2, your_name="claude") == 0
+      and run(b_wait, task_id=p2, blocker_id=p1, your_name="claude") == 1)
+check("board: a waiting task is made Ready, and not claimable yet",
+      run(b_ready, task_id=p2, your_name="claude") == 1 and run(b_claim, task_id=p2, claim_id="d1", **me) == 0)
+check("board: only the poster makes it Ready", run(b_ready, task_id=post(status="Backlog"), your_name="muse") == 0)
 norm = lambda s: " ".join(s.split())
 where = lambda s: norm(s).split("WHERE ", 1)[1].rstrip(";")
 own = " AND executor IN ('ai','cli','claude-code','claude-desktop','cowork') AND instr(assignee, '\"<your_name>\"') > 0"
@@ -193,7 +216,7 @@ import sqlite3, sys
 c = sqlite3.connect(sys.argv[1])
 c.executescript("""
 CREATE TABLE tasks (
-  id TEXT PRIMARY KEY, title TEXT NOT NULL, status TEXT, priority TEXT,
+  id TEXT PRIMARY KEY, title TEXT NOT NULL, description TEXT, acceptance_criteria TEXT, status TEXT, priority TEXT,
   executor TEXT CHECK(executor IN ('claude-desktop','cli','cowork','human')),
   working_directory TEXT DEFAULT '', parent_task_id TEXT REFERENCES tasks(id), sprint_id TEXT,
   attachments TEXT DEFAULT '[]', start_date TEXT, group_anchor_id TEXT REFERENCES tasks(id));
@@ -211,14 +234,14 @@ ROWS="SELECT id,title,executor,working_directory,parent_task_id FROM tasks ORDER
 migrated(){
   if [ "$(sq "$2" "$ROWS")" != "$3" ]; then no "$1" "rows changed: $(sq "$2" "$ROWS")"; return; fi
   if ! accepts "$2" ai; then no "$1" "ai rejected"; return; fi
-  if [ "$(sq "$2" "SELECT COUNT(*) FROM sqlite_master WHERE name LIKE 'waggle_%'")" != 0 ]; then no "$1" "staging table left"; return; fi
+  if [ "$(sq "$2" "SELECT COUNT(*) FROM sqlite_master WHERE name LIKE 'waggle_%_rebuild'")" != 0 ]; then no "$1" "staging table left"; return; fi
   ok "$1"
 }
 # unchanged <name> <db> <rows-before>: old table and rows as they were, no staging table left.
 unchanged(){
   if [ "$(sq "$2" "$ROWS")" != "$3" ]; then no "$1" "rows changed: $(sq "$2" "$ROWS")"; return; fi
   if accepts "$2" ai; then no "$1" "ai accepted, so the table was replaced"; return; fi
-  if [ "$(sq "$2" "SELECT COUNT(*) FROM sqlite_master WHERE name LIKE 'waggle_%'")" != 0 ]; then no "$1" "staging table left"; return; fi
+  if [ "$(sq "$2" "SELECT COUNT(*) FROM sqlite_master WHERE name LIKE 'waggle_%_rebuild'")" != 0 ]; then no "$1" "staging table left"; return; fi
   ok "$1"
 }
 
@@ -296,6 +319,52 @@ pre6_db "$WORK/e11.db";
 sq "$WORK/e11.db" "ALTER TABLE tasks RENAME TO t0" >/dev/null; sq "$WORK/e11.db" "ALTER TABLE t0 RENAME TO tasks" >/dev/null
 before="$(sq "$WORK/e11.db" "$ROWS")"
 init "$WORK/e11.db" && migrated "renamed tasks table -> rebuilt" "$WORK/e11.db" "$before" || no "renamed tasks table -> rebuilt" "init failed"
+
+# --- Purpose and goal (description, acceptance_criteria) before Ready ---------------------
+# The database refuses to let a task become startable while one of the two is empty.
+FULL="'why','done when'"
+refuses(){ sq "$1" "$2" | grep -q "waggle: a task needs" && ok "$3" || no "$3" "$(sq "$1" "$2")"; }
+takes(){ local out; out="$(sq "$1" "$2")"; [ -z "$out" ] && ok "$3" || no "$3" "$out"; }
+g="$WORK/gate.db"; init "$g"
+refuses "$g" "INSERT INTO tasks(title,status) VALUES('x','Ready')" "empty task -> INSERT as Ready refused"
+refuses "$g" "INSERT INTO tasks(title,status) VALUES('x','In Progress')" "empty task -> INSERT as In Progress refused"
+refuses "$g" "INSERT INTO tasks(title,status,description) VALUES('x','Ready','why')" "no goal -> refused"
+refuses "$g" "INSERT INTO tasks(title,status,acceptance_criteria) VALUES('x','Ready','done when')" "no purpose -> refused"
+refuses "$g" "INSERT INTO tasks(title,status,description,acceptance_criteria) VALUES('x','Ready',NULL,NULL)" "NULL -> refused"
+refuses "$g" "INSERT INTO tasks(title,status,description,acceptance_criteria) VALUES('x','Ready',char(12288,10,13,9,32),'done when')" "only blanks (full-width too) -> refused"
+refuses "$g" "INSERT INTO tasks(title,status,executor) VALUES('x','Ready','human')" "a person's task -> refused too"
+[ "$(sq "$g" "SELECT COUNT(*) FROM tasks")" = 0 ] && ok "refused -> nothing written" || no "refused -> nothing written" "rows left"
+takes "$g" "INSERT INTO tasks(id,title,status,description,acceptance_criteria) VALUES('ok','x','Ready',$FULL)" "complete task, no context, no plan -> Ready"
+takes "$g" "INSERT INTO tasks(id,title) VALUES('b','x')" "empty task -> Backlog"
+for st in "Ready" "In Progress"; do refuses "$g" "UPDATE tasks SET status='$st' WHERE id='b'" "empty Backlog task -> $st refused"; done
+for st in "Blocked" "Done" "Cancelled"; do takes "$g" "UPDATE tasks SET status='$st' WHERE id='b'" "empty task -> $st"; done
+takes "$g" "UPDATE tasks SET status='Ready', description='why', acceptance_criteria='done when' WHERE id='b'" "filled in the same UPDATE -> Ready"
+refuses "$g" "UPDATE tasks SET description='' WHERE id='ok'" "emptying a Ready task -> refused"
+takes "$g" "UPDATE tasks SET status='Backlog', description='' WHERE id='ok'" "back to Backlog and emptied -> allowed"
+sqltrg="$(sq "$g" "SELECT name,sql FROM sqlite_master WHERE type='trigger' ORDER BY name")"
+init "$g" && [ "$(sq "$g" "SELECT name,sql FROM sqlite_master WHERE type='trigger' ORDER BY name")" = "$sqltrg" ] && ok "re-run -> triggers unchanged" || no "re-run -> triggers unchanged" "changed or failed"
+
+# A board in use: an empty Ready task from before stays, can be edited, claimed and finished.
+g="$WORK/gate-old.db"; init "$g"; for t in insert update; do sq "$g" "DROP TRIGGER IF EXISTS waggle_ready_$t" >/dev/null; done
+sq "$g" "INSERT INTO tasks(id,title,status) VALUES('old','x','Ready'),('run','y','In Progress')" >/dev/null
+init "$g" || no "board in use -> init" "failed"
+[ "$(sq "$g" "SELECT COUNT(*) FROM tasks")" = 2 ] && ok "empty Ready task from before -> kept" || no "empty Ready task from before -> kept" "lost"
+takes "$g" "UPDATE tasks SET priority='High' WHERE id='old'" "empty Ready task from before -> editable"
+takes "$g" "UPDATE tasks SET status='In Progress' WHERE id='old'" "empty Ready task from before -> claimable"
+takes "$g" "UPDATE tasks SET status='Ready' WHERE id='run'" "empty running task from before -> can be given back"
+takes "$g" "UPDATE tasks SET status='Done', agent_output='r' WHERE id='old'" "empty task from before -> can be finished"
+
+pre6_db "$WORK/gate6.db"; init "$WORK/gate6.db"
+refuses "$WORK/gate6.db" "UPDATE tasks SET status='Ready' WHERE id='a'" "rebuilt pre-6.0.0 database -> refuses too"
+for t in insert update; do
+  db="$WORK/gatefail-$t.db"
+  FAKE_DB="$db" FAKE_FAIL="CREATE TRIGGER.*waggle_ready_$t" bash "$WORK/init-db.sh" >/dev/null 2>"$WORK/errg" && no "trigger $t fails -> init fails" "exit 0" \
+    || { grep -q "waggle_ready_$t" "$WORK/errg" && ok "trigger $t fails -> init fails and says so" || no "trigger $t fails -> init fails and says so" "$(cat "$WORK/errg")"; }
+done
+# A trigger that names a missing column would make every later write fail, so none is created.
+python3 -c "import sqlite3,sys;c=sqlite3.connect(sys.argv[1]);c.execute('CREATE TABLE tasks (id TEXT PRIMARY KEY, title TEXT, status TEXT, priority TEXT, executor TEXT, sprint_id TEXT)');c.commit()" "$WORK/gatecol.db"
+init "$WORK/gatecol.db" && no "no description column -> init fails" "exit 0" \
+  || takes "$WORK/gatecol.db" "INSERT INTO tasks(id,title,status) VALUES('x','x','Backlog')" "no description column -> init fails, table still writable"
 
 echo "---"
 echo "passed: $PASS  failed: $FAIL"
