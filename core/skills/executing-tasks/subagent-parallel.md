@@ -33,7 +33,7 @@ On Completion Template.
 Do not write to the task data store. When you finish, end with a short report:
 - RESULT: DONE or BLOCKED
 - What you changed (files, commits) and how each acceptance criterion was checked
-- If BLOCKED: what stopped you
+- If BLOCKED: what stopped you or is missing, and who can answer it
 The orchestrator records this report on the task.
 ```
 

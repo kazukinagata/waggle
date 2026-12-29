@@ -145,7 +145,7 @@ Any → Cancelled
 | Ready | In Progress | Executor is assigned. Dispatched At is recorded. Dispatch Readiness Check passes |
 | In Progress | In Review | Requires Review = true. Agent Output is recorded |
 | In Progress | Done | Requires Review = false. Agent Output is recorded |
-| In Progress | Blocked | Error occurred or dependency unresolved. Error Message is recorded |
+| In Progress | Blocked | Error occurred, dependency unresolved, or the task cannot be done as written (see Before the Work Starts). Error Message is recorded |
 | In Review | Done | Review approved |
 | In Review | In Progress | Changes requested |
 | Any | Backlog | Deprioritize / re-triage |
@@ -193,6 +193,14 @@ claim with one (`... WHERE Status = 'Ready' OR (Status = 'In Progress' AND Lease
 
 **Degradation.** A provider without these fields claims with `Status` and `Dispatched At` only, as before
 v6.2.0, and nothing is taken over.
+
+## Before the Work Starts (v7.1.0+)
+
+The executor reads the task before starting and checks that it can act on it: what the work is for, what counts as
+done, and how to check that. Small open choices are the executor's to make, and it records what it assumed in
+`Agent Output`. When something the result depends on is missing and cannot be found where the task points, the executor
+MUST NOT invent it: it asks the user when one is present, and otherwise sets the task to `Blocked` with an
+`Error Message` that names what is missing and who can answer it.
 
 ## Dispatch Readiness Check
 

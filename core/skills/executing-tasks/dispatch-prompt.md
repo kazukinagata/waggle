@@ -39,6 +39,16 @@ Status is In Progress and its Claimed By is `<Claim ID>`.
   another status by someone):
   do not write a status, Agent Output or Error Message. End with a short report of what you did.
 
+## Before You Start
+Read the whole task and what it points to. See whether it tells you what the work is for, what counts as done, and how
+to check that.
+- It does: start. Small open choices (wording, naming, order) are yours: decide, and say in your result what you
+  assumed. Do not stop for them.
+- A fact, a file or a decision that the result depends on is missing, it is not where the task points, and a guess
+  could be wrong without anyone noticing: do not guess and do not deliver a placeholder. End the task as blocked, the
+  way On Completion says for an error, with what is missing and who can answer it (<Issuer>, unless the task names
+  someone else).
+
 ## On Completion
 <ON_COMPLETION_BLOCK>
 

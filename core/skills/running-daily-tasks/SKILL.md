@@ -81,6 +81,10 @@ Goal: no task stays Blocked after its blocker is resolved, and blocks that drag 
 Query with the provider's filter recipe for **Blocked tasks owned by user** (assigned to the user, or
 issued by the user with no assignee), and look up the tasks in each `Blocked By`.
 
+**No `Blocked By` — the work stopped on a question or an error.** Show what the Error Message says is missing and who
+can answer it, and ask whether the user can answer now, wants to pass it on, or skips. An answer goes into the task
+(Context, or the field it corrects) before the task moves to Ready through the usual checks.
+
 **All blockers Done — these can move.** The blocker's Agent Output holds what the task was waiting for:
 a person's answer or an execution result. Tell the user what it says and what it means for this task.
 When the task's Acceptance Criteria still start with `[DRAFT` or do not reflect that result, they must be
