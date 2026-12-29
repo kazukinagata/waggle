@@ -37,6 +37,9 @@ The HTTP API is one request per statement: `POST <TURSO_URL>/v2/pipeline` (write
 number of changed rows is in `response.result.affected_row_count`. Read the token from the environment inside the
 command; never print it, write it to a file, or put it in a task.
 
+Keep the statement inside the program that sends it, or in a UTF-8 file it reads. PowerShell turns every non-ASCII
+letter into `?` when it pipes text to another program, and the write then succeeds with an unreadable result.
+
 ## Rules
 
 - Send only the statements below, one at a time, with only the `<...>` parts filled in. In a value, write each
@@ -119,18 +122,22 @@ The status follows from the task: `In Review` when it asks for a review, otherwi
 was done and how each acceptance criterion was checked, with links.
 
 ```sql
-UPDATE tasks SET agent_output = '<result>', status = CASE WHEN requires_review = 1 THEN 'In Review' ELSE 'Done' END, claimed_by = NULL, lease_until = NULL, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
-WHERE id = '<task_id>' AND status = 'In Progress' AND claimed_by = '<claim_id>'
+UPDATE tasks SET agent_output = new.txt, status = CASE WHEN requires_review = 1 THEN 'In Review' ELSE 'Done' END, claimed_by = NULL, lease_until = NULL, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+FROM (SELECT '<result>' AS txt) AS new
+WHERE id = '<task_id>' AND status = 'In Progress' AND claimed_by = '<claim_id>' AND instr(new.txt, '???') = 0
 RETURNING id;
 ```
 
 When the work cannot be finished:
 
 ```sql
-UPDATE tasks SET error_message = '<what is missing, and who can supply it>', status = 'Blocked', claimed_by = NULL, lease_until = NULL, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
-WHERE id = '<task_id>' AND status = 'In Progress' AND claimed_by = '<claim_id>'
+UPDATE tasks SET error_message = new.txt, status = 'Blocked', claimed_by = NULL, lease_until = NULL, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+FROM (SELECT '<what is missing, and who can supply it>' AS txt) AS new
+WHERE id = '<task_id>' AND status = 'In Progress' AND claimed_by = '<claim_id>' AND instr(new.txt, '???') = 0
 RETURNING id;
 ```
 
-None changed on a renewal or a result: you no longer hold the task. Write nothing more to it, and give the user the
-result directly.
+None changed on a renewal or a result: read the task's `claimed_by`.
+
+- Still your claim id: the text reached Turso with its letters turned into `???`. Send it again as UTF-8.
+- Anything else: you no longer hold the task. Write nothing more to it, and give the user the result directly.

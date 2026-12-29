@@ -161,7 +161,9 @@ check("board: reads the result of the task it waited for",
       c.execute(b_inputs.replace("<task_id>", "b")).fetchall() == [("r", "ok", c.execute("SELECT artifacts FROM tasks WHERE id='r'").fetchone()[0])])
 check("board: renew needs the claim id", run(b_renew, task_id="s1", claim_id="zz") == 0 and run(b_renew, task_id="s1", claim_id="d1") == 1)
 check("board: result needs the claim id", run(b_done, task_id="s1", claim_id="zz", result="no") == 0)
-check("board: Requires Review -> In Review", run(b_done, task_id="s1", claim_id="d1", result="ok") == 1 and row("s1") == ("In Review", None, None, "ok"))
+check("board: a garbled result is refused and the task stays held",
+      run(b_done, task_id="s1", claim_id="d1", result="??: PR #113 ?????") == 0 and row("s1")[:2] == ("In Progress", "d1"))
+check("board: Requires Review -> In Review", run(b_done, task_id="s1", claim_id="d1", result="直った。本当に?") == 1 and row("s1") == ("In Review", None, None, "直った。本当に?"))
 check("board: lapsed lease taken over, then Blocked",
       run(b_claim, task_id="s4", claim_id="d2", **me) == 1
       and run(b_blocked.replace("<what is missing, and who can supply it>", "no access"), task_id="s4", claim_id="d2") == 1
