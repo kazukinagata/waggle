@@ -126,11 +126,15 @@ b_list, b_claim, b_read, b_renew, b_done, b_blocked = board
 c.executemany("INSERT INTO tasks(id,title,status,executor,assignee,requires_review,lease_until) VALUES(?,?,?,?,?,?,?)", [
     ("s1","s1","Ready","ai",'["codex","claude"]',1,None), ("s2","s2","Ready","ai",'["claude"]',0,None),
     ("s3","s3","Ready","human",'["codex"]',0,None), ("s4","s4","In Progress","ai",'["codex"]',0,ago),
-    ("s5","s5","Ready","ai","not json",0,None), ("s6","s6","In Progress","ai",'["codex"]',0,None)])
+    ("s5","s5","Ready","ai","not json",0,None), ("s6","s6","In Progress","ai",'["codex"]',0,None),
+    ("s7","s7","Ready","ai",'["codex-2"]',0,None), ("s8","s8","Ready","ai",None,0,None)])
 me = {"your_name": "codex"}
 ids = [r[0] for r in c.execute(b_list.replace("<your_name>", "codex"))]
 check("board: lists only this agent's open AI tasks", sorted(ids) == ["s1", "s4"])
 check("board: another agent's task is not claimable", run(b_claim, task_id="s2", claim_id="d1", **me) == 0)
+check("board: a longer name is not this agent", run(b_claim, task_id="s7", claim_id="d1", **me) == 0)
+# A token limited to these tables is refused any other table, json_each included.
+check("board: no json_each", "json_each" not in "".join(board))
 check("board: a human task is not claimable", run(b_claim, task_id="s3", claim_id="d1", **me) == 0)
 check("board: claim, then the plugin's own claim gets nothing",
       run(b_claim, task_id="s1", claim_id="d1", **me) == 1 and run(claim, task_id="s1", claim_id="c9") == 0)
@@ -144,7 +148,7 @@ check("board: lapsed lease taken over, then Blocked",
       and row("s4")[0] == "Blocked")
 norm = lambda s: " ".join(s.split())
 where = lambda s: norm(s).split("WHERE ", 1)[1].rstrip(";")
-own = " AND executor IN ('ai','cli','claude-code','claude-desktop','cowork') AND EXISTS (SELECT 1 FROM json_each(CASE WHEN json_valid(assignee) THEN assignee ELSE '[]' END) WHERE value = '<your_name>')"
+own = " AND executor IN ('ai','cli','claude-code','claude-desktop','cowork') AND instr(assignee, '\"<your_name>\"') > 0"
 check("board: claims under the provider's own condition", norm(where(b_claim)).replace(own, "") == norm(where(claim)))
 sys.exit(1 if failed else 0)
 PYC

@@ -55,11 +55,14 @@ command; never print it, write it to a file, or put it in a task.
 ```sql
 SELECT id, title, priority, status, lease_until FROM tasks
 WHERE executor IN ('ai','cli','claude-code','claude-desktop','cowork')
-  AND EXISTS (SELECT 1 FROM json_each(CASE WHEN json_valid(assignee) THEN assignee ELSE '[]' END) WHERE value = '<your_name>')
+  AND instr(assignee, '"<your_name>"') > 0
   AND (status = 'Ready' OR (status = 'In Progress' AND datetime(lease_until) < datetime('now')))
 ORDER BY CASE priority WHEN 'Urgent' THEN 0 WHEN 'High' THEN 1 WHEN 'Medium' THEN 2 ELSE 3 END, created_at
 LIMIT 20;
 ```
+
+`assignee` is a JSON list, so the double quotes around your name stay: they keep `codex` from matching `codex-2`.
+(A token limited to these tables may not use `json_each`, so do not swap it in.)
 
 Take the task the user named, or the first one. An empty list means there is nothing to do: say so and stop.
 
@@ -71,7 +74,7 @@ Make a new random claim id (16 hex characters) for every attempt.
 UPDATE tasks SET status = 'In Progress', dispatched_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now'), claimed_by = '<claim_id>', lease_until = strftime('%Y-%m-%dT%H:%M:%SZ', 'now', '+4 hours'), updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
 WHERE id = '<task_id>' AND (status = 'Ready' OR (status = 'In Progress' AND datetime(lease_until) < datetime('now')))
   AND executor IN ('ai','cli','claude-code','claude-desktop','cowork')
-  AND EXISTS (SELECT 1 FROM json_each(CASE WHEN json_valid(assignee) THEN assignee ELSE '[]' END) WHERE value = '<your_name>')
+  AND instr(assignee, '"<your_name>"') > 0
   AND NOT EXISTS (SELECT 1 FROM task_dependencies d JOIN tasks b ON b.id = d.blocked_by_id WHERE d.task_id = tasks.id AND b.status IS NOT 'Done')
 RETURNING id;
 ```
