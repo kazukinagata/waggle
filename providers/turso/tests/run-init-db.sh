@@ -82,6 +82,15 @@ expect "pre-v2.5.0 database -> column added"        0       "$WORK/old.db"   "" 
 old_db "$WORK/alter-fails.db"
 expect "ALTER returns a statement error -> fails"    nonzero "$WORK/alter-fails.db" "ADD COLUMN group_anchor_id" 0
 old_db "$WORK/probe-fails.db"
+# An init that stopped after claimed_by: the column SKILL.md probes is still missing, and init finishes the job.
+PROBE="$(sed -n "s/^\`name='\([a-z_]*\)'\` with the block above.*/\1/p" "$HERE/../skills/turso-provider/SKILL.md")"
+has(){ python3 -c "import sqlite3,sys;print(sqlite3.connect(sys.argv[1]).execute(\"SELECT COUNT(*) FROM pragma_table_info('tasks') WHERE name=?\",(sys.argv[2],)).fetchone()[0])" "$1" "$2"; }
+old_db "$WORK/half.db"
+init "$WORK/half.db" "ADD COLUMN lease_until"
+[ "$(has "$WORK/half.db" claimed_by)" = 1 ] && [ -n "$PROBE" ] && [ "$(has "$WORK/half.db" "$PROBE")" = 0 ] \
+  && ok "init stopped between the claim columns -> the probe sees it" || no "init stopped between the claim columns -> the probe sees it" "probe column: $PROBE"
+init "$WORK/half.db"; [ "$(has "$WORK/half.db" lease_until)" = 1 ] \
+  && ok "next init completes the claim columns" || no "next init completes the claim columns" "lease_until missing"
 expect "column probe returns a statement error -> fails" nonzero "$WORK/probe-fails.db" "name='group_anchor_id'"
 expect "index creation returns a statement error -> fails" nonzero "$WORK/fresh.db" "idx_tasks_group_anchor"
 
@@ -122,7 +131,7 @@ check("result ends the claim", run(finish, task_id="r", claim_id="c1", result="o
 check("blocker Done -> claimable", run(claim, task_id="b", claim_id="c5") == 1)
 # working-shared-board: the same board, reached by an agent that has only a SQL tool
 board = re.findall(r"```sql\n(.*?)```", open(sys.argv[3]).read(), re.S)
-b_list, b_claim, b_read, b_renew, b_done, b_blocked = board
+b_list, b_claim, b_read, b_inputs, b_renew, b_done, b_blocked = board
 c.executemany("INSERT INTO tasks(id,title,status,executor,assignee,requires_review,lease_until) VALUES(?,?,?,?,?,?,?)", [
     ("s1","s1","Ready","ai",'["codex","claude"]',1,None), ("s2","s2","Ready","ai",'["claude"]',0,None),
     ("s3","s3","Ready","human",'["codex"]',0,None), ("s4","s4","In Progress","ai",'["codex"]',0,ago),
@@ -130,6 +139,15 @@ c.executemany("INSERT INTO tasks(id,title,status,executor,assignee,requires_revi
     ("s7","s7","Ready","ai",'["codex-2"]',0,None), ("s8","s8","Ready","ai",None,0,None)])
 me = {"your_name": "codex"}
 ids = [r[0] for r in c.execute(b_list.replace("<your_name>", "codex"))]
+# 20 waiting tasks of a higher priority must not push the one that can start out of the list
+q = sqlite3.connect(f"{sys.argv[2]}/fresh.db"); q.execute("DELETE FROM task_dependencies"); q.execute("DELETE FROM tasks")
+q.executemany("INSERT INTO tasks(id,title,status,priority,executor,assignee) VALUES(?,?,?,?,'ai',?)",
+    [("gate","gate","Backlog","High",'["claude"]'), ("go","go","Ready","Medium",'["codex"]')]
+    + [(f"w{i}",f"w{i}","Ready","High",'["codex"]') for i in range(20)])
+q.executemany("INSERT INTO task_dependencies VALUES(?,'gate')", [(f"w{i}",) for i in range(20)])
+check("board: waiting tasks do not hide one that can start",
+      [r[0] for r in q.execute(b_list.replace("<your_name>", "codex"))] == ["go"])
+q.close()  # not committed: fresh.db is unchanged
 check("board: lists only this agent's open AI tasks", sorted(ids) == ["s1", "s4"])
 check("board: another agent's task is not claimable", run(b_claim, task_id="s2", claim_id="d1", **me) == 0)
 check("board: a longer name is not this agent", run(b_claim, task_id="s7", claim_id="d1", **me) == 0)
@@ -139,6 +157,8 @@ check("board: a human task is not claimable", run(b_claim, task_id="s3", claim_i
 check("board: claim, then the plugin's own claim gets nothing",
       run(b_claim, task_id="s1", claim_id="d1", **me) == 1 and run(claim, task_id="s1", claim_id="c9") == 0)
 check("board: read works", run(b_read, task_id="s1") == 1)
+check("board: reads the result of the task it waited for",
+      c.execute(b_inputs.replace("<task_id>", "b")).fetchall() == [("r", "ok", c.execute("SELECT artifacts FROM tasks WHERE id='r'").fetchone()[0])])
 check("board: renew needs the claim id", run(b_renew, task_id="s1", claim_id="zz") == 0 and run(b_renew, task_id="s1", claim_id="d1") == 1)
 check("board: result needs the claim id", run(b_done, task_id="s1", claim_id="zz", result="no") == 0)
 check("board: Requires Review -> In Review", run(b_done, task_id="s1", claim_id="d1", result="ok") == 1 and row("s1") == ("In Review", None, None, "ok"))

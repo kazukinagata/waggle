@@ -88,7 +88,8 @@ non-zero, report that the column could not be added and treat Group Anchor as
 unavailable (warn once and skip grouping; other operations continue).
 
 The claim columns `claimed_by` and `lease_until` are added the same way: before the first claim, probe
-`name='claimed_by'` with the block above, and run init when it returns `0`.
+`name='lease_until'` with the block above, and run init when it returns `0`. Init adds `lease_until` last, so it
+also shows an init that stopped between the two.
 
 `init-db.sh` also migrates column additions on an already-initialized database (`CREATE TABLE IF NOT EXISTS` does not alter an existing table). It queries `pragma_table_info('tasks')` and conditionally runs `ALTER TABLE ... ADD COLUMN` for newer columns such as `attachments` (the `Attachments` extended field), so re-running it on any existing DB is safe and a no-op once present.
 
