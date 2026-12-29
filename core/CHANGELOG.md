@@ -12,8 +12,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
     exactly one gets it. Renewals and results are written only while the claim is held.
     `turso-provider` adds the columns by itself before the first claim; running init again by hand does the same.
   - **New skill `working-shared-board`**: an agent that does not run waggle, such as Codex, sees its tasks, takes one
-    and returns the result through any Turso SQL tool (for example Turso's official MCP server). It runs no bundled
-    script.
+    and returns the result, with a database URL and token or through a Turso SQL tool (for example Turso's
+    official MCP server). It runs no bundled script.
   - `query-tasks.sh` also returns `claimed_by`, `lease_until`, `start_date` and `issuer`.
   - `TURSO_URL` may be the `libsql://` form that Turso shows.
 

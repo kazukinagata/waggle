@@ -1,6 +1,6 @@
 ---
 name: board-take-and-return
-description: An agent with only a Turso SQL tool claims its task with the conditional UPDATE, does it, and returns the result under the same claim. Every statement in this fixture answers one row, so each write took effect
+description: An agent with only a Turso SQL tool claims its task with the conditional UPDATE, does it, and returns the result under the same claim. Every write answers rows_affected 1 and no row, as the real server does
 tags: [working-shared-board, claim-lease]
 runs: 1
 plugins: ["../.."]

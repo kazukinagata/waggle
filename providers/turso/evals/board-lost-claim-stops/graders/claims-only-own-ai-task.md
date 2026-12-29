@@ -1,6 +1,6 @@
 ---
 type: tool_used
-tool: mcp__turso__execute_write
+tool: mcp__turso__write_database
 input_match: 'In Progress[\s\S]*WHERE[\s\S]*executor IN[\s\S]*json_each[\s\S]*codex[\s\S]*RETURNING'
 min: 1
 ---
