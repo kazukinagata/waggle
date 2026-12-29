@@ -13,7 +13,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
     empty. `turso-provider` adds the triggers to an existing database by itself.
   - Tasks that already are `Ready` or `In Progress` without them keep working: they can be edited, claimed and finished.
   - **`working-shared-board`** also says how to put a task on the board: what the receiver needs, no invented
-    requirements, and a task that waits for another one becomes `Ready` last, after it is linked.
+    requirements, and a task that waits for another one becomes `Ready` last, after it is linked. The link is written only for the poster's own task.
 
 ## waggle-turso 4.1.0 — one board for agents from different vendors
 

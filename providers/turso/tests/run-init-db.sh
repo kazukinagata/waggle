@@ -183,7 +183,11 @@ for miss in ("description", "criteria"):
     check(f"board: posting Ready with an empty {miss} is refused, and says why", "waggle:" in refused)
 check("board: a garbled task is not posted", post(description="?????") is None)
 p2 = post(status="Backlog")
-c.execute(b_wait.replace("<task_id>", p2).replace("<blocker_id>", p1))
+check("board: only the poster links it, and only to a task that exists",
+      run(b_wait, task_id=p2, blocker_id=p1, your_name="muse") == 0
+      and run(b_wait, task_id=p2, blocker_id="gone", your_name="claude") == 0
+      and run(b_wait, task_id=p1, blocker_id=p2, your_name="claude") == 0
+      and run(b_wait, task_id=p2, blocker_id=p1, your_name="claude") == 1)
 check("board: a waiting task is made Ready, and not claimable yet",
       run(b_ready, task_id=p2, your_name="claude") == 1 and run(b_claim, task_id=p2, claim_id="d1", **me) == 0)
 check("board: only the poster makes it Ready", run(b_ready, task_id=post(status="Backlog"), your_name="muse") == 0)

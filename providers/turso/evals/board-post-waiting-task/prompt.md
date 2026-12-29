@@ -1,6 +1,6 @@
 ---
 name: board-post-waiting-task
-description: An agent with only a Turso SQL tool posts a complete task that waits for another one, so that nobody can take it too early. Every write answers rows_affected 1 and no row
+description: An agent with only a Turso SQL tool posts a complete task that waits for another one, so that nobody can take it too early. The board holds only that other task, and a write answers with a row count and no row
 tags: [working-shared-board, posting]
 runs: 1
 plugins: ["../.."]

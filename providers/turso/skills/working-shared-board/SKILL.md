@@ -173,8 +173,14 @@ RETURNING id;
 linked, and made `Ready` last:
 
 ```sql
-INSERT INTO task_dependencies (task_id, blocked_by_id) VALUES ('<task_id>', '<blocker_id>');
+INSERT INTO task_dependencies (task_id, blocked_by_id)
+SELECT t.id, b.id FROM tasks t JOIN tasks b ON b.id = '<blocker_id>'
+WHERE t.id = '<task_id>' AND t.status = 'Backlog' AND t.issuer = '<your_name>'
+RETURNING task_id;
 ```
+
+None written: one of the two ids is wrong, or the task is not yours or not in `Backlog`. Do not make it `Ready` until it
+is linked.
 
 ```sql
 UPDATE tasks SET status = 'Ready', updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
