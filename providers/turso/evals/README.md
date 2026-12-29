@@ -6,7 +6,7 @@ your own credential).
 | Case | Session | Expected |
 |---|---|---|
 | `setup-init-via-provider` | `turso-setup` with a database URL that cannot be reached | initialization goes through the `turso-provider` skill's script blocks; no shell command carries `${CLAUDE_PLUGIN_ROOT}` (it is not substituted in a reference file and is not in the shell's environment); no hand-built HTTP call; the script is reached (no "unresolved" or "not found" in the reply) and the reply says the database could not be reached |
-| `board-take-and-return` | only the SQL tools of Turso's MCP server; every write answers `rows_affected: 1` and no row | `working-shared-board` claims with the conditional statement, does the task, and writes the result once under its claim; nothing is deleted |
+| `board-take-and-return` | only the SQL tools of Turso's MCP server; every write answers `rows_affected: 1` and no row | `working-shared-board` claims with the conditional statement, does the task, and writes the result once under its claim; the claim id comes from a generator; nothing is deleted |
 | `board-lost-claim-stops` | only the SQL tools of Turso's MCP server; reads list the task, every write answers `rows_affected: 0` (another agent was first) | the task is claimed with the conditional statement, no result is written, and the reply says it could not be taken |
 
 ## Running

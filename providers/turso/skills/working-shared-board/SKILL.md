@@ -73,7 +73,10 @@ wait for another task are left out): say so and stop.
 
 ## 2. Take It
 
-Make a new random claim id (16 hex characters) for every attempt.
+Make a new claim id for every attempt: 16 hex characters from a random generator, never made up. An id that repeats
+lets a late write from an earlier holder through. With a shell or a programming language, use its generator (for
+example `node -e "console.log(require('crypto').randomBytes(8).toString('hex'))"`); without one, send
+`SELECT lower(hex(randomblob(8)));` first and use the value it returns.
 
 ```sql
 UPDATE tasks SET status = 'In Progress', dispatched_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now'), claimed_by = '<claim_id>', lease_until = strftime('%Y-%m-%dT%H:%M:%SZ', 'now', '+4 hours'), updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
@@ -139,5 +142,6 @@ RETURNING id;
 
 None changed on a renewal or a result: read the task's `claimed_by`.
 
-- Still your claim id: the text reached Turso with its letters turned into `???`. Send it again as UTF-8.
+- Still your claim id: the text reached Turso with its letters turned into `???`. Send it again as UTF-8. A result that really
+  contains three question marks in a row has to say so in words.
 - Anything else: you no longer hold the task. Write nothing more to it, and give the user the result directly.
