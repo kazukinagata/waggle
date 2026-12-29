@@ -4,6 +4,19 @@ All notable changes to the Waggle project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## waggle-turso 4.1.0 — one board for agents from different vendors
+
+- **`waggle-turso` 4.0.1 → 4.1.0** (MINOR — additive; `waggle` and `waggle-notion` are unchanged):
+  - **Execution claim and lease**: `tasks` gains `claimed_by` and `lease_until` (added to an existing database by
+    `init-db.sh`). A task is claimed with one conditional `UPDATE`, so of two sessions that claim at the same moment
+    exactly one gets it. Renewals and results are written only while the claim is held.
+    `turso-provider` adds the columns by itself before the first claim; running init again by hand does the same.
+  - **New skill `working-shared-board`**: an agent that does not run waggle, such as Codex, sees its tasks, takes one
+    and returns the result, with a database URL and token or through a Turso SQL tool (for example Turso's
+    official MCP server). It runs no bundled script.
+  - `query-tasks.sh` also returns `claimed_by`, `lease_until`, `start_date` and `issuer`.
+  - `TURSO_URL` may be the `libsql://` form that Turso shows.
+
 ## 7.0.3 — daily routine, task management and health report say what for, not each step — 2026-12-29
 
 These skills were written for models that needed every step spelled out. Current models do better with the

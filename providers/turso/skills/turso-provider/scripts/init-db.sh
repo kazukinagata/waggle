@@ -34,6 +34,8 @@ all_ok() {
     working_directory TEXT DEFAULT '',
     session_reference TEXT DEFAULT '',
     dispatched_at TEXT,
+    claimed_by TEXT,
+    lease_until TEXT,
     agent_output TEXT DEFAULT '',
     error_message TEXT DEFAULT '',
     context TEXT DEFAULT '',
@@ -106,38 +108,46 @@ if [ "$has_start_date" = "0" ]; then
   "$SCRIPT_DIR/turso-exec.sh" "ALTER TABLE tasks ADD COLUMN start_date TEXT" > /dev/null
 fi
 
-# group_anchor_id. An HTTP 200 does not prove a statement succeeded (Turso reports
+# Later columns. An HTTP 200 does not prove a statement succeeded (Turso reports
 # statement errors inside a 200 response), so every step checks the statement
 # result, and success requires a confirmed count of 1 after the ALTER.
-group_anchor_count() {
+column_count() {
   "$SCRIPT_DIR/turso-exec.sh" \
-    "SELECT COUNT(*) AS c FROM pragma_table_info('tasks') WHERE name='group_anchor_id'" \
+    "SELECT COUNT(*) AS c FROM pragma_table_info('tasks') WHERE name='$1'" \
     | jq -r 'if .results[0].type == "ok" then (.results[0].response.result.rows[0][0].value | tostring) else "error" end'
 }
 statement_ok() {
   jq -e '.results[0].type == "ok"' >/dev/null
 }
-count=$(group_anchor_count) || count="error"
-case "$count" in
-  1) ;;
-  0)
-    # A concurrent init may add the column first; the re-check decides.
-    "$SCRIPT_DIR/turso-exec.sh" "ALTER TABLE tasks ADD COLUMN group_anchor_id TEXT REFERENCES tasks(id)" > /dev/null || true
-    count=$(group_anchor_count) || count="error"
-    if [ "$count" != "1" ]; then
-      echo "Error: could not add column group_anchor_id to tasks (column count after ALTER: $count)." >&2
+add_column() { # <name> <type and constraints>
+  local count
+  count=$(column_count "$1") || count="error"
+  case "$count" in
+    1) ;;
+    0)
+      # A concurrent init may add the column first; the re-check decides.
+      "$SCRIPT_DIR/turso-exec.sh" "ALTER TABLE tasks ADD COLUMN $1 $2" > /dev/null || true
+      count=$(column_count "$1") || count="error"
+      if [ "$count" != "1" ]; then
+        echo "Error: could not add column $1 to tasks (column count after ALTER: $count)." >&2
+        exit 1
+      fi
+      ;;
+    *)
+      echo "Error: could not read the tasks column set (got: $count)." >&2
       exit 1
-    fi
-    ;;
-  *)
-    echo "Error: could not read the tasks column set (got: $count)." >&2
-    exit 1
-    ;;
-esac
+      ;;
+  esac
+}
+add_column group_anchor_id "TEXT REFERENCES tasks(id)"
 if ! "$SCRIPT_DIR/turso-exec.sh" "CREATE INDEX IF NOT EXISTS idx_tasks_group_anchor ON tasks(group_anchor_id)" | statement_ok; then
   echo "Error: could not create index idx_tasks_group_anchor." >&2
   exit 1
 fi
+
+# Execution claim and lease (waggle-protocol § Execution Claim and Lease).
+add_column claimed_by TEXT
+add_column lease_until TEXT
 
 # Executor values (waggle 6.0.0). Executor became ai / human; a tasks table created
 # before that has a CHECK that rejects 'ai'. SQLite cannot alter a CHECK in place, so
