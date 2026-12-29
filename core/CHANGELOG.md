@@ -4,6 +4,25 @@ All notable changes to the Waggle project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 7.0.3 — daily routine, task management and health report say what for, not each step — 2026-12-29
+
+These skills were written for models that needed every step spelled out. Current models do better with the
+purpose, the limits and the reasons behind them, and the scripts and repeated copies of a rule had started to
+contradict each other.
+
+- **`waggle` 7.0.2 → 7.0.3** (PATCH — wording of three skills, additive script output; no change to the schema, the
+  verdict format, or any status rule):
+  - **`running-daily-tasks`**, **`managing-tasks`** (next task, bulk changes, cascading, my tasks) and
+    **`monitoring-tasks`** state each step's goal and the rules that must hold, once. Fixed wording for prompts,
+    result variables and pseudocode that repeated a rule are gone.
+  - **Daily routine:** status changes go through `managing-tasks`, so an unblocked task that moves to Ready always
+    gets its quality verdict. The old text left it out. It also no longer names another skill's script or file.
+  - **Health report:** imported stubs left at Backlog, likely non-tasks (meetings), and In Review tasks without
+    Acceptance Criteria or Execution Plan now come from `analyze-tasks.sh`. The skill described them, but the script
+    never produced them. When the script cannot run (for example without `jq`), the report says so and shows only
+    the lists that need no computing; before, the skill also told Claude to compute the numbers by hand.
+  - Ten new eval cases cover these three skills.
+
 ## 7.0.2 — examples use made-up names — 2026-12-25
 
 - **`waggle` 7.0.1 → 7.0.2, `waggle-notion` 5.1.0 → 5.1.1** (PATCH — wording of examples only; no change to any

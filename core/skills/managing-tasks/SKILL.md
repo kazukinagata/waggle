@@ -51,13 +51,10 @@ For the full task schema (15 Core fields plus the Extended fields) and state tra
 
 ## "Next Task" Logic
 
-When the user asks "what should I do next?" or "next task":
-
-1. Query tasks where Status = "Ready" using the active provider's query tools
-2. Filter out tasks where `Blocked By` contains any non-Done task (unresolved dependencies)
-3. Sort by Priority: Urgent > High > Medium > Low
-4. Within same priority, sort by Due Date (earliest first)
-5. Present the top task with its full context
+When the user asks what to do next, they want one task they can start now, and enough about it
+to start. Recommend the Ready task with the highest Priority (Urgent > High > Medium > Low),
+earliest Due Date first within a priority, and show its full context. A task whose `Blocked By`
+holds any task that is not Done cannot be started, so it is never the answer, however urgent it is.
 
 ## Task Creation
 
@@ -110,56 +107,29 @@ When the user wants to change an Executor=human task to an agent:
 
 ## Bulk Operations
 
-For requests like "show me all blocked tasks" or "mark all Done tasks as archived":
-1. Query tasks using the active provider's query tools with appropriate filters
-2. Present results to user for confirmation
-3. Execute updates in sequence using the provider's update tools
+A bulk change is easy to get wrong and tedious to undo. Show the user the tasks the request matches
+and get their confirmation before updating any of them.
 
 ## Subtask Status Cascading
 
-After any task status change or subtask creation, check and apply automatic status cascading.
+A parent is Done exactly when its subtasks are, so that nobody has to keep the two in step by hand.
+After any write that changes a subtask's Status, creates a subtask, or sets or clears a `parentTask`,
+look at the parent(s) concerned and bring them in line:
 
-### Trigger Conditions
+| What is true after the write | Parent change | Line appended to the parent's Context |
+|---|---|---|
+| Every subtask of the parent is `Done` (fetch them all; `Cancelled` is not `Done`) | Status → `Done` | `[Auto] Status set to Done — all subtasks completed` |
+| A `Done` parent got a new subtask | Status → `In Progress` | `[Auto] Status reverted to In Progress — new subtask added` |
+| A subtask of a `Done` parent went from `Done` to another status | Status → `In Progress` | `[Auto] Status reverted to In Progress — subtask re-opened` |
 
-Cascading runs when:
-1. A task's Status is updated AND the task has a non-null `parentTask`
-2. A new subtask is created (has `parentTask` set)
-3. A task's `parentTask` field is set or cleared
+Otherwise leave the parent alone. These changes are made by the system: they skip normal validation
+and need no confirmation. They still carry the parent's `Quality Verdict` in the same write, and
+appending keeps the Context that is already there (see `references/schema-and-transitions.md`).
 
-### Cascading Rules
-
-Any status write this skill makes that moves a task out of `In Progress` or into it (by hand or by a cascade) also empties its `Claimed By` and `Lease Until` when the task has
-them, and so does a cascade that reopens a parent (the `waggle-protocol` skill, § Execution Claim and
-Lease): such a write ends any claim, and a task reopened without a claim has none.
-
-**Rule A — All subtasks Done → Parent auto-transitions to Done:**
-1. After updating a subtask to `Done`, fetch all sibling tasks (tasks sharing the same `parentTask`)
-2. If every sibling's Status is `Done`, update the parent's Status to `Done`
-3. Append to parent's Context: `[Auto] Status set to Done — all subtasks completed`
-
-**Rule B — Subtask added to Done parent → Parent reverts to In Progress:**
-1. When creating a subtask whose parent's current Status is `Done`, update parent Status to `In Progress`
-2. Append to parent's Context: `[Auto] Status reverted to In Progress — new subtask added`
-
-**Rule C — Subtask re-opened → Parent reverts if it was Done:**
-1. After updating a subtask from `Done` to any other status, check the parent's Status
-2. If parent is `Done`, update parent to `In Progress`
-3. Append to parent's Context: `[Auto] Status reverted to In Progress — subtask re-opened`
-
-### Cascading Pseudocode
-
-```
-After updating task T's status:
-  1. If T.parentTask is null → no cascading, return
-  2. Fetch parent P = get_task(T.parentTask)
-  3. If T.status == "Done":
-     a. Fetch all subtasks S = query_tasks(parentTask == P.id)
-     b. If ALL tasks in S have status "Done" → update P.status = "Done", log in P.context
-  4. Else if T.status != "Done" AND P.status == "Done":
-     → update P.status = "In Progress", log in P.context
-```
-
-These auto-transitions are system-initiated and bypass normal validation (no user confirmation needed).
+Any status write this skill makes that moves a task out of `In Progress` or into it (by hand or by a
+cascade) also empties its `Claimed By` and `Lease Until` when the task has them, and so does a cascade
+that reopens a parent (the `waggle-protocol` skill, § Execution Claim and Lease): such a write ends any
+claim, and a task reopened without a claim has none.
 
 ## Auto-Acknowledge on Task Interaction
 
@@ -167,47 +137,23 @@ When the user updates a specific task (status change, field edit, etc.) and the 
 
 ## My Tasks View
 
-When the user asks "my tasks", "assigned to me", "show my tasks", or similar:
+When the user asks for their own tasks ("my tasks", "assigned to me"), show what they are holding and
+what they could do about it, from the tasks whose Assignee is `current_user.id` (the active provider
+SKILL.md's "Querying Tasks" section picks the query path).
 
-### Step 1: Fetch My Tasks
+Seeing the list counts as acknowledging it: for each returned task whose `Acknowledged At` exists in the
+schema and is empty, write the current ISO 8601 timestamp. Do this silently, batched if possible.
 
-Use the active provider SKILL.md's "Querying Tasks" section to fetch tasks filtered by Assignee = `current_user.id`. The provider determines the optimal query path.
+Group by Status, in this order, and give what matters for each:
 
-### Step 1b: Auto-Acknowledge
+- **In Progress** — Priority, Executor, Session Reference (as it is, whatever mechanism wrote it) and
+  `Dispatched At`, when set
+- **Ready** — split by Executor. `ai` (including the legacy values cli / claude-code / claude-desktop /
+  cowork) is ready for an agent: show the Working Directory, or "anywhere" when it is empty. `human`
+  waits for the user
+- **Blocked** — the titles of the blocking tasks
+- **In Review**
+- **Backlog** — titles only
 
-After fetching, check each returned task: if the `Acknowledged At` field exists in the schema and is null/empty, update the task to set `Acknowledged At` to the current ISO 8601 timestamp. This is a silent background operation — do not prompt the user. Batch multiple updates if possible.
-
-### Step 2: Display by Status Group
-
-Group tasks by Status and display in the following order:
-
-#### In Progress
-For each task, show:
-- Title, Priority
-- Executor / Session Reference (display as-is if present, whatever mechanism wrote it)
-- `Dispatched At` (if set)
-
-#### Ready
-Group by `Executor`:
-- **ai** (including the legacy values cli / claude-code / claude-desktop / cowork): ready for an agent — show the Working Directory, or "anywhere" when it is empty
-- **human**: waiting for manual action
-
-#### Blocked
-For each task, show the blocking task titles (from `Blocked By` relation).
-
-#### In Review
-List tasks awaiting review.
-
-#### Backlog
-List titles only (collapsed to keep output concise).
-
-### Step 3: Next Actions
-
-After displaying the task list, suggest next actions:
-
-```
-Next actions:
-- Execute tasks: /executing-tasks
-- Manage tasks (reassign, change status, etc.): /managing-tasks
-- Delegate tasks: /delegating-tasks
-```
+Close with the next actions that fit: `/executing-tasks` to run tasks, `/managing-tasks` to change them,
+`/delegating-tasks` to hand them over.

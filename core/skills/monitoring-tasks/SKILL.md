@@ -15,7 +15,7 @@ user-invocable: true
 
 # Waggle — Task Monitoring
 
-You are performing a health check on tasks in the configured data source. This skill analyzes 5 dimensions: task age, field quality, blocked tasks, executor ratio, and acknowledgment status.
+You are performing a health check on tasks in the configured data source. The reader wants to know what is stuck, what is incomplete, and what to do about it. The numbers come from bundled scripts, so two reports on the same data agree; your part is to fetch the data, explain what the numbers mean, and recommend.
 
 ## Output Discipline
 
@@ -56,7 +56,7 @@ Store the result as:
 
 ## Step 2: Fetch Task Data
 
-Two queries are needed. Use the Query Path Detection from the provider SKILL.md (loaded in Session Bootstrap) to execute each query. The provider determines the optimal query mechanism.
+Use the Query Path Detection from the provider SKILL.md for each query.
 
 ### Query A: Target Tasks
 
@@ -80,15 +80,13 @@ lookup data only: they never enter the counts of Sections 1–6.
 
 ### Execution
 
-Use the provider's query mechanism (determined by Query Path Detection) to execute both queries. Save results to temp files:
+Save the results in the provider's native format (e.g., `{"results": [...]}` for Notion):
 - `/tmp/monitor_tasks.json` — Query A results
 - `/tmp/monitor_blocked.json` — Query B results
 
-Both files should be in the provider's native format (e.g., `{"results": [...]}` for Notion).
-
 ## Step 3: Run Analysis
 
-### Script-based analysis (preferred)
+### Task analysis
 
 ```bash
 SCRIPT=scripts/analyze-tasks.sh; SKILL_DIR="${CLAUDE_SKILL_DIR}"
@@ -100,50 +98,34 @@ bash "$SKILL_DIR/$SCRIPT" \
 
 The first two lines check that the script is in this skill's directory; see the
 `provider-contract` skill for the canonical form. The check and the invocation must
-stay in the same Bash call. If the block
-reports the script not found, fall through to the inline analysis below — do not
-report metrics the script never produced.
+stay in the same Bash call. If the script is not found or fails (for example `jq` is missing), say in the
+report that the metrics were not computed and why. Do not compute them by hand: a hand count looks as
+reliable as the script's and is not. The lists that take no computing are still worth showing from the
+fetched data: blocked tasks, tasks with missing required fields, and tasks their assignee has not seen.
 
-The script outputs a JSON object with 6 sections: `age`, `quality`, `blocked`, `executor_ratio`, `acknowledgment`, and `quality_debt`. Parse this output and render the report as described in Step 4.
+The script outputs a JSON object: `age`, `quality`, `blocked`, `executor_ratio`, `acknowledgment`,
+`ready_health` and `quality_debt`. Everything in it is structural; no LLM judges anything unless the user
+asked for `--deep`.
 
-### Inline analysis (fallback)
+What the numbers mean where it is not obvious:
 
-If the analysis script is not available (no bash, no jq), compute the metrics manually from the fetched data:
-
-1. **Age**: For each task, compute `(today - created_time)` in days. Group by status, calculate count/avg/min/max. Find the top 10 non-Done tasks by age.
-
-2. **Quality**: For each status, check field completeness:
-   - **Ready / In Progress**: Description, Acceptance Criteria, Execution Plan, Assignee, Issuer should be filled. In Progress also needs Executor.
-   - **Backlog**: Description should be filled.
-   - **All statuses**: Issuer should be filled (identifies task origin/owner). Flag tasks with empty Issuer.
-   - Report fill rates as percentages (including `issuer_pct`). List tasks missing required fields.
-
-3. **Blocked**: List all Blocked tasks (from Query B) with assignee names, priority, and age. Sort by age descending.
-
-4. **Executor Ratio**: Count tasks by executor (ai, human, unset, other) across three slices: all tasks, Done only, non-Done only. The runtime names used before waggle 6.0.0 (cli, claude-code, claude-desktop, cowork) count as ai.
-
-5. **Acknowledgment Status**: Find tasks where `Acknowledged At` is null AND `Assignee` is non-empty AND `Issuer` person IDs do not overlap with `Assignee` person IDs (i.e., assigned by someone else and not yet seen). List with title, assignee name, issuer name, and days since task creation.
-
-6. **Quality Debt**: All categories are deterministic and structural — no LLM call and no semantic judgment in default monitoring (v3.0.0: the keyword-heuristic categories SHALLOW_AC / SHALLOW_EP_STEPS / MISSING_CONCRETE_ARTIFACT_EP were removed with Layer 1's semantic rules; semantic quality debt surfaces through the Ready Health Score and the `--deep` Reviewer batch instead). The optional `--deep` flag (see Step 5) escalates to a live Reviewer batch.
-
-   **Always evaluated (structural / deterministic):**
-   - **Unresolved placeholders**: Tasks whose AC or EP contains a reserved placeholder AND status is not Blocked / Done / Cancelled. (Recognized placeholders: `[DRAFT-AC]`, `[DRAFT-EP]`, `[NEEDS-REFINE]`, `[INFERRED]`.) All four block Ready+ at Layer 1, so all four count as debt — and all four are searched in **both** fields, not just AC.
-   - **EMPTY_AC_READY_PLUS**: Status ∈ {Ready, In Progress, In Review} AND Acceptance Criteria is empty.
-   - **EMPTY_EP_READY_PLUS**: Status ∈ {Ready, In Progress, In Review} AND Execution Plan is empty.
-   - **STUB_INGEST_AGED**: Tasks tagged `ingesting-messages` or `stub-import` that have been Backlog for ≥3 days.
-   - **LIKELY_NON_TASK**: Title regex matches `(MTG|定例|参加|meetup|meeting)` AND Description is <100 characters AND AC is empty AND EP is empty. These look like calendar reminders that escaped Layer 0 (e.g., manually created via Notion UI before v2.8.0 or by a user who skipped the worthiness prompt). Surface for batch archival.
-   - **Priority missing**: Non-Done / non-Cancelled tasks without a Priority set.
-   - **Test tasks**: Titles matching placeholder patterns (`test task — delete me`, `delete me`, `wip delete`, bare `test task`). These should be cleaned up.
-
-   **Ready Health Score**: `(Ready tasks with a v2 or v3 PASS verdict) / (total Ready tasks)`, from the analysis script's `ready_health.score_pct`. Displayed at the top of Section 6 as a single percentage. <70% indicates broad quality debt. The script reports `ready_v2_pass` and `ready_v3_pass` (v3 = produced while a review perspective was active), plus `ready_legacy_v1_pass` and `ready_non_pass_or_missing`, which is what distinguishes "not yet re-reviewed" from "actually bad". Those four counts **partition** `ready_total` exactly — if they do not sum, something is being silently dropped. `ready_malformed_verdict` is a sub-count of the unhealthy bucket, not a fourth bucket: a Ready task whose verdict field holds text that does not parse at all, which usually means someone typed into it directly.
-
-A verdict counts as a PASS only when the **whole cache line is well-formed** — the same shape Layer 1 requires, lowercase 8-hex hash included. Reading the verdict word and the version out of the field independently would score a hand-typed `PASS hash=nope @x v2` as healthy, and a verdict typed into the provider UI is exactly the bypass this report exists to surface. A well-shaped PASS carrying an unknown version (`v4`, `v0`), or a `v3` line without exactly one well-formed `rp=`, is unhealthy too, since validation rejects both. Whether a `v3` line's perspective is the current one is not judged here: the script cannot know the current perspective, and a PASS from a previous perspective is still valid for a task already at Ready.
-
-   **This score checks the verdict's shape, not its freshness** (`hash_freshness_checked: false` in the output). A task whose AC was hand-edited while keeping a matching-shape `v2` PASS counts as healthy here. That is deliberate: detecting a stale hash means recomputing the review input, and a second implementation of that hash — in a shell script, kept in step with the one in `reviewing-quality` by hand — would drift. A drifted hash does not fail loudly; it reports healthy tasks as stale and stale tasks as healthy, which is worse than not reporting freshness at all. Hash staleness is detected on the paths that go through `reviewing-quality` and therefore use the single implementation: `--deep` here, and the daily health check.
-
-   A `v1` PASS counts as *not* healthy: it was produced under the five-axis rubric and was never evaluated on Fidelity.
-
-   Immediately after v4.0.0 this score drops sharply, because every pre-upgrade Ready task carries a `v1` verdict. That is the migration surfacing itself, not a regression — the score recovers as `--deep` and the daily sweep re-review those tasks. Say so when reporting it, and quote `ready_legacy_v1_pass` alongside the percentage, rather than presenting the drop as new quality debt.
+- **Executor ratio** counts the runtime names used before waggle 6.0.0 (cli, claude-code,
+  claude-desktop, cowork) as ai.
+- **Acknowledgment** lists tasks assigned by someone else that the assignee has not seen yet.
+- **Unresolved placeholders** (`quality_debt.draft_ac`) are `[DRAFT-AC]`, `[DRAFT-EP]`, `[NEEDS-REFINE]` or
+  `[INFERRED]` in Acceptance Criteria or Execution Plan. All of them block Ready. `placeholder_field` names
+  the field `preview` was taken from.
+- **Ready Health Score** (`ready_health.score_pct`) is the share of Ready tasks with a well-formed `v2` or
+  `v3` PASS; below 70% means broad quality debt. `ready_v2_pass`, `ready_v3_pass`, `ready_legacy_v1_pass` and
+  `ready_non_pass_or_missing` add up to `ready_total`; if they do not, something was dropped, so say so.
+  `ready_malformed_verdict` is a part of the last one: text someone typed into the field.
+  - A `v1` PASS is not healthy: it was never evaluated on Fidelity. After an upgrade to v4.0.0 or later the
+    score drops because of these tasks and recovers as they are reviewed again. Quote
+    `ready_legacy_v1_pass` next to the score so that the drop is not read as new debt.
+  - The score checks the verdict's shape, not whether the spec changed since
+    (`hash_freshness_checked: false`), nor whether a `v3` line names the current review perspective. Do not
+    recompute the hash: `reviewing-quality` has the only implementation, and a second one would drift
+    without failing. `--deep` and the daily routine find stale verdicts.
 
 ### Group health (only when Query C ran)
 
@@ -212,111 +194,32 @@ Nothing is removed automatically: which direction is real is a person's decision
 
 ## Step 4: Render Report
 
-Format the analysis results as a markdown report. Respond in the user's language.
+Write a markdown report in the user's language. Open with the scope, date and total. Use a table where
+there are rows to compare, oldest first, and leave out a section that has nothing to show, except the
+Ready Health Score.
 
-### Report Structure
+1. **Task Age** — count, average, minimum and maximum days per status, and the 10 oldest tasks that are not
+   Done
+2. **Task Quality** — fill rate per status for Description, AC, Execution Plan, Assignee, Executor and Issuer,
+   pointing out rates below 50%; and each task with missing required fields, with the fields
+3. **Blocked Tasks** — of all assignees, with assignee, priority and age
+4. **Executor Ratio** — ai / human / unset / other for all, Done and active tasks, in counts and percentages
+5. **Acknowledgment Status** — the tasks not yet seen, with assignee, status and age, and how many there are
+6. **Quality Debt** — the Ready Health Score first, then unresolved placeholders (with the field and its
+   preview), tasks without a Priority, imported stubs left at Backlog for 3 days or more
+   (`stub_ingest_aged`), likely non-tasks such as meetings (`likely_non_tasks`), and test tasks. When there is something to fix, add a
+   command the user can copy, with the task IDs filled in:
 
-```
-# Task Health Report — {target_name}
-_Generated: {date} | Total: {n} tasks_
+       Invoke the `planning-tasks` skill in batch mode for: <id1>, <id2>, ...
+       Invoke the `managing-tasks` skill to cancel: <likely non-task and test task ids>
 
-## 1. Task Age
-Table: Status | Count | Avg Days | Min | Max
-Subsection: Top 10 Stagnating Tasks (non-Done, sorted by age desc)
+7. **Hierarchy Health** — from Query A: a parent that is not Done although all its subtasks are, a Done
+   parent with a subtask that is not Done, and a task whose parent has a parent itself (three levels are not
+   allowed). Give the suggested fix for each
+8. **Group Health** and 9. **Relation Health** — as described below
+10. **Recommendations**
 
-## 2. Task Quality
-Table: Status | Description | AC | Exec Plan | Assignee | Executor
-  (show percentages, highlight values below 50% as concerning)
-Subsection: Tasks Missing Required Fields (title, status, missing fields)
-
-## 3. Blocked Tasks (All Assignees)
-Table: Title | Assignee | Priority | Age (days)
-  (sorted by age desc, includes tasks from other assignees)
-
-## 4. Executor Ratio
-Table: Executor | All | Done | Active (non-Done)
-  (show both counts and percentages)
-  Compute AI ratio = ai / total
-
-## 5. Acknowledgment Status
-Table: Title | Assignee | Issuer | Unacknowledged Days | Status
-  (tasks where Acknowledged At is null, assigned by someone else, sorted by age desc)
-  Show count: "N tasks not yet acknowledged by their assignee"
-
-## 6. Quality Debt
-**Ready Health Score**: {pct}% (Ready tasks with cached Reviewer PASS / total Ready)
-
-### Unresolved placeholders ({count})
-Table: Title | Status | Age (days) | AC/EP Preview
-  (tasks where AC or EP contains [DRAFT-AC] / [DRAFT-EP] / [NEEDS-REFINE] / [INFERRED] and status is not Blocked / Done / Cancelled)
-  Each row names the field the marker was found in (`placeholder_field`) and previews that field, not AC unconditionally — a marker sitting only in EP would otherwise be shown with unrelated AC text.
-
-### EMPTY_AC_READY_PLUS ({count})
-Table: Title | Status | Age (days)
-  (Status in {Ready, In Progress, In Review} with empty Acceptance Criteria)
-
-### EMPTY_EP_READY_PLUS ({count})
-Table: Title | Status | Age (days)
-  (Status in {Ready, In Progress, In Review} with empty Execution Plan)
-
-### STUB_INGEST_AGED ({count})
-Table: Title | Tags | Age in Backlog (days)
-  (tagged ingesting-messages or stub-import, Backlog ≥3 days)
-
-### LIKELY_NON_TASK ({count})
-Table: Title | Status | Age (days)
-  (title regex match + <100 char description + empty AC + empty EP — calendar-like leakage)
-
-### Priority Missing ({count})
-Table: Title | Status | Age (days)
-  (non-Done / non-Cancelled tasks without a Priority set)
-
-### Test Tasks ({count})
-Table: Title | Status | ID
-  (titles matching test-task placeholder patterns — suggest cleanup)
-
-### 🚀 Quick Action
-If any of the above counts are > 0, include copy-paste-ready commands that
-batch-invoke the relevant remediation skill:
-
-    Invoke the `planning-tasks` skill in batch mode for: <id1>, <id2>, ...
-    Invoke the `managing-tasks` skill to archive: <likely_non_task_ids>
-
-Also emit an emphasized banner when DRAFT or EMPTY_*_READY_PLUS counts have remained
-stagnant for 2+ weeks:
-
-    ⚠️ Quality debt has been stagnant for 2+ weeks. Consider running the
-    batch planning command above.
-
-(Historical comparison is a future enhancement; for now the banner is
-based on the caller's judgment.)
-
-### --deep mode (v2.8.0+, opt-in, default OFF)
-
-If the user invokes `/monitoring-tasks --deep`, additionally batch-invoke the
-`reviewing-quality` skill in live cache-aware mode for all Ready+ tasks. Most
-tasks return from cache (PASS); only tasks with empty / stale cache pay the
-live Reviewer cost. A PASS produced under a previous review perspective
-(`perspective_current: false`) is a cache hit here too and is not rewritten;
-list its count separately. Display the resulting Reviewer verdicts in an additional
-section "Reviewer-flagged tasks" with the same Quick Action remediation
-commands. Default `monitoring-tasks` invocation does NOT invoke the Reviewer
-(no LLM cost, no latency).
-
-## Recommendations
-```
-
-### 5. Hierarchy Health
-
-Detect parent/subtask status inconsistencies:
-
-- **Stale parents**: Parent tasks where all subtasks are Done but the parent is not Done (cascading may have failed)
-- **Orphaned Done parents**: Parent tasks marked Done that have non-Done subtasks (inconsistent state)
-- **Deep nesting violations**: Any task whose parent also has a parent (3+ level — should not exist if validation is working)
-
-Report as a table: Title | Issue | Parent/Subtask | Suggested Fix
-
-### 6. Group Health (only when Group Anchor exists)
+### Group Health (only when Group Anchor exists)
 
 From the group check output. One table: Title | Issue | Anchor | Suggested Fix. Suggested
 fixes: choose another anchor or clear Group Anchor (`anchor_cancelled`, `anchor_missing`),
@@ -324,7 +227,7 @@ re-run when the anchor can be fetched (`anchor_unverified`), point members to th
 top anchor (`chain`, `cycle`), clear Group Anchor (`self_reference`, `grouped_subtask`),
 keep one anchor (`multiple_values`). If `checked` is 0, omit the section.
 
-### 7. Relation Health
+### Relation Health
 
 From the relation check output. One table: Field | Task | Other Task | Issue | Both Closed |
 Suggested Fix. List pairs with an open task (`bothClosed: false`) first. A mutual `blockedBy`
@@ -345,15 +248,21 @@ empty, say the check is incomplete for those tasks (a pair through an item past 
 limit cannot be seen) and list them. If `checked` is 0, or there are no issues and nothing is
 truncated, omit the section.
 
-### Recommendations Guidelines
+### --deep (opt-in)
 
-Generate 3-5 actionable recommendations based on findings. Focus on:
+When the user asks for `--deep`, also invoke the `reviewing-quality` skill in live, cache-aware mode for all
+Ready+ tasks and add a section "Reviewer-flagged tasks" with the verdicts. Most tasks return from cache; only
+those with an empty or stale verdict cost a review. A PASS from a previous review perspective
+(`perspective_current: false`) is a cache hit and is not rewritten; give the number of those separately.
+Without `--deep`, never start the Reviewer.
 
-- **Stagnation**: Tasks sitting in Ready/Backlog for 7+ days without progress
-- **Quality gaps**: Statuses where Acceptance Criteria or Execution Plan fill rates are below 50%
-- **Blocked accumulation**: Blocked tasks older than 5 days, especially those blocking the target user
-- **AI delegation opportunity**: If human executor ratio is above 70%, suggest reviewing Ready tasks for AI-executable candidates
-- **Unset executors**: Tasks in Ready/In Progress without an Executor assigned
-- **Unacknowledged tasks**: Tasks not seen by assignee for 2+ days — suggest sending a reminder or Slack notification
-- **Quality debt (retroactive)**: If the unresolved-placeholder count or Priority missing count is non-zero, surface the copy-paste command shown in section 6 so the user can run `planning-tasks` in batch. Keep this a user-initiated suggestion — do not auto-dispatch, to avoid bulk side-effects.
-- **Test task cleanup**: If test tasks are detected, list them and ask the user to cancel or delete them.
+### Recommendations
+
+Give the 3 to 5 actions that would help most, each tied to something in this report. Worth raising: tasks in
+Ready or Backlog for 7 days or more; a status where AC or Execution Plan is filled in for less than half;
+blocks older than 5 days, above all those that hold up the target user; more than 70% human executors (which
+Ready tasks could an AI do?); a Ready or In Progress task without an Executor; tasks unseen by their assignee
+for 2 days or more; placeholders, missing priorities and test tasks.
+
+Only suggest. This skill reads and reports: it changes no task and starts no other skill on its own,
+because a fix across many tasks is the user's decision.
