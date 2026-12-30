@@ -59,6 +59,19 @@ BELL="${CLAUDE_SKILL_DIR}/scripts/waggle-bell.py"
 python3 "$BELL" waggle-bell.json --check
 ```
 
+In Windows PowerShell:
+
+```powershell
+$bell = "${CLAUDE_SKILL_DIR}/scripts/waggle-bell.py"
+if (-not (Test-Path -LiteralPath $bell)) { throw "waggle-bell.py not found at $bell" }
+python $bell waggle-bell.json --check
+```
+
+- When the script is not found, put in place of `${CLAUDE_SKILL_DIR}` the full path of the folder that holds this
+  SKILL.md. Only some agents fill it in by themselves.
+- When Python is not found, try `python3`, `python` and `py -3`. When none of them is 3.8 or later, ask the user to
+  install it or to say where it is. Do not download one unasked.
+
 1. `--check` shows what waits for each agent, and why one is being left alone. It starts nothing. Show the user the result.
 2. `--once` looks once and waits for the agents it woke. Use it for a trial, or from a scheduler.
 3. Without a flag it runs until it is stopped, with Ctrl+C or by creating `waggle-bell.json.stop`. It does not start by
