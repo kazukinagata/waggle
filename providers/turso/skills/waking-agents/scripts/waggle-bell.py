@@ -9,6 +9,7 @@ in a local file, with the command that starts it. Needs Python 3.8+, TURSO_URL a
     python waggle-bell.py waggle-bell.json --check   show what waits for whom and why, start nothing
 
 Stop it with Ctrl+C or by creating the file <config>.stop. An agent that is working is left to finish.
+One bell at a time works with a file: a second one would undo the first one's counts, and says so and ends.
 """
 import json, os, re, shutil, subprocess, sys, time, urllib.request
 
@@ -24,6 +25,53 @@ SELECT 'answer', id, title, updated_at FROM tasks
 WHERE issuer = '{name}' AND executor IN {ai} AND status IN ('In Review','Blocked')
 UNION ALL
 SELECT 'taken', '', '', max(dispatched_at) FROM tasks WHERE replace(assignee, ' ', '') = '["{name}"]'"""
+
+
+def hold(path):
+    """Take the lock on a file, or return None. The system frees it when this process ends, however it ends."""
+    f = open(path, "a+b")
+    try:
+        if os.name == "nt":
+            import msvcrt
+            f.seek(0); msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        return f
+    except OSError:
+        f.close()
+        return None
+
+
+OVER, BUSY = 124, 125
+
+
+def guard(lock, minutes, cmd):
+    """Runs beside one agent: ends it at its time limit and holds its lock while it works, also when the bell is gone."""
+    for _ in range(20):  # somebody may just be looking whether it is free
+        held = hold(lock)
+        if held: break
+        time.sleep(0.1)
+    else:
+        return BUSY
+    p = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, start_new_session=os.name != "nt")
+    try:
+        return p.wait(60 * float(minutes))
+    except subprocess.TimeoutExpired:
+        pass
+    try:
+        if os.name == "nt":
+            subprocess.run(["taskkill", "/T", "/F", "/PID", str(p.pid)], stdout=subprocess.DEVNULL, timeout=10, check=True)
+        else:
+            os.killpg(p.pid, 9)
+    except (OSError, subprocess.SubprocessError):
+        print("waggle-bell: programs the agent started may still be running", flush=True)
+        try:
+            p.kill()
+        except OSError:
+            pass
+    p.wait()  # one that cannot be ended keeps its lock, so no second one is started
+    return OVER
 
 
 def number(d, key, where=""):
@@ -86,7 +134,7 @@ class Bell:
     def __init__(self, cfg, path, show=print):
         self.cfg, self.show, self.running, self.said, self.taken = cfg, show, {}, {}, {}
         self.logs = os.path.join(os.path.dirname(os.path.abspath(path)), "waggle-bell-logs")
-        self.file = path + ".state"
+        self.path, self.file = path, path + ".state"
         try:
             with open(self.file, encoding="utf-8") as f:
                 self.state = json.load(f)
@@ -112,47 +160,34 @@ class Bell:
         cmd[0] = shutil.which(cmd[0]) or cmd[0]
         os.makedirs(self.logs, exist_ok=True)
         out = open(os.path.join(self.logs, f"{name}-{time.strftime('%Y%m%d-%H%M%S')}.log"), "ab")
+        flags = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == "nt" else {"start_new_session": True}
+        cmd = [sys.executable, os.path.abspath(__file__), "--guard", self.lock(name), str(a.get("minutes", 60))] + cmd
         try:
-            p = subprocess.Popen(cmd, cwd=os.path.expanduser(a["cwd"]) if a.get("cwd") else None, stdin=subprocess.DEVNULL,
-                                 stdout=out, stderr=subprocess.STDOUT, start_new_session=os.name != "nt")
+            self.running[name] = subprocess.Popen(cmd, cwd=os.path.expanduser(a["cwd"]) if a.get("cwd") else None,
+                                                  stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, **flags)
         finally:
             out.close()
-        self.running[name] = (p, time.time() + 60 * a.get("minutes", 60))
         self.log(f"woke {name} ({len(todo)} waiting; {next(iter(todo.values()))})")
 
-    @staticmethod
-    def gone(p):
-        try:
-            p.wait(5)
-            return True
-        except subprocess.TimeoutExpired:
-            return False
+    def lock(self, name):
+        return os.path.abspath(f"{self.path}.{name}.lock")
+
+    def busy(self, name):
+        """Is it still working for a bell that is gone?"""
+        held = hold(self.lock(name))
+        if held: held.close()
+        return not held
 
     def reap(self):
-        for name, (p, end) in list(self.running.items()):
-            if p.poll() is None and time.time() > end:
-                self.log(f"{name} is over its time limit, ending it")
-                try:
-                    if os.name == "nt":
-                        subprocess.run(["taskkill", "/T", "/F", "/PID", str(p.pid)], capture_output=True, timeout=10, check=True)
-                    else:
-                        os.killpg(p.pid, 9)
-                except (OSError, subprocess.SubprocessError):
-                    self.log(f"{name}: programs it started may still be running")
-                if not self.gone(p):  # the whole tree could not be ended: at least the process that was started
-                    try:
-                        p.kill()
-                    except OSError:
-                        pass
-                    if not self.gone(p):  # never wait for it here: the other agents need the bell
-                        self.log(f"{name} could not be ended (process {p.pid}); it is not started again until it is gone")
-                        self.running[name] = (p, float("inf"))
+        for name, p in list(self.running.items()):
             if p.poll() is not None:
-                self.log(f"{name} ended, exit code {p.returncode}")
+                self.log(f"{name} " + ("was over its time limit and was ended" if p.returncode == OVER else f"ended, exit code {p.returncode}"))
                 del self.running[name]
 
     def why_not(self, name, todo):
         """None when the agent may be started now, otherwise the reason."""
+        if self.busy(name):
+            return "is still working"
         st, now = self.state.setdefault(name, {"seen": [], "judged": True, "fails": 0, "next": 0, "starts": []}), time.time()
         if not st["judged"]:
             # It may have taken a task that was posted after it was woken instead of the one it was woken for.
@@ -195,8 +230,10 @@ class Bell:
 
 
 def main(argv):
-    if len(argv) < 2 or (len(argv) > 2 and argv[2] not in ("--once", "--check")):
+    if len(argv) < 2 or (argv[1] != "--guard" and len(argv) > 2 and argv[2] not in ("--once", "--check")):
         print(__doc__); return 2
+    if argv[1] == "--guard":
+        return guard(argv[2], argv[3], argv[4:])
     missing = [v for v in ("TURSO_URL", "TURSO_AUTH_TOKEN") if not os.environ.get(v)]
     if missing:
         print("Error: not set in the environment: " + ", ".join(missing), file=sys.stderr); return 1
@@ -214,6 +251,10 @@ def main(argv):
             why = bell.why_not(name, todo) if todo else None
             print(f"{name}: {len(todo)} waiting" + (f"; {why}" if why else "") + "".join("\n  " + t for t in todo.values()))
         return 0
+    held = hold(argv[1] + ".lock")
+    if not held:
+        bell.log("another bell already works with this file; ending"); return 0 if mode == "--once" else 1
+    bell = Bell(cfg, argv[1])  # read the counts again: the other bell may have just ended
     bell.log(f"watching for {', '.join(cfg['agents'])}")
     try:
         while not os.path.exists(stop):

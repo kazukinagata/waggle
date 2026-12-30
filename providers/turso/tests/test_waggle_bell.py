@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Tests for waggle-bell.py: a real SQLite board behind a local HTTP server, and small programs as agents."""
-import contextlib, io, http.server, importlib.util, json, os, pathlib, sqlite3, sys, tempfile, threading, time, unittest
+import contextlib, io, subprocess, http.server, importlib.util, json, os, pathlib, sqlite3, sys, tempfile, threading, time, unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 spec = importlib.util.spec_from_file_location("bell", os.path.join(HERE, "../skills/waking-agents/scripts/waggle-bell.py"))
@@ -55,7 +55,7 @@ class BellTest(unittest.TestCase):
         return bell.Bell({"agents": agents, **cfg}, os.path.join(self.dir, "c.json"), show=lambda m, **k: self.lines.append(m))
 
     def finish(self, b):
-        for name, (p, end) in b.running.items(): p.wait(20)
+        for p in b.running.values(): p.wait(20)
         b.reap()
 
     def test_wakes_only_the_receiver_and_never_passes_task_text(self):
@@ -79,8 +79,8 @@ class BellTest(unittest.TestCase):
         self.task("e", "In Progress", lease_until="2000-01-01T00:00:00Z"); self.assertEqual(len(bell.waiting(["codex"])["codex"]), 1)
 
     def test_one_run_at_a_time(self):
-        self.task("a"); b = self.bell("import time;time.sleep(1.5)"); b.look(); first = b.running["codex"][0]
-        self.task("b"); b.look(); self.assertIs(b.running["codex"][0], first); self.finish(b)
+        self.task("a"); b = self.bell("import time;time.sleep(1.5)"); b.look(); first = b.running["codex"]
+        self.task("b"); b.look(); self.assertIs(b.running["codex"], first); self.finish(b)
 
     TAKE_ONE = "import sqlite3;c=sqlite3.connect({db!r});c.execute(\"UPDATE tasks SET status='Done' WHERE id=(SELECT min(id) FROM tasks WHERE status='Ready')\");c.commit()"
 
@@ -122,35 +122,57 @@ class BellTest(unittest.TestCase):
         self.assertEqual(len(self.bell().state["codex"]["starts"]), 1)
 
     def test_time_limit_and_hourly_limit(self):
-        self.task("a"); b = self.bell("import time;time.sleep(60)", max_per_hour=1); b.look()
-        p, _ = b.running["codex"]; b.running["codex"] = (p, 0); t = time.time(); b.reap(); self.assertEqual(b.running, {})
-        self.assertLess(time.time() - t, 20)  # ended, not waited for
+        self.task("a"); b = self.bell("import time;time.sleep(60)", max_per_hour=1); b.cfg["agents"]["codex"]["minutes"] = 0.01
+        t = time.time(); b.look(); self.finish(b); self.assertLess(time.time() - t, 20); self.assertEqual(b.running, {})
+        self.assertIn("over its time limit", self.lines[-1])
         self.task("b"); b.look(); self.assertEqual(b.running, {})
 
-    def test_agent_that_cannot_be_ended_does_not_stop_the_bell(self):
-        self.one_agent_is_stuck(None)
-
-    def test_agent_that_may_not_be_ended_does_not_stop_the_bell(self):
-        self.one_agent_is_stuck(PermissionError(5, "Access is denied"))
-
-    def one_agent_is_stuck(self, error):
+    def test_agent_that_cannot_be_ended_keeps_its_lock(self):
         class Stuck:
-            pid, returncode = 0, None
-            def poll(self): return None
-            def kill(self):
-                if error: raise error
-            def wait(self, t=None): raise bell.subprocess.TimeoutExpired("x", t)
-        b = self.bell(names=("codex", "other")); b.running["codex"] = (Stuck(), 0); run = bell.subprocess.run
-        bell.subprocess.run = lambda *a, **k: None; pg = getattr(os, "killpg", None); os.killpg = lambda *a: None
-        try: b.reap()
+            pid, waits = 0, []
+            def __init__(self, *a, **k): pass
+            def kill(self): raise PermissionError(5, "Access is denied")
+            def wait(self, t=None):
+                self.waits.append(t)
+                if t is not None: raise subprocess.TimeoutExpired("x", t)
+                assert bell.hold(lock) is None  # not ended yet: nobody else may start
+        def refuse(*a, **k): raise PermissionError(5, "Access is denied")
+        lock = os.path.join(self.dir, "l"); real = bell.subprocess; pg = getattr(os, "killpg", None)
+        fake = type("S", (), {k: getattr(real, k) for k in ("DEVNULL", "TimeoutExpired", "SubprocessError")}); fake.Popen = Stuck; fake.run = refuse
+        bell.subprocess = fake; os.killpg = refuse
+        try:
+            with contextlib.redirect_stdout(io.StringIO()): self.assertEqual(bell.guard(lock, "0.001", ["x"]), bell.OVER)
         finally:
-            bell.subprocess.run = run
+            bell.subprocess = real
             if pg: os.killpg = pg
             else: del os.killpg
-        self.assertEqual(b.running["codex"][1], float("inf"))
-        self.task("a"); self.task("b", to="other"); b.look()
-        self.assertIsInstance(b.running["codex"][0], Stuck); self.assertIn("other", b.running)
-        del b.running["codex"]; self.finish(b)
+        self.assertEqual(Stuck.waits[-1], None)
+
+    def cli(self, code, *mode, **cfg):
+        path = os.path.join(self.dir, "c.json"); minutes = cfg.pop("minutes", 1)
+        pathlib.Path(path).write_text(json.dumps({"every": 1, **cfg, "agents": {"codex": {"command": [sys.executable, "-c", code], "minutes": minutes}}}))
+        return subprocess.Popen([sys.executable, bell.__file__, path, *mode], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+
+    def until(self, true):
+        end = time.time() + 15
+        while not true():
+            self.assertLess(time.time(), end); time.sleep(0.05)
+
+    def test_time_limit_and_one_run_at_a_time_outlive_a_bell_that_was_killed(self):
+        self.task("a"); mark = os.path.join(self.dir, "started")
+        b = self.cli(f"import time;open({mark!r},'a').write('x');time.sleep(60)", minutes=0.08)
+        self.until(lambda: os.path.exists(mark)); b.kill(); b.communicate()
+        self.sql("UPDATE tasks SET updated_at='2'"); again = self.bell(); again.look()
+        self.assertEqual(again.running, {}); self.assertIn("still working", self.lines[-1])
+        t = time.time(); self.until(lambda: not again.busy("codex")); self.assertLess(time.time() - t, 12)
+        again.look(); self.assertIn("codex", again.running); self.finish(again)
+
+    def test_second_bell_ends_and_the_counts_stay(self):
+        self.task("a"); first = self.cli("import time;time.sleep(3)", max_per_hour=2); state = os.path.join(self.dir, "c.json.state")
+        self.until(lambda: os.path.exists(state)); before = pathlib.Path(state).read_text()
+        out, _ = self.cli("pass", "--once", max_per_hour=2).communicate(timeout=20); self.assertIn("another bell", out)
+        self.assertEqual(json.loads(before)["codex"]["starts"], json.loads(pathlib.Path(state).read_text())["codex"]["starts"])
+        pathlib.Path(self.dir, "c.json.stop").touch(); out, _ = first.communicate(timeout=20); self.assertIn("stopped", out)
 
     def test_check_says_in_one_line_that_the_board_cannot_be_read(self):
         path = os.path.join(self.dir, "c.json"); pathlib.Path(path).write_text(json.dumps({"agents": {"codex": {"command": [sys.executable]}}}))

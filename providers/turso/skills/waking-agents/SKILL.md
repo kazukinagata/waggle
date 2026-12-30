@@ -16,7 +16,7 @@ task only posts it: they need not know what the receiver is or how it starts.
 
 - **Posting is the call.** The `Ready` row is the message, so there is no second message that can get lost.
 - **Taking the task is the answer.** The bell only reads the board. An agent that was woken takes the task itself, and
-  two bells at once cause at most a wasted start.
+  bells on two computers cause at most a wasted start. On one computer, a second bell with the same file ends at once.
 - **Each agent is registered once**, by the person whose computer starts it.
 
 ## Register the Agents
@@ -76,6 +76,9 @@ python $bell waggle-bell.json --check
 2. `--once` looks once and waits for the agents it woke. Use it for a trial, or from a scheduler.
 3. Without a flag it runs until it is stopped, with Ctrl+C or by creating `waggle-bell.json.stop`. It does not start by
    itself after a restart of the computer. Tell the user both.
+
+Each agent runs beside a small guard that ends it at its time limit. When the bell itself is killed, the agent goes on and
+so does its limit; a new bell does not start it a second time meanwhile.
 
 The counts are kept in `waggle-bell.json.state`, so they also hold for a scheduler. Delete that file to start over.
 
