@@ -281,12 +281,11 @@ WHERE id = '<task_id>' AND status = 'In Review' AND issuer = '<your_name>'
 RETURNING id;
 ```
 
-- It does not hold, or a `Blocked` task can go on with an answer you have: send it back with what is missing. When its
-  `context` already has three lines that begin with `Sent back` and a time, do not: leave it as it is and tell the user what still
-  does not hold. Every round costs another run of the receiver, and nobody else will stop it.
+- It does not hold, or a `Blocked` task can go on with an answer you have: send it back with what is missing. When the reasons in its
+  `context` show that sending it back does not help, leave it as it is and tell the user what still does not hold.
 
 ```sql
-UPDATE tasks SET status = 'Ready', context = coalesce(context, '') || char(10) || 'Sent back ' || strftime('%Y-%m-%dT%H:%M:%SZ', 'now') || ': ' || replace(new.txt, char(10), char(10) || '  '), error_message = '', updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+UPDATE tasks SET status = 'Ready', context = coalesce(context, '') || char(10) || new.txt, error_message = '', updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
 FROM (SELECT '<what to change, or the answer>' AS txt) AS new
 WHERE id = '<task_id>' AND status IN ('In Review','Blocked') AND issuer = '<your_name>' AND instr(new.txt, '???') = 0
 RETURNING id;
