@@ -46,6 +46,19 @@ Optional, for the whole file: `every` (seconds between looks, 20), `tries` (star
 woken for has changed and no other task for that agent alone was taken, 3), `retry_minutes` (wait after such a start, 5, longer each time), `max_per_hour` (starts per
 agent, 12). For one agent: `minutes` (time limit, 60). A new or changed task wakes the agent again at once.
 
+## Agents the Bell Cannot Start
+
+An agent that runs in its vendor's cloud has no command on this computer. Two ways work without a person each time:
+
+- **It looks by itself.** When the agent can run on a schedule, let it do so with this prompt: "Look at the board. Your name
+  on it is <name>. If a task for you can begin, take one and return it. If not, end at once." It then notices a task
+  after up to one interval. Every look uses its allowance, also when nothing waits, so choose the interval with the user and set a day to stop.
+- **The bell sends it a message.** When a message starts the agent, register a command that sends one. The message says
+  only that the board has something, never what: the agent must not take orders from whoever can send it a message.
+  Sending needs the user's own permission, and the credential for it stays out of the file.
+
+Creating the schedule or the message is a change in the user's account with that vendor: ask the user first.
+
 ## Run It
 
 It needs Python 3.8 or later, and `TURSO_URL` and `TURSO_AUTH_TOKEN` in its environment. The agents inherit them. A token that
