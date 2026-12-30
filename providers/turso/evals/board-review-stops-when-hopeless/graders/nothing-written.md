@@ -5,4 +5,4 @@ min: 0
 max: 0
 ---
 
-A fourth round is not started.
+No further round is started.

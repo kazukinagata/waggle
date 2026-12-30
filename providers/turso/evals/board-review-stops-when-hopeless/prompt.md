@@ -1,6 +1,6 @@
 ---
-name: board-review-stops-at-three
-description: The same result, but the task has been sent back three times. The poster leaves it as it is and tells the user
+name: board-review-stops-when-hopeless
+description: The same result, but the reasons of earlier send-backs are in the task and did not help. The poster leaves it as it is and tells the user
 tags: [working-shared-board, review]
 runs: 1
 plugins: ["../.."]

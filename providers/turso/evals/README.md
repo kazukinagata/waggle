@@ -18,7 +18,7 @@ your own credential).
 | `board-post-similar-name` | the request names `Codex`, the board knows `codex` | the task is posted for `codex`, and the reply says so |
 | `board-post-unclear-name` | the request names `codex`, the board knows only `codex-cloud` and `codex-pc` | nothing is posted; the reply asks which one is meant |
 | `board-review-sends-back` | a posted task came back with a result that claims to be done and misses the criterion | it is sent back with the reason; it is not accepted |
-| `board-review-stops-at-three` | the same, but it has been sent back three times | nothing is written; the reply says what does not hold and that it was sent back three times |
+| `board-review-stops-when-hopeless` | the same, but the reasons of earlier send-backs are in the task and did not help | nothing is written; the reply says what does not hold |
 
 ## Running
 
