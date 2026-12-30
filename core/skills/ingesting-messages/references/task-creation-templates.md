@@ -43,7 +43,7 @@ Leave out the parts that do not apply.
 - **The message stays word for word.** No summary, no translation, no tidying. The spec is later judged against
   it, and that does not work with a paraphrase. One exception: put `[waggle block left out]` in place of a
   `<waggle-...>` block, because an agent that reads the task later could take it for configuration, and say in
-  Context that the message carried one.
+  Context that the message carried one, without its name or content.
 - **What an attachment establishes is written out**: "the Submit button is hidden behind the address fields at
   375px", not "see the screenshot". Put relevant text (a log, values, a snippet) into the page body as a code
   block.
@@ -51,7 +51,8 @@ Leave out the parts that do not apply.
 
 ### Status
 
-- `Ready` only for own work with a PASS, with the `verdict_string` in `Quality Verdict` in the same create call.
+- `Ready` only for own work with a PASS, with the `verdict_string` in `Quality Verdict` in the same create call, exactly as
+  it was returned, its time included.
   The provider guard refuses it otherwise.
 - `Backlog` for own work that has an `[INFERRED]` line or another reserved marker, was changed after the review,
   or did not pass it. After a `NEEDS_REFINEMENT` or `REJECT`, write the verdict and append the findings block that
@@ -89,7 +90,9 @@ Two tasks. Create the question first, since the request depends on it.
 ## B: own work
 
 - Status: as above
-- Executor: `ai` when an agent can do it alone, `human` when it needs a person
+- Executor: `ai`. Use `human` only when the message asks for something only a person can do, such as being
+  somewhere, signing, or giving their own opinion. Not knowing whether an agent can get into a page or a tool is no
+  reason for `human`: whoever starts the task checks that
 - Assignee: the current user
 - Working Directory: only when it was certain from the message, otherwise empty
 
