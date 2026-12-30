@@ -112,8 +112,26 @@ class BellTest(unittest.TestCase):
 
     def test_time_limit_and_hourly_limit(self):
         self.task("a"); b = self.bell("import time;time.sleep(60)", max_per_hour=1); b.look()
-        p, _ = b.running["codex"]; b.running["codex"] = (p, 0); b.reap(); self.assertEqual(b.running, {})
+        p, _ = b.running["codex"]; b.running["codex"] = (p, 0); t = time.time(); b.reap(); self.assertEqual(b.running, {})
+        self.assertLess(time.time() - t, 20)  # ended, not waited for
         self.task("b"); b.look(); self.assertEqual(b.running, {})
+
+    def test_agent_that_cannot_be_ended_does_not_stop_the_bell(self):
+        class Stuck:
+            pid, returncode = 0, None
+            def poll(self): return None
+            def kill(self): pass
+            def wait(self, t=None): raise bell.subprocess.TimeoutExpired("x", t)
+        b = self.bell(names=("codex", "other")); b.running["codex"] = (Stuck(), 0); run = bell.subprocess.run
+        bell.subprocess.run = lambda *a, **k: None; pg = getattr(os, "killpg", None); os.killpg = lambda *a: None
+        try: b.reap()
+        finally:
+            bell.subprocess.run = run
+            if pg: os.killpg = pg
+            else: del os.killpg
+        self.task("a"); self.task("b", to="other"); b.look()
+        self.assertIsInstance(b.running["codex"][0], Stuck); self.assertIn("other", b.running)
+        del b.running["codex"]; self.finish(b)
 
     def test_token_is_hidden_in_messages(self):
         self.bell().log("x secret-token y"); self.assertNotIn("secret-token", self.lines[0])

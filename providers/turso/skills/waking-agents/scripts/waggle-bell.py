@@ -113,15 +113,30 @@ class Bell:
         self.running[name] = (p, time.time() + 60 * a.get("minutes", 60))
         self.log(f"woke {name} ({len(todo)} waiting; {next(iter(todo.values()))})")
 
+    @staticmethod
+    def gone(p):
+        try:
+            p.wait(5)
+            return True
+        except subprocess.TimeoutExpired:
+            return False
+
     def reap(self):
         for name, (p, end) in list(self.running.items()):
             if p.poll() is None and time.time() > end:
                 self.log(f"{name} is over its time limit, ending it")
-                if os.name == "nt":
-                    subprocess.run(["taskkill", "/T", "/F", "/PID", str(p.pid)], capture_output=True)
-                else:
-                    os.killpg(p.pid, 9)
-                p.wait()
+                try:
+                    if os.name == "nt":
+                        subprocess.run(["taskkill", "/T", "/F", "/PID", str(p.pid)], capture_output=True, timeout=10)
+                    else:
+                        os.killpg(p.pid, 9)
+                except (OSError, subprocess.SubprocessError):
+                    pass
+                if not self.gone(p):  # the whole tree could not be ended: at least the process that was started
+                    p.kill()
+                    if not self.gone(p):  # never wait for it here: the other agents need the bell
+                        self.log(f"{name} could not be ended (process {p.pid}); it is not started again until it is gone")
+                        self.running[name] = (p, float("inf"))
             if p.poll() is not None:
                 self.log(f"{name} ended, exit code {p.returncode}")
                 del self.running[name]
