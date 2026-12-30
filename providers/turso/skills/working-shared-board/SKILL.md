@@ -262,7 +262,7 @@ skill); otherwise somebody has to tell it to check the board.
 When you are asked to check the board, look here too, after your own tasks:
 
 ```sql
-SELECT id, title, status, acceptance_criteria, agent_output, error_message, context FROM tasks
+SELECT id, title, status, acceptance_criteria, agent_output, error_message, context, updated_at FROM tasks
 WHERE issuer = '<your_name>' AND executor IN ('ai','cli','claude-code','claude-desktop','cowork') AND status IN ('In Review','Blocked')
 ORDER BY status = 'Blocked', updated_at LIMIT 20 OFFSET 0;
 ```
@@ -277,7 +277,7 @@ not a check. If a person has to approve it, leave it as it is and tell the user.
 
 ```sql
 UPDATE tasks SET status = 'Done', updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
-WHERE id = '<task_id>' AND status = 'In Review' AND issuer = '<your_name>'
+WHERE id = '<task_id>' AND status = 'In Review' AND issuer = '<your_name>' AND updated_at = '<updated_at you read>'
 RETURNING id;
 ```
 
@@ -287,8 +287,11 @@ RETURNING id;
 ```sql
 UPDATE tasks SET status = 'Ready', context = coalesce(context, '') || char(10) || new.txt, error_message = '', updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
 FROM (SELECT '<what to change, or the answer>' AS txt) AS new
-WHERE id = '<task_id>' AND status IN ('In Review','Blocked') AND issuer = '<your_name>' AND instr(new.txt, '???') = 0
+WHERE id = '<task_id>' AND status IN ('In Review','Blocked') AND issuer = '<your_name>' AND updated_at = '<updated_at you read>' AND instr(new.txt, '???') = 0
 RETURNING id;
 ```
 
 - You do not have the answer: ask the user. Do not make one up to get the task moving.
+
+None changed: another session under your name has dealt with it since, and the result may be a different one now, or, for a
+text you sent, its letters were turned into `???`. Read the list again and judge what is there.
