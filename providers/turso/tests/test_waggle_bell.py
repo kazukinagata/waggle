@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Tests for waggle-bell.py: a real SQLite board behind a local HTTP server, and small programs as agents."""
-import contextlib, io, subprocess, http.server, importlib.util, json, os, pathlib, sqlite3, sys, tempfile, threading, time, unittest
+import contextlib, io, subprocess, http.server, importlib.util, json, os, pathlib, re, sqlite3, sys, tempfile, threading, time, unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 spec = importlib.util.spec_from_file_location("bell", os.path.join(HERE, "../skills/waking-agents/scripts/waggle-bell.py"))
@@ -37,7 +37,7 @@ class BellTest(unittest.TestCase):
     def setUp(self):
         global DB
         self.tmp = tempfile.TemporaryDirectory(); self.dir = self.tmp.name; DB = os.path.join(self.dir, "b.db")
-        self.sql("CREATE TABLE tasks (id TEXT PRIMARY KEY, title TEXT, status TEXT, executor TEXT DEFAULT 'ai', assignee TEXT DEFAULT '[]', issuer TEXT, lease_until TEXT, dispatched_at TEXT, updated_at TEXT DEFAULT '1')")
+        self.sql("CREATE TABLE tasks (id TEXT PRIMARY KEY, title TEXT, status TEXT, executor TEXT DEFAULT 'ai', assignee TEXT DEFAULT '[]', issuer TEXT, claimed_by TEXT, lease_until TEXT, dispatched_at TEXT, updated_at TEXT DEFAULT '1')")
         self.sql("CREATE TABLE task_dependencies (task_id TEXT, blocked_by_id TEXT)")
         self.lines = []
 
@@ -179,6 +179,27 @@ class BellTest(unittest.TestCase):
         self.sql("DROP TABLE tasks"); out = io.StringIO()
         with contextlib.redirect_stdout(out): code = bell.main(["x", path, "--check"])
         self.assertEqual(code, 1); self.assertRegex(out.getvalue(), r"^\S+ could not read the board: .*no such table.*\n$")
+
+    def test_check_shows_a_held_task_and_the_bell_wakes_nobody_for_it(self):
+        path = os.path.join(self.dir, "c.json"); pathlib.Path(path).write_text(json.dumps({"agents": {"codex": {"command": [sys.executable]}, "codex-2": {"command": [sys.executable]}}}))
+        self.task("l", "In Progress", lease_until="2999-01-01T00:00:00Z"); self.task("n", "In Progress"); self.task("h", "In Progress", executor="human")
+        self.task("e", "In Progress", lease_until="2000-01-01T00:00:00Z"); out = io.StringIO()
+        with contextlib.redirect_stdout(out): self.assertEqual(bell.main(["x", path, "--check"]), 0)
+        self.assertEqual(out.getvalue().splitlines(), ["codex: 1 waiting, 2 held", "  take: T e", "  held until 2999-01-01T00:00:00Z: T l (l)", "  held, no end given: T n (n)", "codex-2: 0 waiting"])
+        self.sql("DELETE FROM tasks WHERE id='e'"); b = self.bell(); b.look(); self.assertEqual(b.running, {})
+
+    def test_giving_back_a_task_needs_the_claim_and_the_lease_that_were_seen(self):
+        text = pathlib.Path(HERE, "../skills/working-shared-board/SKILL.md").read_text(encoding="utf-8")
+        sql = re.search(r"UPDATE tasks SET status = 'Ready', claimed_by = NULL.*?RETURNING id;", text, re.S).group()
+        def give_back(tid, claim, lease):
+            q = sql.replace("<task_id>", tid).replace("<claimed_by you read>", claim).replace("<lease_until you read>", lease)
+            c = sqlite3.connect(DB); n = len(c.execute(q).fetchall()); c.commit(); c.close(); return n
+        lease = "2999-01-01T00:00:00Z"; self.task("a", "In Progress", claimed_by="c1", lease_until=lease)
+        self.assertEqual(give_back("a", "c2", lease), 0)  # taken by somebody else since
+        self.assertEqual(give_back("a", "c1", "2999-01-01T04:00:00Z"), 0)  # renewed since: the holder is at work
+        self.task("d", "In Review", claimed_by="c1", lease_until=lease); self.assertEqual(give_back("d", "c1", lease), 0)
+        self.assertEqual(bell.waiting(["codex"])["codex"], {}); self.assertEqual(give_back("a", "c1", lease), 1)
+        self.assertEqual(list(bell.waiting(["codex"])["codex"].values()), ["take: T a"]); self.assertEqual(give_back("a", "c1", lease), 0)
 
     def test_token_is_hidden_in_messages(self):
         self.bell().log("x secret-token y"); self.assertNotIn("secret-token", self.lines[0])

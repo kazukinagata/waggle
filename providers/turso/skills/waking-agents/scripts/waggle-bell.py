@@ -6,7 +6,7 @@ in a local file, with the command that starts it. Needs Python 3.8+, TURSO_URL a
 
     python waggle-bell.py waggle-bell.json           look every few seconds until stopped
     python waggle-bell.py waggle-bell.json --once    look once, wake who has work, wait for them, and end
-    python waggle-bell.py waggle-bell.json --check   show what waits for whom and why, start nothing
+    python waggle-bell.py waggle-bell.json --check   show what waits for whom and why, and what is held; start nothing
 
 Stop it with Ctrl+C or by creating the file <config>.stop. An agent that is working is left to finish.
 One bell at a time works with a file: a second one would undo the first one's counts, and says so and ends.
@@ -24,7 +24,11 @@ UNION ALL
 SELECT 'answer', id, title, updated_at FROM tasks
 WHERE issuer = '{name}' AND executor IN {ai} AND status IN ('In Review','Blocked')
 UNION ALL
-SELECT 'taken', '', '', max(dispatched_at) FROM tasks WHERE replace(assignee, ' ', '') = '["{name}"]'"""
+SELECT 'taken', '', '', max(dispatched_at) FROM tasks WHERE replace(assignee, ' ', '') = '["{name}"]'
+UNION ALL
+SELECT 'held', id, title, lease_until FROM tasks
+WHERE executor IN {ai} AND instr(assignee, '"{name}"') > 0
+  AND status = 'In Progress' AND coalesce(datetime(lease_until) >= datetime('now'), 1)"""
 
 
 def hold(path):
@@ -101,10 +105,12 @@ def load(path):
     return cfg
 
 
-def waiting(names, taken=None):
+def waiting(names, taken=None, held=None):
     """What each agent has to do now: {name: {key: title}}. The key changes when the task changes.
     When a dict is passed as taken, it gets the time at which a task for that agent alone was last taken: who took a task
-    with several assignees is not on the board, and one agent's work must not count for another."""
+    with several assignees is not on the board, and one agent's work must not count for another.
+    When a dict is passed as held, it gets what nobody can take now because an agent holds it. That is never a reason to
+    wake anyone, and the board does not know whether the holder still works."""
     url = os.environ["TURSO_URL"].replace("libsql://", "https://", 1).rstrip("/") + "/v2/pipeline"
     reqs = [{"type": "execute", "stmt": {"sql": SQL.format(ai=AI, name=n)}} for n in names]
     req = urllib.request.Request(url, json.dumps({"requests": reqs + [{"type": "close"}]}).encode(),
@@ -116,9 +122,11 @@ def waiting(names, taken=None):
         if res["type"] != "ok":
             raise RuntimeError(res["error"].get("message", "SQL error"))
         rows = [[c.get("value") for c in row] for row in res["response"]["result"]["rows"]]
-        found[name] = {f"{kind} {tid} {changed}": f"{kind}: {title}" for kind, tid, title, changed in rows if kind != "taken"}
+        found[name] = {f"{kind} {tid} {changed}": f"{kind}: {title}" for kind, tid, title, changed in rows if kind in ("take", "answer")}
         if taken is not None:
             taken[name] = next(changed for kind, _, _, changed in rows if kind == "taken")
+        if held is not None:
+            held[name] = [("held until " + until if until else "held, no end given") + f": {title} ({tid})" for kind, tid, title, until in rows if kind == "held"]
     return found
 
 
@@ -244,12 +252,14 @@ def main(argv):
     bell, mode, stop, broken = Bell(cfg, argv[1]), (argv[2] if len(argv) > 2 else ""), argv[1] + ".stop", None
     if mode == "--check":
         try:
-            found = waiting(list(cfg["agents"]), bell.taken)
+            held = {}
+            found = waiting(list(cfg["agents"]), bell.taken, held)
         except Exception as e:
             bell.log(f"could not read the board: {type(e).__name__}: {e}"); return 1
         for name, todo in found.items():
             why = bell.why_not(name, todo) if todo else None
-            print(f"{name}: {len(todo)} waiting" + (f"; {why}" if why else "") + "".join("\n  " + t for t in todo.values()))
+            print(f"{name}: {len(todo)} waiting" + (f", {len(held[name])} held" if held[name] else "") + (f"; {why}" if why else "")
+                  + "".join("\n  " + t for t in [*todo.values(), *held[name]]))
         return 0
     held = hold(argv[1] + ".lock")
     if not held:
