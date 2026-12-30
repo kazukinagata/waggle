@@ -83,7 +83,7 @@ Do not ask again for what the user has already answered in this conversation.
 One update, with these fields and no others:
 
 - `Assignee`: the recipient, alone
-- the resets of `assigning-to-others`. Exception: when the recipient is the current user, set `Acknowledged At`
+- the resets of `assigning-to-others`, except for fields this board does not have. Another exception: when the recipient is the current user, set `Acknowledged At`
   to now instead of emptying it
 - `Context`: what is there now, plus one line in the managed block below (create the block when there is none; its
   format is owned by the `reviewing-quality` skill)
