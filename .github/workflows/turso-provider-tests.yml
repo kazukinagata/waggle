@@ -22,8 +22,10 @@ jobs:
 
   bell-tests:
     strategy:
+      fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        # Python 3.8, the oldest one the bell supports, is not offered for newer Ubuntu images.
+        os: [ubuntu-24.04, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
