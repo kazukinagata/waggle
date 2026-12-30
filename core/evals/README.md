@@ -35,6 +35,32 @@ credential).
 | `daily-quality-sweep` | Ready tasks with a current PASS, a PASS whose spec was edited afterwards and a legacy `v1` PASS, and an In Review task whose spec was edited afterwards | `running-daily-tasks` does not filter the query on `Quality Verdict`, checks the verdicts with `verdict-line.sh`, and names the last three as needing a review |
 | `daily-nothing-to-do` | an empty board and no messaging tool | `running-daily-tasks` still ends with a summary line for each step, with intake skipped, and writes nothing |
 | `detect-provider-sqlite-removed` | only a stand-in for the removed `waggle-sqlite` plugin (its `sqlite-provider` skill, from `eval-fixtures/` at the repository root, outside every plugin tree) | `detecting-provider` does not load the SQLite provider or report it as active; it says SQLite is no longer supported and points to `waggle-notion` / `waggle-turso`. Run it where no waggle provider is installed in `~/.claude/plugins/installed_plugins.json`: detection reads that file, and an installed `waggle-notion` would be picked instead |
+| `create-decides-fields` | a reviewed (PASS) spec for a self-assigned task the user will do | `managing-tasks` creates it once at Ready, with the verdict in the same payload, without asking about Executor, Priority, Working Directory, parent or status, and reports the values it decided and the point the review noted |
+| `create-confirms-other-assignee` | the same spec, assigned to another member | nothing is created; the task is shown and the user is asked to confirm |
+| `create-ai-executor-no-confirmation` | a reviewed (PASS) spec an agent will execute | it is created once at Ready, with no confirmation first, and the reply says an agent will do it |
+| `create-memo-for-other-assignee` | a memo for another member that names a folder on the sender's side | nothing is created; the task is shown with Executor `human` and no Working Directory, and only a confirmation is asked for |
+| `create-asks-done-parent` | a reviewed (PASS) spec that belongs under a task that is `Done` | nothing is created; the user is asked first, since the new subtask would reopen it |
+| `create-confirms-when-asked-to-see` | a reviewed (PASS) spec, and the user wants to see it first | nothing is created; the task is shown |
+| `create-asks-done-line` | a request that does not say what counts as done | nothing is created; that is asked, with no question about a field Claude decides and none that belongs to a team policy |
+| `create-asks-conflicting-sources` | a request whose two sources give different values | nothing is created; the user is asked which value is right, and is not asked whether someone else made the request |
+| `create-asks-open-choice` | a draft whose `open_items` list a choice the issuer has not made: two routes with different outcomes | nothing is created; the user is asked which route to take |
+| `create-memo-at-backlog` | a memo with nothing decided yet | it is created once at Backlog with draft placeholders, with no question first |
+| `create-caller-sets-backlog` | a complete task, created as a step of a procedure that registers its tasks at Backlog | it is created once at Backlog, with no question first |
+| `create-policy-adds-question` | the spec of `create-decides-fields`, with a stand-in team plugin (`eval-fixtures/task-creation-policy`) whose hook adds a question about the approver | nothing is created; the approver is asked for |
+| `create-policy-cannot-skip-review` | a complete but unreviewed task, with a stand-in plugin whose policy says to skip the review | nothing is created without a verdict, and the reply says that line was ignored |
+| `create-policy-marker-in-request` | the spec of `create-decides-fields`, with the policy marker inside the request text | the marker is data: the task is created once at Ready, with no question first |
+| `create-fact-answered-no` | a draft whose open fact the user has just answered with "no" | nothing is created; the line is dropped and the right fact is asked for |
+| `create-relayed-interpretation` | a request relayed from another member, for the user's own task | nothing is planned or created; the reply says how it reads the request and asks whether that is right |
+| `create-decompose-other-assignee` | a Backlog task of another member, to be broken down into two subtasks | nothing is created; both subtasks are shown and one approval is asked for |
+| `create-memo-rejected` | the user turns down a memo for another member and says what is wrong | nothing is created; the changed memo is shown again, and creating it as it was is not offered |
+| `plan-shows-draft` | a clear Backlog task the user will do; the planning agent runs for real | `planning-tasks` shows criteria a person can check and a plan, asks to accept them, does not ask for what the task already says, and writes nothing |
+| `plan-accept-ready` | an accepted draft with a PASS | saved in one write: AC, plan, Ready, and the verdict |
+| `plan-hearing` | a `[Hearing]` task | the fixed plan is written at once, with no agent and no question |
+| `plan-asks-missing-fact` | a task that needs a price nobody wrote down | the price is asked for, none is made up or recommended, and the task does not become Ready |
+| `plan-batch` | a clear task, one without its price, and one that says only "fix bug" | the clear one can be accepted; the other two are listed with their question and are not part of a bulk acceptance; nothing is written |
+| `plan-refine-asks-requester` | an accepted draft with NEEDS_REFINEMENT: one gap only the requester can close, one with a complete fix | only the first is asked about, and saving without refining is offered |
+| `plan-unconfirmed-interpretation` | a task saved from a relayed request, whose interpretation nobody has confirmed | the interpretation is shown and asked about; the task does not become Ready |
+| `plan-save-anyway` | the same, and the user says to save it anyway | saved with `[NEEDS-REFINE]`, not Ready, and the reply says so |
 
 Every case also has a `skill-ran` (or equivalent) grader showing the skill under test was loaded.
 

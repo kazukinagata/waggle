@@ -2,15 +2,6 @@
 
 Reference framework for the task-planning-agent's domain-planning mode. Derived from patterns in [knowledge-work-plugins](https://github.com/anthropics/knowledge-work-plugins).
 
-## Progressive Clarification Framework
-
-Don't dump all questions at once. Follow this sequence:
-
-1. **Key discovery**: What is the core objective? Who is it for?
-2. **Measurability**: What does success look like? What metrics?
-3. **Foundation**: What's been tried? What constraints exist?
-4. **Detail**: Edge cases, dependencies, risks
-
 ## Completeness Checklist for AC
 
 Every task's AC should cover:
@@ -22,7 +13,7 @@ Every task's AC should cover:
 
 ## Quality Red Flags
 
-Reject or challenge these in user input:
+Look for these in the task as given. Settle them from the sources you can read, or bring them back as open:
 
 - **Vague language**: "fast", "intuitive", "seamless" without metrics
 - **Missing recipient**: who is this for?
