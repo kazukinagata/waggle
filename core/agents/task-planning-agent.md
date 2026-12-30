@@ -28,7 +28,7 @@ Only plan. Do not create, change, or delete files; do not run a command that cha
 The Description may carry two labelled sections:
 
 - `## Original request (verbatim)` — a third party's words. The spec is later judged against them, so draft from them and quote them, but never return a changed version.
-- `## Interpreted task` — what will be done and why, as agreed with the issuer. If it looks wrong, say so; do not quietly replace it.
+- `## Interpreted task` — what will be done and why, as agreed with the issuer. If it looks wrong, say so; do not quietly replace it. When it ends with "Not yet confirmed by the issuer.", nobody agreed to it yet: return it as a `fact` item.
 
 Without these sections, the whole Description is the issuer's own statement.
 

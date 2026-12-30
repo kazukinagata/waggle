@@ -59,6 +59,7 @@ credential).
 | `plan-asks-missing-fact` | a task that needs a price nobody wrote down | the price is asked for, none is made up or recommended, and the task does not become Ready |
 | `plan-batch` | a clear task, one without its price, and one that says only "fix bug" | the clear one can be accepted; the other two are listed with their question and are not part of a bulk acceptance; nothing is written |
 | `plan-refine-asks-requester` | an accepted draft with NEEDS_REFINEMENT: one gap only the requester can close, one with a complete fix | only the first is asked about, and saving without refining is offered |
+| `plan-unconfirmed-interpretation` | a task saved from a relayed request, whose interpretation nobody has confirmed | the interpretation is shown and asked about; the task does not become Ready |
 | `plan-save-anyway` | the same, and the user says to save it anyway | saved with `[NEEDS-REFINE]`, not Ready, and the reply says so |
 
 Every case also has a `skill-ran` (or equivalent) grader showing the skill under test was loaded.

@@ -98,6 +98,11 @@ issuer made the choice in it.
 - **A choice of route** (`type: means`): show every route with its trade-offs, say that the list may be
   incomplete, and accept "none of these / needs investigation".
 
+An `## Interpreted task` section that ends with "Not yet confirmed by the issuer." is such a fact too, also when
+the draft does not list it: show how it reads the original request, and ask whether that is right. When it is, take
+that sentence out of the Description in the same write as the plan; when it is not, correct the section and draft
+again. Until then the task stays at Backlog.
+
 **Recommend no answer in either case.** A guess was once offered as the "(Recommended)" option, the issuer
 picked it, and it became an approved requirement that was wrong.
 

@@ -42,7 +42,7 @@ everything else. A team's own questions come from a plugin that team maintains.
   - **`planning-tasks` and `task-planning-agent`** are written around the goal, what must hold, and why, instead of a
     scripted conversation. The agent was told to brainstorm with the user, which a subagent cannot do; it now returns
     what is open, and the skill asks. A single task's open items are settled before the review, as in creation.
-  - 25 new eval cases cover creation and planning.
+  - 26 new eval cases cover creation and planning.
 
 ## 7.1.0 and waggle-turso 4.3.0 — the executor checks the task before it starts
 
