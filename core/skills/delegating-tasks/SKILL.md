@@ -54,6 +54,9 @@ Resolve the recipient through the `looking-up-members` skill, unless it is the c
 | a team | say that a task needs one person, show the members, and ask which one |
 | nobody | say so and ask for another name or an email address |
 
+While it is open which task or which person is meant, ask only that and stop: the check below is for a handover
+that can take place.
+
 ## 2. Check Whether It Can Be Handed Over As Is
 
 Invoke the `assigning-to-others` skill. It defines which fields are reset and runs the quality check, which
