@@ -63,7 +63,7 @@ Outside promotion, do not re-review a task only because its perspective is not c
 
 ### Deferred-write contract (creation-time callers)
 
-When `live` mode is invoked for a task that has not been created yet (`managing-tasks` planning-assisted creation, `ingesting-messages` Phase A.5), Steps 6's provider writes are impossible. Instead:
+When `live` mode is invoked for a task that has not been created yet (`managing-tasks` planning-assisted creation, drafts of `ingesting-messages`), Steps 6's provider writes are impossible. Instead:
 
 - Return the `verdict_string` **and** the rendered findings block (see `references/cache-format.md` § Findings Block Format) to the caller, which holds both in memory and includes them in the eventual create payload (`Quality Verdict` property + `Context` field respectively).
 
