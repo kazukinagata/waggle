@@ -117,10 +117,17 @@ class BellTest(unittest.TestCase):
         self.task("b"); b.look(); self.assertEqual(b.running, {})
 
     def test_agent_that_cannot_be_ended_does_not_stop_the_bell(self):
+        self.one_agent_is_stuck(None)
+
+    def test_agent_that_may_not_be_ended_does_not_stop_the_bell(self):
+        self.one_agent_is_stuck(PermissionError(5, "Access is denied"))
+
+    def one_agent_is_stuck(self, error):
         class Stuck:
             pid, returncode = 0, None
             def poll(self): return None
-            def kill(self): pass
+            def kill(self):
+                if error: raise error
             def wait(self, t=None): raise bell.subprocess.TimeoutExpired("x", t)
         b = self.bell(names=("codex", "other")); b.running["codex"] = (Stuck(), 0); run = bell.subprocess.run
         bell.subprocess.run = lambda *a, **k: None; pg = getattr(os, "killpg", None); os.killpg = lambda *a: None
@@ -129,6 +136,7 @@ class BellTest(unittest.TestCase):
             bell.subprocess.run = run
             if pg: os.killpg = pg
             else: del os.killpg
+        self.assertEqual(b.running["codex"][1], float("inf"))
         self.task("a"); self.task("b", to="other"); b.look()
         self.assertIsInstance(b.running["codex"][0], Stuck); self.assertIn("other", b.running)
         del b.running["codex"]; self.finish(b)

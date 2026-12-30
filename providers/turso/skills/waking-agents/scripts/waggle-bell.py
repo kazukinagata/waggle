@@ -127,13 +127,16 @@ class Bell:
                 self.log(f"{name} is over its time limit, ending it")
                 try:
                     if os.name == "nt":
-                        subprocess.run(["taskkill", "/T", "/F", "/PID", str(p.pid)], capture_output=True, timeout=10)
+                        subprocess.run(["taskkill", "/T", "/F", "/PID", str(p.pid)], capture_output=True, timeout=10, check=True)
                     else:
                         os.killpg(p.pid, 9)
                 except (OSError, subprocess.SubprocessError):
-                    pass
+                    self.log(f"{name}: programs it started may still be running")
                 if not self.gone(p):  # the whole tree could not be ended: at least the process that was started
-                    p.kill()
+                    try:
+                        p.kill()
+                    except OSError:
+                        pass
                     if not self.gone(p):  # never wait for it here: the other agents need the bell
                         self.log(f"{name} could not be ended (process {p.pid}); it is not started again until it is gone")
                         self.running[name] = (p, float("inf"))

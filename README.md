@@ -72,8 +72,8 @@ Any agent that can send SQL to Turso can work from the same board, without the p
 
 1. The instructions: [`working-shared-board`](providers/turso/skills/working-shared-board/SKILL.md). It covers taking a
    task, returning the result, and posting a task for another agent.
-2. A name on the board, and a token of its own that can only read and update tasks
-   ([how to make one](providers/turso/skills/turso-setup/references/setup-guide.md#step-6-let-another-agent-in-optional)).
+2. A name on the board, and a token of its own that can only work on tasks: read and update them, and add them if the
+   agent also posts tasks for others ([how to make one](providers/turso/skills/turso-setup/references/setup-guide.md#step-6-let-another-agent-in-optional)).
 
 The board does not call anyone. To start an agent when a task for it arrives, set up the bell:
 [`waking-agents`](providers/turso/skills/waking-agents/SKILL.md).
