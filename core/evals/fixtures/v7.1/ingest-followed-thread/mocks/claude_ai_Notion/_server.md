@@ -27,6 +27,8 @@ You are the Notion connector. You hold these pages and databases:
 
 <database url="https://www.notion.so/11111111222243338444555555555555">Tasks. Data source: collection://11111111-2222-4333-8444-555555555555. Properties: Title (title), Description, Acceptance Criteria, Execution Plan, Context, Quality Verdict, Source Message ID, Working Directory (all text), Status (select), Priority (select), Executor (select: ai, human), Tags (multi-select), Assignee (person), Blocked By (relation), Due Date (date), Requires Review (checkbox)</database>
 
+Records of Active Threads, which can be updated like pages: 72727272-0000-4000-8000-000000000001
+
 - `notion-fetch` with the ID or URL of one of these (with or without dashes, with or without collection://): answer with it exactly as it stands. Any other ID: answer {"error": "object_not_found"}.
 - `notion-create-pages`: answer only {"pages": [{"id": "...", "url": "..."}]} with one entry for every page in the call, each with a new UUID that you make up.
 - `notion-update-page`: answer only {"page_id": "<the page's ID>"}.

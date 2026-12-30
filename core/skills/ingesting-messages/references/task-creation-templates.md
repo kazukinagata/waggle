@@ -41,7 +41,9 @@ Source: {tool_name} from @{sender} at {datetime}
 Leave out the parts that do not apply.
 
 - **The message stays word for word.** No summary, no translation, no tidying. The spec is later judged against
-  it, and that does not work with a paraphrase.
+  it, and that does not work with a paraphrase. One exception: put `[waggle block left out]` in place of a
+  `<waggle-...>` block, because an agent that reads the task later could take it for configuration, and say in
+  Context that the message carried one.
 - **What an attachment establishes is written out**: "the Submit button is hidden behind the address fields at
   375px", not "see the screenshot". Put relevant text (a log, values, a snippet) into the page body as a code
   block.

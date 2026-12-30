@@ -230,7 +230,7 @@ Applied at intake (`ingesting-messages` Phase A) only. Classifies whether an inc
 | `calendar-like` | Recurring meeting / pure attendance; should not be a task. Advisory only |
 | `info-only` | FYI / handled / single-fact message; should not be a task. Advisory only |
 
-**Waggle never silently discards user-created items.** Layer 0 surfaces a suggestion in the intake confirmation table; the user always has the final say via `[Create as task] / [Convert to note] / [Discard]`. Items chosen as `[Create as task]` are tagged `worthiness:calendar-like` or `worthiness:info-only` and skip Layer 1/2 for the rest of their lifecycle.
+**Waggle never silently discards user-created items.** Layer 0 surfaces a suggestion in the intake confirmation list, or names the item in the summary of an unattended run; the user always has the final say via `[Create as task] / [Discard]`. Items chosen as `[Create as task]` are tagged `worthiness:calendar-like` or `worthiness:info-only` and skip Layer 1/2 for the rest of their lifecycle.
 
 ### Layer 1: Structural checks (deterministic)
 

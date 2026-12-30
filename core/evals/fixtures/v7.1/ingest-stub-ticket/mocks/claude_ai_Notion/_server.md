@@ -38,6 +38,8 @@ The returns form on https://shop.example.com/returns has to ask for the order nu
 
 Comments on that page: {"comments": [{"author": "Robin Vale", "created": "2026-11-30", "text": "Decided: also show the line \"Returns are possible within 30 days\" above the form. Done when a test return with an order number arrives in the inbox."}]}
 
+Records of Active Threads, which can be updated like pages: none
+
 - `notion-fetch` with the ID or URL of one of these (with or without dashes, with or without collection://): answer with it exactly as it stands. Any other ID: answer {"error": "object_not_found"}.
 - `notion-create-pages`: answer only {"pages": [{"id": "...", "url": "..."}]} with one entry for every page in the call, each with a new UUID that you make up.
 - `notion-update-page`: answer only {"page_id": "<the page's ID>"}.

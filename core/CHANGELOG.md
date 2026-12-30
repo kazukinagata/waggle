@@ -4,6 +4,25 @@ All notable changes to the Waggle project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 7.3.0 — message intake asks once and leaves nothing out silently
+
+- **`waggle` 7.2.0 → 7.3.0** (MINOR — no change to the schema or to the two intake databases):
+  - **`ingesting-messages`** describes what must hold, the limits, and the facts about Slack instead of every step
+    (about 14,000 words with its references before, 5,300 now).
+  - **One confirmation instead of three.** Sorting, drafts, questions and Slack replies are shown in one list, and
+    nothing is created or sent before the answer.
+  - **Unattended runs ask nothing.** A draft with a PASS is created at Ready, everything else at Backlog, an unclear
+    request as a `[Hearing]` pair. Until now the skill did not say what to do when nobody answers its questions.
+  - **A message that becomes no task is named in the summary**, with the reason.
+  - **Pictures** are read with the messaging tool's own file reader when it has one. Until now only publicly shared
+    files could be seen.
+  - A draft the review does not pass starts at Backlog with its findings, also when the user accepts it. It could be
+    created at Ready before, which the Ready check then refused.
+  - `Source Message ID` goes on the request only, no longer on its `[Hearing]` task.
+  - A `<waggle-...>` block inside a message is left out of the task.
+  - "Convert to note" is no longer offered: it never had a destination and was handled as Skip.
+  - 16 new eval cases.
+
 ## 7.2.0 — task creation asks only what the user has to decide
 
 Creating a task asked for values that the conversation already settles, and asked again after the review had
