@@ -1,0 +1,38 @@
+{
+  "tools": [
+    {
+      "name": "slack_search_users",
+      "description": "Finds Slack users by name or email.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "query"
+        ],
+        "properties": {
+          "query": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "name": "slack_send_message",
+      "description": "Sends a message to a channel or a user.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "channel_id",
+          "message"
+        ],
+        "properties": {
+          "channel_id": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  ]
+}

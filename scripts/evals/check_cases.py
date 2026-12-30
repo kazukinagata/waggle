@@ -3,10 +3,10 @@
 
 For each plugin in common.EVAL_PLUGINS (or the roots given with --repo):
   - every invariants/<case>/graders/*.md parses and has a known grader type
-  - every case has at least one positive grader showing the skill ran
-    (`type: tool_used`, `tool: Skill`, `min` >= 1)
+  - every case has at least one positive grader showing the skill, or the plugin agent, under test ran
+    (`type: tool_used`, `tool: Skill` or `Agent`, `min` >= 1)
   - every invariant has a fixture in some fixtures/vX.Y/, and every fixture has an invariant
-  - every fixture's prompt.md names the case, and carries exactly one tag that is a skill name
+  - every fixture's prompt.md names the case, and carries exactly one tag that is a skill or agent name
   - every fixture's `plugins:` paths resolve from <plugin>/eval-build/<case>/
   - every changes.tsv row has a known kind and points to an id that exists now or in a committed baseline
 Exit 1 with one line per problem.
@@ -33,6 +33,10 @@ def skill_names(repo):
     return names
 
 
+def agent_names(repo):
+    return {os.path.basename(p)[:-3] for p in glob.glob(os.path.join(repo, "core", "agents", "*.md"))}
+
+
 def baseline_ids(repo):
     ids = set()
     for path in glob.glob(os.path.join(repo, "evals", "baselines", "*.json")):
@@ -47,7 +51,7 @@ def baseline_ids(repo):
 
 def check(repo):
     problems = []
-    skills = skill_names(repo)
+    skills, agents = skill_names(repo), agent_names(repo)
     known_ids = baseline_ids(repo)
     for plugin in common.EVAL_PLUGINS:
         evals = os.path.join(repo, plugin, "evals")
@@ -71,12 +75,12 @@ def check(repo):
                     continue
                 if meta.get("type") not in GRADER_TYPES:
                     problems.append(f"{gid}: unknown grader type {meta.get('type')!r}")
-                if meta.get("type") == "tool_used" and meta.get("tool") == "Skill" and int(meta.get("min", 0) or 0) >= 1:
+                if meta.get("type") == "tool_used" and meta.get("tool") in ("Skill", "Agent") and int(meta.get("min", 0) or 0) >= 1:
                     positive.append(meta.get("input_match") or "")
             positives[case] = positive
             if graders and not positive:
                 problems.append(f"{plugin}/{case}: no positive grader that the skill ran "
-                                "(type: tool_used, tool: Skill, min >= 1)")
+                                "(type: tool_used, tool: Skill or Agent, min >= 1)")
             known_ids.add(f"{plugin}/{case}")
             if not any(os.path.isfile(os.path.join(evals, "fixtures", v, case, "prompt.md"))
                        for v in common.fixture_versions(evals)):
@@ -105,14 +109,14 @@ def check(repo):
                 if meta.get("name") != case:
                     problems.append(f"{where}: prompt.md name is {meta.get('name')!r}, expected {case!r}")
                 tags = meta.get("tags") or []
-                skill_tags = [t for t in tags if t in skills]
+                skill_tags = [t for t in tags if t in skills or t in agents]
                 if len(skill_tags) != 1:
-                    problems.append(f"{where}: needs exactly one tag naming the skill under test, found {skill_tags}")
+                    problems.append(f"{where}: needs exactly one tag naming the skill or agent under test, found {skill_tags}")
                 elif positives.get(case) and not any(
-                        p and re.search(p, json.dumps({"skill": name}))
+                        p and re.search(p, json.dumps({"subagent_type" if skill_tags[0] in agents else "skill": name}))
                         for p in positives[case]
                         for name in (skill_tags[0], f"plugin:{skill_tags[0]}")):
-                    problems.append(f"{where}: no positive Skill grader's input_match matches the tagged skill "
+                    problems.append(f"{where}: no positive grader's input_match matches the tagged skill or agent "
                                     f"{skill_tags[0]!r}")
                 build_case_dir = os.path.join(repo, plugin, common.BUILD_DIR, case)
                 for p in meta.get("plugins") or []:
