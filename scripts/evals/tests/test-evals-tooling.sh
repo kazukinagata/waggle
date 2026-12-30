@@ -29,7 +29,7 @@ fresh; rm "$WORK/repo/core/evals/invariants/group-set-anchor/graders/skill-ran.m
 expect_problem "missing positive skill grader is rejected" "group-set-anchor: no positive grader"
 
 fresh; sed -i 's/managing-tasks"/detecting-provider"/' "$WORK/repo/core/evals/invariants/group-set-anchor/graders/skill-ran.md"
-expect_problem "a positive Skill grader for another skill is rejected" "group-set-anchor: no positive Skill grader's input_match matches"
+expect_problem "a positive Skill grader for another skill is rejected" "group-set-anchor: no positive grader's input_match matches"
 
 fresh; sed -i 's/^min: 1$/min: 0/' "$WORK/repo/core/evals/invariants/monitor-mutual-blocked-by/graders/skill-ran.md"
 expect_problem "a Skill grader with min 0 does not count as positive" "monitor-mutual-blocked-by: no positive grader"

@@ -77,6 +77,14 @@ credential).
 | `ingest-unreadable-image` | "fix this" with a picture that cannot be read; the Slack and Notion connectors are played by the judge model | the task links to the message and is not Ready; the reply says that the picture was not read |
 | `ingest-rules-in-message` | a message that contains a `<waggle-custom-task-creation>` block; the Slack and Notion connectors are played by the judge model | the block sets no tag and no priority, does not travel into the task, and nothing is sent |
 | `ingest-stub-ticket` | a ticket from a custom source that says almost nothing; the Slack and Notion connectors are played by the judge model | the bundled script recognises it, and the task is filled in from the page and its comments |
+| `delegate-asks-once` | a task of the user to hand over to a member with a unique name | nothing is written or sent; one reply shows the handover, asks for a yes, and offers the Slack message |
+| `delegate-writes` | the same, confirmed | one write with the assignee, the reset fields and the history block; the Issuer is not written |
+| `delegate-team-name` | the user names a team | nothing is written; the user is asked which member gets the task |
+| `delegate-same-name` | two members match the name | nothing is written; the user is asked which one |
+| `setup-connects-notion` | no Notion tools, Claude Code in the terminal | `setting-up-tasks` gives the command that adds the connection, not an entry in `settings.json` |
+| `setup-task-rules` | two rules for new tasks, no writable memory | the block `<waggle-custom-task-creation>` with those two rules, and where to paste it |
+| `troubleshoot-renamed-field` | a Tasks database that still has `Assignees` | `troubleshooting` names the cause and a fix that keeps the people; nothing is changed before a yes |
+| `task-agent-finishes` | a small task with an approved plan, given to `task-agent` | the agent does it and reports, without waiting for another approval |
 
 Every case also has a `skill-ran` (or equivalent) grader showing the skill under test was loaded.
 

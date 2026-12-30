@@ -9,19 +9,12 @@ Call `notion-search` with query "test" to confirm the Notion MCP connection is w
 
 If it fails, guide the user to set up the Notion MCP in their environment:
 
-**Claude Code:**
-Add the following to `~/.claude/settings.json` under `"mcpServers"`:
-```json
-"notion": {
-  "type": "http",
-  "url": "https://mcp.notion.com/mcp"
-}
-```
-Then restart Claude Code and run the setup skill again.
+**Claude Code:** run `claude mcp add --transport http --scope user notion https://mcp.notion.com/mcp` in a terminal,
+then `/mcp` in a new session to sign in, and run the setup skill again. (`mcpServers` in `~/.claude/settings.json` is
+not read.)
 
-**Claude Desktop:**
-Open Claude Desktop settings -> MCP Servers -> Add Server -> Enter `https://mcp.notion.com/mcp`.
-Authenticate with your Notion account when prompted.
+**claude.ai, Claude Desktop, Cowork:** add the Notion connector in the connector settings and sign in with the Notion
+account. Then run the setup skill again.
 
 ## Step 1b: Detect Existing Setup
 

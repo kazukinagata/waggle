@@ -2,3 +2,4 @@
 #   <case> or <case>/<grader>	<changed|removed>	<version that changes it>	<why>
 # scripts/evals/compare.py treats a difference as a regression unless a row covers it.
 exec-previous-perspective/offers-previous	changed	7.1.0	The numbered task may also be shown as a table row, which the skill has always allowed
+exec-reachable-tasks/checked-folder	changed	7.3.1	The same check in a loop over a variable failed it

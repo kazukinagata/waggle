@@ -10,9 +10,10 @@ description: >
 user-invocable: true
 ---
 
-# Waggle — Task Delegate
+# Waggle — Hand a Task Over
 
-Delegates a task to another organization member. Changes Assignee to the recipient and appends delegation history to Context.
+Goal: another member of the organization becomes responsible for the task and can start with what is written on
+it. The recipient has none of this conversation, and works with other folders, other tools and perhaps no agent.
 
 ## Output Discipline
 
@@ -29,55 +30,63 @@ Emit user-facing text only when it changes something for the user:
   the gaps behind it — it explains why a task lands at a different status than expected)
 - the final result summary
 
-## Step 1: Session Bootstrap
+## What Has to Hold
 
-Invoke the `bootstrap-session` skill to establish the active provider and current user.
-Skip if `active_provider` and `current_user` are already set in this conversation.
-Also invoke the `looking-up-members` skill to resolve `org_members` (needed for recipient lookup).
+- **Exactly one person** becomes the Assignee, never a team and never a guess between two names.
+- **The user has agreed to the handover** before anything is written: it changes what another person has to do.
+- **Nobody is messaged without the user's yes.**
+- **The Issuer stays.** It says who asked for the task, not who does it. Leave it out of the update payload.
+- What the sender wrote in `Context` stays as it is.
 
-## Step 2: Identify the Task
+## 1. Find the Task and the Person
 
-If the user did not specify a task clearly:
-- Use AskUserQuestion to ask for the task title or ID.
-- Search Tasks DB for matching tasks; if multiple match, present a short list and ask the user to confirm.
+Invoke the `bootstrap-session` skill, unless `active_provider` and `current_user` are already set in this
+conversation.
 
-## Step 3: Identify the Recipient
+Find the task the user means. When several match, show a short list and ask.
 
-1. Invoke the `looking-up-members` skill.
-2. Run member lookup with the recipient name/email the user provided.
-3. Handle results:
-   - 0 matches → inform the user and ask for a different name or email.
-   - 1 match → confirm: "Delegate to {recipient.name}?"
-   - 2–5 matches → present the list and ask the user to select one.
-   - Team name match (lookup returns `teamMatch: true`): inform "'{query}' is a team name. Assignee must be exactly 1 person. Which member of {teamName} should this be delegated to?" and present the team's member list for selection.
+Resolve the recipient through the `looking-up-members` skill, unless it is the current user:
 
-## Step 3b: Content Quality Check (v2.8.0+: live cache-aware Reviewer)
+| Result | Do |
+|---|---|
+| one person | go on |
+| several people | show them and ask which one |
+| a team | say that a task needs one person, show the members, and ask which one |
+| nobody | say so and ask for another name or an email address |
 
-Delegation is a low-frequency, high-impact action — handing work to someone else. v2.8.0 strengthens this step to catch tasks that bypassed the quality gates (e.g., Notion UI direct edits) before they reach the recipient.
+While it is open which task or which person is meant, ask only that and stop: the check below is for a handover
+that can take place.
 
-Invoke the `assigning-to-others` skill at the field-reset point in Step 4. That skill now performs a **live, cache-aware** Reviewer check via `reviewing-quality`:
+## 2. Check Whether It Can Be Handed Over As Is
 
-- Cache hit + PASS → delegation proceeds silently (99% of the case, no LLM wait).
-- Cache hit + NEEDS_REFINEMENT / REJECT → surface gaps; ask `[Refine via /planning-tasks] [Delegate anyway]`.
-- Cache miss → **live Reviewer invocation** (~10–20s). delegation is rare enough that this latency is acceptable. After the Reviewer returns, branch on its verdict the same way.
+Invoke the `assigning-to-others` skill. It defines which fields are reset and runs the quality check, which
+catches tasks that were edited by hand in the data store. Its result never forbids the handover: a gap is often
+closed by exactly the person who gets the task. Keep what it finds for the one question below instead of
+asking about it separately.
 
-Legacy non-LLM checks (kept as fast pre-checks):
-- If Acceptance Criteria is empty or under 20 characters: still prompt the user.
-- If Description is empty: still prompt the user.
+## 3. Ask Once
 
-These remain non-blocking suggestions; the user can override with `[Delegate anyway]`. When the task carries an unresolved reserved marker (`[DRAFT-AC]` / `[DRAFT-EP]` / `[NEEDS-REFINE]` / `[INFERRED]`), the prompt must state that delegation proceeds but Ready remains blocked until the marker is resolved — handing the task to whoever can answer is often how it gets resolved, so the delegation itself is not the problem.
+Show the handover and ask for everything in one question:
 
-## Step 4: Update the Task
+- the task, and the full name of the recipient
+- what the check found, if anything: the gaps with their suggested fixes, empty criteria or description, and
+  `[DRAFT-AC]` / `[DRAFT-EP]` / `[NEEDS-REFINE]` / `[INFERRED]` markers. With such a marker, say that the task can
+  be handed over but cannot become Ready until it is resolved. Offer to refine the task first with the
+  `planning-tasks` skill.
+- whether to tell the recipient on Slack, only when a Slack tool that can send is available and the recipient is
+  someone else
 
-Apply the following field updates (other fields remain unchanged).
-**`Issuer` is preserved** (not modified) — it tracks the original task creator, not the current assignee. Under v2.8.1+ this is enforced at the provider boundary (Notion's `created_by` column is read-only; the Turso Update Task template does not include `issuer`). Skills do not need to take any action to preserve Issuer; just refrain from passing it in update payloads.
+Do not ask again for what the user has already answered in this conversation.
 
-1. Set `Assignee` to `[recipient]`.
-2. Invoke the `assigning-to-others` skill and apply the field resets it defines (this clears `Acknowledged At` among other fields).
-3. **Self-delegation exception**: If `recipient.id == current_user.id`, set `Acknowledged At` to the current ISO 8601 timestamp (no acknowledgment needed for self-assigned tasks).
-4. Append delegation history to `Context` (see format below).
+## 4. Write
 
-Append format for the `Context` field — inside the **Delegation History** managed block (format owned by `reviewing-quality`'s reference documentation), creating the block if the task has none:
+One update, with these fields and no others:
+
+- `Assignee`: the recipient, alone
+- the resets of `assigning-to-others`, except for fields this board does not have. Another exception: when the recipient is the current user, set `Acknowledged At`
+  to now instead of emptying it
+- `Context`: what is there now, plus one line in the managed block below (create the block when there is none; its
+  format is owned by the `reviewing-quality` skill)
 
 ```
 --- Waggle Delegation History ---
@@ -85,42 +94,25 @@ Append format for the `Context` field — inside the **Delegation History** mana
 --- End Waggle Delegation History ---
 ```
 
-**Do not append a bare line.** `Context` is part of the review-input hash (v4.0.0), and machine-written blocks are stripped from it before hashing; a bare line is not, so it would enter the hash. Concretely: the pre-assignment quality gate above reviews the task and obtains a `PASS`, and a bare append would make that verdict stale the instant it is stored — the next cache-only dispatch would reject the task that was just delegated. Reviewing after the append would fix the hash but cost the cache-hit path that keeps assignment silent in the common case.
+The line must stand inside the block. `Context` is part of what the quality verdict is computed over, and only
+managed blocks are left out of that. A bare line would make the task's PASS invalid at once, and the task could no
+longer be dispatched. A bare `Delegated from ...` line from before v4.0.0 moves into the block; leave any line alone
+that you cannot tell for sure is one of these, because the issuer writes in `Context` too.
 
-A task delegated before v4.0.0 carries a bare `Delegated from ...` line. Move it into the block when you append to that task, and leave anything you cannot confidently identify as delegation history where it is — `Context` is where the issuer writes, and mis-claiming their prose as machine output is worse than a stale-looking line.
+`Status` stays, unless the user wants the recipient to sort the task anew (`Backlog`).
 
-(Optional) Confirm with the user and reset Status to `Backlog` (suggests re-triage).
+## 5. Tell the Recipient
 
-## Step 5: Opt-in Slack Notification
+Only after the user's yes, and only after the write succeeded: find the recipient on Slack by email, or by name when
+there is no email. No match, or more than one: do not send, and say so. Otherwise send one direct message:
 
-After updating the task, offer to notify the recipient via Slack DM.
-
-**Skip this step if**: the recipient is the current user (self-delegation).
-
-1. Use AskUserQuestion: "Send a Slack DM to @{recipient.name} about this delegation? [Yes / No]"
-2. If **No** (or equivalent): skip to Step 6.
-3. If **Yes**:
-   a. Check that Slack MCP tools are available (`slack_send_message`, `slack_search_users`).
-      - If not available: inform "Slack MCP is not configured. Skipping notification." and proceed to Step 6.
-   b. Resolve the recipient's Slack user ID using `slack_search_users` with the recipient's name or email.
-      - If no match found: inform "Could not find {recipient.name} on Slack. Skipping notification." and proceed to Step 6.
-   c. Send a DM via `slack_send_message`:
-      ```
-      You've been assigned a task: "{task title}"
-      Priority: {priority}
-      From: @{current_user.name}
-      ```
-   d. Report: "Slack notification sent to @{recipient.name}."
-
-## Step 6: Completion Message
-
-Report:
 ```
-Delegation complete: "{task title}" → @{recipient.name}
-Delegation history has been appended to Context.
-The recipient will see this task when they run managing-tasks (my tasks).
+You've been assigned a task: "{task title}"
+Priority: {priority}
+From: @{current_user.name}
 ```
 
-## Field Constraints for Delegated Tasks
+## 6. Report
 
-Invoke the `assigning-to-others` skill for the canonical field reset rules applied when assigning to another person.
+One or two lines: which task went to whom, and whether the recipient was told. When nobody was told, say that the
+recipient sees the task the next time they ask waggle for their tasks.
