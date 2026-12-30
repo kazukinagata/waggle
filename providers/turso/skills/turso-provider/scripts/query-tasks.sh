@@ -35,6 +35,12 @@ fi
 # Execute via Turso API
 RESPONSE=$("$SCRIPT_DIR/turso-exec.sh" "$SQL")
 
+# A refused statement comes back as HTTP 200 with a result of type "error"
+if ! jq -e '.results[0].type == "ok"' <<<"$RESPONSE" >/dev/null; then
+  echo "Error: query failed: $(jq -r '.results[0].error.message // "unknown"' <<<"$RESPONSE")" >&2
+  exit 1
+fi
+
 # Parse Turso pipeline response into waggle JSON format
 # Turso returns: {"results": [{"response": {"type": "execute", "result": {"cols": [...], "rows": [...]}}}]}
 echo "$RESPONSE" | jq '
