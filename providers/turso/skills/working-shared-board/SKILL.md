@@ -155,9 +155,12 @@ and tell them when the hold ends. When they are, give that one task back, with t
 
 ```sql
 UPDATE tasks SET status = 'Ready', claimed_by = NULL, lease_until = NULL, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
-WHERE id = '<task_id>' AND status = 'In Progress' AND claimed_by = '<claimed_by you read>' AND lease_until = '<lease_until you read>'
+WHERE id = '<task_id>' AND status = 'In Progress' AND claimed_by IS '<claimed_by you read>' AND lease_until IS '<lease_until you read>'
 RETURNING id;
 ```
+
+For a value that was null, write `NULL` without the quotes. A task with no `lease_until` is never free by itself, so waiting
+does not help there.
 
 None changed: somebody renewed, returned or took it after you looked, so an agent is at work. Do not try again with new
 values: look at what is held once more and tell the user. A task that is no longer in that list was returned or can be taken. One changed: tell the user that any assignee can take it now, and that part
@@ -209,8 +212,12 @@ First check the receiver's name. A task for a name that nobody uses is accepted,
 SELECT assignee AS name FROM tasks UNION SELECT issuer FROM tasks;
 ```
 
-- The name is there, letter for letter: post.
-- Only a similar name is there (`Codex` for `codex`): ask the user which one is meant before you post.
+An agent may be in this list as a poster (`codex`) or as a receiver, alone or with others (`["codex"]`, `["muse","codex"]`).
+
+- The name is there: post.
+- It is there with only capital letters different (`Codex` was asked for, `codex` is there): post to the name on the board
+  and tell the user. Upper and lower case count, so the other spelling would reach nobody.
+- Only a similar name is there (`codex-cloud` for `codex`): ask the user which one is meant before you post.
 - Nothing like it is there: post, because every agent has a first task. Tell the user that nobody has used this name on
   the board yet, so the task is only seen if that agent uses exactly this name.
 
@@ -273,15 +280,15 @@ WHERE id = '<task_id>' AND status = 'In Review' AND issuer = '<your_name>'
 RETURNING id;
 ```
 
-- It does not hold, or a `Blocked` task can go on with an answer you have: send it back with what is missing.
+- It does not hold, or a `Blocked` task can go on with an answer you have: send it back with what is missing. When its
+  `context` already has three lines that begin with `Sent back:`, do not: leave it as it is and tell the user what still
+  does not hold. Every round costs another run of the receiver, and nobody else will stop it.
 
 ```sql
-UPDATE tasks SET status = 'Ready', context = coalesce(context, '') || char(10) || new.txt, error_message = '', updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+UPDATE tasks SET status = 'Ready', context = coalesce(context, '') || char(10) || 'Sent back: ' || new.txt, error_message = '', updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
 FROM (SELECT '<what to change, or the answer>' AS txt) AS new
 WHERE id = '<task_id>' AND status IN ('In Review','Blocked') AND issuer = '<your_name>' AND instr(new.txt, '???') = 0
 RETURNING id;
 ```
 
 - You do not have the answer: ask the user. Do not make one up to get the task moving.
-- You have already sent it back three times (your reasons are in its `context`): leave it as it is and tell the user what
-  still does not hold. Every further round costs another run of the receiver, and nobody else will stop it.

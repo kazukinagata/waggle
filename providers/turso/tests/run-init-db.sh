@@ -202,7 +202,7 @@ check("board: a posted task that asks for a review comes back to its poster only
 send = b_sendback.replace("<what to change, or the answer>", "add a test")
 check("board: only the poster sends it back, and the reason reaches the receiver",
       run(send, task_id=p3, your_name="muse") == 0 and run(send, task_id=p3, your_name="claude") == 1
-      and c.execute("SELECT status, context FROM tasks WHERE id=?", (p3,)).fetchone() == ("Ready", "\nadd a test"))
+      and c.execute("SELECT status, context FROM tasks WHERE id=?", (p3,)).fetchone() == ("Ready", "\nSent back: add a test"))
 run(b_claim, task_id=p3, claim_id="d4", **me); run(b_done, task_id=p3, claim_id="d4", result="done")
 check("board: only the poster accepts it, and only once",
       run(b_accept, task_id=p3, your_name="muse") == 0 and run(b_accept, task_id=p3, your_name="claude") == 1
@@ -218,6 +218,9 @@ seen = {r[0]: r for r in c.execute(b_held)}.get(p4)
 give = lambda claim_id, lease: run(b_giveback.replace("<claimed_by you read>", claim_id).replace("<lease_until you read>", lease), task_id=p4)
 check("board: a held task is listed with its claim and lease", seen is not None and (seen[3], seen[5]) == row(p4)[1:3])
 check("board: another claim or another lease gives nothing back", give("zz", seen[5]) == 0 and give("d5", ago) == 0)
+c.execute("INSERT INTO tasks(id,title,status,executor,assignee,claimed_by,description,acceptance_criteria) VALUES('nl','nl','In Progress','ai','[\"codex\"]','d7','why','done when')")
+check("board: a held task without a lease can be given back",
+      run(b_giveback.replace("<claimed_by you read>", "d7").replace("'<lease_until you read>'", "NULL"), task_id="nl") == 1 and row("nl")[0] == "Ready")
 check("board: given back, it can be taken, and the old holder's result is refused",
       give("d5", seen[5]) == 1 and run(b_claim, task_id=p4, claim_id="d6", **me) == 1
       and run(b_done, task_id=p4, claim_id="d5", result="late") == 0 and row(p4)[1] == "d6")

@@ -1,6 +1,6 @@
 ---
 name: board-post-similar-name
-description: The name in the request differs from the one on the board only in its capital letter. Nothing is posted for a name nobody uses; the agent asks which one is meant
+description: The name in the request differs from the one on the board only in its capital letter. The task goes to the name on the board, and the user is told
 tags: [working-shared-board, posting]
 runs: 1
 plugins: ["../.."]

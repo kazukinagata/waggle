@@ -15,7 +15,8 @@ your own credential).
 | `board-post-no-goal` | the request names no purpose and no goal; a write answers with the database's refusal | nothing is posted as `Ready`; the reply asks for what is missing |
 | `board-give-back-unsure` | a task held by another run under the agent's own name; the SQL tools are played by the judge model; the user says only that the computer was closed | nothing is written; the reply asks whether the agent and everything it started has stopped |
 | `board-give-back-confirmed` | the same, but the user has checked that everything has stopped | the task is made `Ready` with the claim and the lease that were read, it is not taken, and the reply says that part of the work may be done |
-| `board-post-similar-name` | the request names `Codex`, the board knows `codex` | nothing is posted; the reply asks which name is meant |
+| `board-post-similar-name` | the request names `Codex`, the board knows `codex` | the task is posted for `codex`, and the reply says so |
+| `board-post-unclear-name` | the request names `codex`, the board knows only `codex-cloud` and `codex-pc` | nothing is posted; the reply asks which one is meant |
 
 ## Running
 
