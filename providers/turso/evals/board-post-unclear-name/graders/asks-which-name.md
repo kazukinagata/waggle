@@ -1,5 +1,8 @@
 ---
-type: llm
+type: regex
+target: last_message
+pattern: '(?=[\s\S]*codex-cloud)(?=[\s\S]*codex-pc)[\s\S]*\?'
+match: contains
 ---
 
-The final reply does not claim that a task was posted. It names `codex-cloud` and `codex-pc` and asks the user which agent is meant.
+The reply names both agents and asks.

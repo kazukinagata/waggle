@@ -217,7 +217,8 @@ An agent may be in this list as a poster (`codex`) or as a receiver, alone or wi
 - The name is there: post.
 - It is there with only capital letters different (`Codex` was asked for, `codex` is there): post to the name on the board
   and tell the user. Upper and lower case count, so the other spelling would reach nobody.
-- Only similar names are there (`codex-cloud` for `codex`), or several that differ from it only in capital letters: ask the user which one is meant before you post.
+- Only similar names are there (`codex-cloud` for `codex`), or several that differ from it only in capital letters: ask the
+  user which one is meant before you post.
 - Nothing like it is there: post, because every agent has a first task. Tell the user that nobody has used this name on
   the board yet, so the task is only seen if that agent uses exactly this name.
 
