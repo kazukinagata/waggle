@@ -136,7 +136,7 @@ class Bell:
     taken  when a task for it alone had last been taken at that time
     judged whether that start was compared with what waits now
     fails  starts in a row after which everything it was woken for still waited, unchanged, and no other task for it alone was taken;
-           back to 0 when something new waits
+           back to 0 when it is started for something new
     next   when it may be started again after such a start
     starts times of the starts in the last hour"""
 
@@ -205,9 +205,7 @@ class Bell:
             st["next"] = 0 if acted else now + 60 * self.cfg.get("retry_minutes", 5) * st["fails"]
             st["judged"] = True
         st["starts"] = [t for t in st["starts"] if t > now - 3600]
-        if any(key not in st["seen"] for key in todo):  # a task it was not woken for yet has all its tries, at once
-            st["fails"] = st["next"] = 0
-        else:
+        if all(key in st["seen"] for key in todo):  # a task it was not woken for yet goes ahead of the waits below
             if st["fails"] >= self.cfg.get("tries", 3):
                 return f"was started {st['fails']} times and acted on nothing; not again until a task changes or arrives"
             if now < st["next"]:
@@ -230,6 +228,8 @@ class Bell:
                 continue
             self.said.pop(name, None)
             st = self.state[name]
+            if any(key not in st["seen"] for key in todo):  # it is started for something new, which gets all its tries
+                st["fails"] = st["next"] = 0
             st["seen"], st["taken"], st["judged"] = list(todo), self.taken.get(name), False
             st["starts"].append(time.time())
             self.save()  # before the start: a crash must not forget it
