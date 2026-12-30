@@ -4,6 +4,24 @@ All notable changes to the Waggle project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 7.3.1 — handing over, setup and troubleshooting say what has to hold
+
+The remaining step-by-step skills now give the goal, the limits and how to check, and leave the way to the agent.
+
+- **`waggle` 7.3.0 → 7.3.1** (PATCH — no change to the schema, the verdict format, or any command):
+  - `delegating-tasks` asks once: the recipient, what the quality check found, and the Slack message are one question
+    instead of up to three. What gets written is unchanged.
+  - `setting-up-tasks` gives the way that connects Notion in Claude Code (`claude mcp add`). It used to name
+    `~/.claude/settings.json`, which Claude Code does not read for MCP servers. It also starts the provider's setup
+    itself instead of asking the user to do so.
+  - `troubleshooting` starts from the symptom, works for every provider, and changes nothing without a yes.
+  - `looking-up-members` resolves the member list itself when the caller has not.
+  - The `task-agent` agent no longer waits for a plan approval that nobody could give, and has the same limits on
+    pushes and other outside actions as the dispatch prompt.
+  - 8 new eval cases; two graders that failed right answers are fixed.
+- **`waggle-notion` 5.1.1 → 5.1.2** (PATCH): the same correction of the connection steps. The guide for an Issuer column
+  from before v2.8.1 moved to a file that is read only when it is needed.
+
 ## 7.3.0 — message intake asks once and leaves nothing out silently
 
 - **`waggle` 7.2.0 → 7.3.0** (MINOR — no change to the schema or to the two intake databases):

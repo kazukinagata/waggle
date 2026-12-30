@@ -12,7 +12,8 @@ user-invocable: true
 
 # Waggle — Troubleshooting
 
-Diagnoses common issues and guides the user through resolution.
+Goal: find the cause of what the user sees, show how you know it, and repair it with their agreement. A plausible
+guess is not a diagnosis: look at the data that would prove or disprove it before you name it.
 
 ## Output Discipline
 
@@ -31,78 +32,40 @@ Emit user-facing text only when it changes something for the user:
 Diagnostic findings (provider, schema, config state) are this skill's outcome — report
 them in the diagnosis, not as step-by-step narration while checking.
 
-## Step 1: Session Bootstrap
+## Limits
 
-Invoke the `bootstrap-session` skill to establish the active provider and current user.
-Skip if `active_provider` and `current_user` are already set in this conversation.
+- Reading needs no permission. **Every change to the schema, the settings or a task needs the user's yes first**,
+  even one that waggle repairs by itself elsewhere: other people use the same board.
+- Never propose a fix that loses data without saying so. A field under an old name still holds its values, so
+  rename it; do not add an empty one beside it, and do not drop it.
+- Say what you could not check.
 
-## Step 2: Changelog Reference
+## Find the Cause
 
-Before diagnosing, check the changelog for recent breaking changes or known issues:
+Start from the symptom, not from a full inspection. When the user names none, ask for it, or check the schema.
 
-Read `${CLAUDE_PLUGIN_ROOT}/CHANGELOG.md` and identify:
-- Breaking changes in the current version that may require migration
-- New fields or renamed fields that may not exist in the user's database yet
+Invoke the `bootstrap-session` skill, unless `active_provider` and `current_user` are already set in this
+conversation. When that already fails, its error is the finding: explain it, and point to the `setting-up-tasks`
+skill when nothing is configured.
 
-Present a brief version summary:
-```
-Current Waggle version: {version from .claude-plugin/plugin.json}
-Latest changelog entry: v{version} — {date}
-```
+These are the places where the cause usually is:
 
-## Step 3: Schema Validation
+| Symptom | Look at |
+|---|---|
+| Anything that began with an update | `${CLAUDE_PLUGIN_ROOT}/CHANGELOG.md` (Read it): entries between the old version and the one in `${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json`, above all renamed fields and migration steps. Then the schema |
+| Errors on a read or write, missing values | The schema of the Tasks database, read with the active provider's own means, against the fields the provider skill expects: missing Core and Extended fields, old names (`Assignees` is now `Assignee`), missing options of Status or Executor |
+| Tasks that do not show up for a person | Whether `Assignee` exists under that name, is filled, and holds the same user ID as `current_user.id` |
+| A task that will not change its status | The errors and warnings of the `validating-fields` skill for the target status |
+| Messages that do not become tasks | Whether a messaging tool is available; whether the message already has an Intake Log entry; whether it is older than the lookback period; Active Threads that are `active` but were last checked over 7 days ago |
+| Settings, leftovers of older versions, slow or capped queries | The `health-checking` skill |
 
-Fetch the user's Tasks database schema using `notion-fetch` with `tasksDatabaseId` and compare against the expected schema in the active provider's SKILL.md.
+## Repair
 
-Check for:
-1. **Missing Core fields** — fields that should exist but don't
-2. **Missing Extended fields** — optional fields that skills expect
-3. **Renamed fields** — e.g., `Assignees` (old) vs `Assignee` (new)
-4. **Status enum mismatches** — missing options (e.g., Cancelled)
-5. **Executor enum mismatches** — unexpected or missing options
+Show the cause, the evidence and the fix, and ask. Use the provider skill's own repair statement or migration guide
+where it has one. After the yes, make the change and **look again at what the user complained about**: the repair is
+done when that works, not when the write succeeded.
 
-For each mismatch, propose the appropriate auto-repair DDL or manual fix.
+## Report
 
-## Step 4: Common Issues Checklist
-
-Run through these checks based on the user's reported symptom:
-
-### Ingesting not picking up messages
-1. Verify messaging MCP tools are available (Slack/Teams/Discord)
-2. Check Intake Log for duplicate entries
-3. Check Active Threads DB for stale threads (Status=active but Last Checked > 7 days ago)
-4. Verify lookback period is sufficient for the user's use case
-
-### Tasks not appearing for assignee
-1. Verify `Assignee` field is set (not empty) on the task
-2. Check if the field name matches the provider's expected name (`Assignee` vs `Assignees`)
-3. Verify the user ID in `Assignee` matches `current_user.id`
-
-### Validation errors on status transition
-1. Invoke the `validating-fields` skill with the task data and target status to get the full list of errors and warnings
-2. Check which fields are missing or invalid
-3. Guide the user to fill in required fields before retrying
-
-### Post-upgrade issues
-1. Read `${CLAUDE_PLUGIN_ROOT}/CHANGELOG.md` for the version the user upgraded to
-2. Check if migration steps were completed (e.g., column renames)
-3. Verify schema matches the new version's expectations
-
-## Step 5: Resolution
-
-For each identified issue:
-1. Explain what's wrong and why
-2. Propose a fix (auto-repair DDL, manual Notion edit, or config change)
-3. Execute the fix with user confirmation
-4. Verify the fix resolved the issue
-
-## Step 6: Summary
-
-Report:
-```
-[Troubleshooting Complete]
-Issues found: N
-  - {issue 1}: {status: fixed / needs manual action / not resolved}
-  - {issue 2}: ...
-Changelog reference: CHANGELOG.md (v{version})
-```
+Lead with the cause in one sentence. For each issue, say whether it is fixed, waits for the user, or is not
+solved, and name the changelog entry when a version change caused it.

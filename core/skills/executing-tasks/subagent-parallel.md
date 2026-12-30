@@ -63,9 +63,9 @@ groups run concurrently, each with its task's dispatch prompt. Launch a group's 
 its previous one returns.
 
 Use a subagent type that can edit files and run commands without asking for approval first
-(the general-purpose one), not `task-agent`: `task-agent` waits for a plan approval
-that this flow has no step for. The task's Execution Plan was approved when it became
-Ready, and the dispatch prompt carries it. After a launch succeeds, write
+(the general-purpose one), not `task-agent`: `task-agent` is limited to one model and 30
+turns. The task's Execution Plan was approved when it became Ready, and the dispatch prompt
+carries it. After a launch succeeds, write
 `subagent:<task-title-slug>` to the task's Session Reference (slug rules as in
 `separate-session-parallel.md`). If a launch fails, keep the claim and run that task in this session after the
 other groups' running subagents have returned, as the main flow's sequential fallback does. It
