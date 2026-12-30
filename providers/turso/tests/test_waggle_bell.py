@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Tests for waggle-bell.py: a real SQLite board behind a local HTTP server, and small programs as agents."""
-import http.server, importlib.util, json, os, pathlib, sqlite3, sys, tempfile, threading, time, unittest
+import contextlib, io, http.server, importlib.util, json, os, pathlib, sqlite3, sys, tempfile, threading, time, unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 spec = importlib.util.spec_from_file_location("bell", os.path.join(HERE, "../skills/waking-agents/scripts/waggle-bell.py"))
@@ -151,6 +151,12 @@ class BellTest(unittest.TestCase):
         self.task("a"); self.task("b", to="other"); b.look()
         self.assertIsInstance(b.running["codex"][0], Stuck); self.assertIn("other", b.running)
         del b.running["codex"]; self.finish(b)
+
+    def test_check_says_in_one_line_that_the_board_cannot_be_read(self):
+        path = os.path.join(self.dir, "c.json"); pathlib.Path(path).write_text(json.dumps({"agents": {"codex": {"command": [sys.executable]}}}))
+        self.sql("DROP TABLE tasks"); out = io.StringIO()
+        with contextlib.redirect_stdout(out): code = bell.main(["x", path, "--check"])
+        self.assertEqual(code, 1); self.assertRegex(out.getvalue(), r"^\S+ could not read the board: .*no such table.*\n$")
 
     def test_token_is_hidden_in_messages(self):
         self.bell().log("x secret-token y"); self.assertNotIn("secret-token", self.lines[0])

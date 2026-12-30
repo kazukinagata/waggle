@@ -206,7 +206,11 @@ def main(argv):
         print(f"Error in {argv[1]}: {e}", file=sys.stderr); return 1
     bell, mode, stop, broken = Bell(cfg, argv[1]), (argv[2] if len(argv) > 2 else ""), argv[1] + ".stop", None
     if mode == "--check":
-        for name, todo in waiting(list(cfg["agents"]), bell.taken).items():
+        try:
+            found = waiting(list(cfg["agents"]), bell.taken)
+        except Exception as e:
+            bell.log(f"could not read the board: {type(e).__name__}: {e}"); return 1
+        for name, todo in found.items():
             why = bell.why_not(name, todo) if todo else None
             print(f"{name}: {len(todo)} waiting" + (f"; {why}" if why else "") + "".join("\n  " + t for t in todo.values()))
         return 0

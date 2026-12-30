@@ -19,3 +19,16 @@ jobs:
         run: jq --version && python3 --version
       - name: Run Group Anchor migration tests (fake Turso pipeline)
         run: bash providers/turso/tests/run-init-db.sh
+
+  bell-tests:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.8"
+      - name: Run the bell's tests (local board, dummy agents)
+        run: python providers/turso/tests/test_waggle_bell.py
