@@ -194,7 +194,10 @@ class BellTest(unittest.TestCase):
         def give_back(tid, claim, lease):
             q = sql.replace("<task_id>", tid).replace("<claimed_by you read>", claim).replace("<lease_until you read>", lease)
             c = sqlite3.connect(DB); n = len(c.execute(q).fetchall()); c.commit(); c.close(); return n
-        lease = "2999-01-01T00:00:00Z"; self.task("a", "In Progress", claimed_by="c1", lease_until=lease)
+        lease = "2999-01-01T00:00:00Z"; self.task("a", "In Progress", claimed_by="c1", lease_until=lease); self.task("r")
+        look = re.search(r"See what is held:.*?```sql\n(.*?)```", text, re.S).group(1)
+        c = sqlite3.connect(DB); self.assertEqual([(r[0], r[3], r[5]) for r in c.execute(look)], [("a", "c1", lease)]); c.close()
+        self.sql("DELETE FROM tasks WHERE id='r'")
         self.assertEqual(give_back("a", "c2", lease), 0)  # taken by somebody else since
         self.assertEqual(give_back("a", "c1", "2999-01-01T04:00:00Z"), 0)  # renewed since: the holder is at work
         self.task("d", "In Review", claimed_by="c1", lease_until=lease); self.assertEqual(give_back("d", "c1", lease), 0)

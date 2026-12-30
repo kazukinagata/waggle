@@ -79,9 +79,9 @@ can only read and update the board is enough; never write a token into the file.
 Look for the script before using it, in the same shell call:
 
 ```bash
-BELL="${CLAUDE_SKILL_DIR}/scripts/waggle-bell.py"
-[ -f "$BELL" ] || { echo "waggle-bell.py not found at $BELL" >&2; exit 1; }
-python3 "$BELL" waggle-bell.json --check
+SCRIPT=scripts/waggle-bell.py; SKILL_DIR="${CLAUDE_SKILL_DIR}"
+[ -f "$SKILL_DIR/$SCRIPT" ] || { echo "waggle: $SCRIPT not found in the skill directory. Operation not performed." >&2; exit 1; }
+python3 "$SKILL_DIR/$SCRIPT" waggle-bell.json --check
 ```
 
 In Windows PowerShell:
@@ -97,7 +97,7 @@ python $bell waggle-bell.json --check
 - When Python is not found, try `python3`, `python` and `py -3`. When none of them is 3.8 or later, ask the user to
   install it or to say where it is. Do not download one unasked.
 
-1. `--check` shows what waits for each agent, and why one is being left alone. It starts nothing. Show the user the result.
+1. `--check` shows what waits for each agent, and why one is being left alone, and which tasks are held and until when. It starts nothing. Show the user the result.
 2. `--once` looks once and waits for the agents it woke. Use it for a trial, or from a scheduler.
 3. Without a flag it runs until it is stopped, with Ctrl+C or by creating `waggle-bell.json.stop`. It does not start by
    itself after a restart of the computer. Tell the user both.

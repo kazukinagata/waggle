@@ -131,7 +131,8 @@ check("result ends the claim", run(finish, task_id="r", claim_id="c1", result="o
 check("blocker Done -> claimable", run(claim, task_id="b", claim_id="c5") == 1)
 # working-shared-board: the same board, reached by an agent that has only a SQL tool
 board = re.findall(r"```sql\n(.*?)```", open(sys.argv[3]).read(), re.S)
-b_list, b_claim, b_read, b_inputs, b_renew, b_done, b_blocked, b_post, b_wait, b_ready = board
+(b_list, b_claim, b_read, b_inputs, b_renew, b_held, b_giveback, b_done, b_blocked,
+ b_names, b_post, b_wait, b_ready, b_back, b_accept, b_sendback) = board
 c.executemany("INSERT INTO tasks(id,title,status,executor,assignee,requires_review,lease_until,description,acceptance_criteria) VALUES(?,?,?,?,?,?,?,'why','done when')", [
     ("s1","s1","Ready","ai",'["codex","claude"]',1,None), ("s2","s2","Ready","ai",'["claude"]',0,None),
     ("s3","s3","Ready","human",'["codex"]',0,None), ("s4","s4","In Progress","ai",'["codex"]',0,ago),
@@ -172,7 +173,7 @@ check("board: lapsed lease taken over, then Blocked",
 def post(**kw):
     sql = b_post
     for k, v in {"title": "t", "description": "why", "criteria": "done when", "context": "", "status": "Ready",
-                 "priority": "Medium", "receiver": "codex", "your_name": "claude", **kw}.items(): sql = sql.replace(f"<{k}>", v)
+                 "priority": "Medium", "review": "0", "receiver": "codex", "your_name": "claude", **kw}.items(): sql = sql.replace(f"<{k}>", v)
     r = c.execute(sql).fetchone()
     return r and r[0]
 p1 = post()
@@ -191,6 +192,28 @@ check("board: only the poster links it, and only to a task that exists",
 check("board: a waiting task is made Ready, and not claimable yet",
       run(b_ready, task_id=p2, your_name="claude") == 1 and run(b_claim, task_id=p2, claim_id="d1", **me) == 0)
 check("board: only the poster makes it Ready", run(b_ready, task_id=post(status="Backlog"), your_name="muse") == 0)
+# what came back to the poster: only the poster accepts it or sends it back
+p3 = post(review="1"); run(b_claim, task_id=p3, claim_id="d3", **me); run(b_done, task_id=p3, claim_id="d3", result="done")
+back = lambda who: [r[0] for r in c.execute(b_back.replace("<your_name>", who))]
+check("board: a posted task that asks for a review comes back to its poster only", p3 in back("claude") and p3 not in back("muse"))
+send = b_sendback.replace("<what to change, or the answer>", "add a test")
+check("board: only the poster sends it back, and the reason reaches the receiver",
+      run(send, task_id=p3, your_name="muse") == 0 and run(send, task_id=p3, your_name="claude") == 1
+      and c.execute("SELECT status, context FROM tasks WHERE id=?", (p3,)).fetchone() == ("Ready", "\nadd a test"))
+run(b_claim, task_id=p3, claim_id="d4", **me); run(b_done, task_id=p3, claim_id="d4", result="done")
+check("board: only the poster accepts it, and only once",
+      run(b_accept, task_id=p3, your_name="muse") == 0 and run(b_accept, task_id=p3, your_name="claude") == 1
+      and run(b_accept, task_id=p3, your_name="claude") == 0 and row(p3)[0] == "Done")
+check("board: the name check lists receivers and posters", ('["codex"]', "claude") in c.execute(b_names).fetchall())
+# giving back a task whose agent stopped: what was seen must still hold
+p4 = post(); run(b_claim, task_id=p4, claim_id="d5", **me)
+seen = {r[0]: r for r in c.execute(b_held)}.get(p4)
+give = lambda claim_id, lease: run(b_giveback.replace("<claimed_by you read>", claim_id).replace("<lease_until you read>", lease), task_id=p4)
+check("board: a held task is listed with its claim and lease", seen is not None and (seen[3], seen[5]) == row(p4)[1:3])
+check("board: another claim or another lease gives nothing back", give("zz", seen[5]) == 0 and give("d5", ago) == 0)
+check("board: given back, it can be taken, and the old holder's result is refused",
+      give("d5", seen[5]) == 1 and run(b_claim, task_id=p4, claim_id="d6", **me) == 1
+      and run(b_done, task_id=p4, claim_id="d5", result="late") == 0 and row(p4)[1] == "d6")
 norm = lambda s: " ".join(s.split())
 where = lambda s: norm(s).split("WHERE ", 1)[1].rstrip(";")
 own = " AND executor IN ('ai','cli','claude-code','claude-desktop','cowork') AND instr(assignee, '\"<your_name>\"') > 0"

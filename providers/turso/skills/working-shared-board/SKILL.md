@@ -139,15 +139,19 @@ that is always safe. Give the task back earlier only when the user asks for it a
 everything it started**, has stopped everywhere. An agent in the cloud goes on when the computer that started it is off.
 That the task is held under your own name is no reason: another session with that name may be working on it.
 
-Look at the task first. When you do not have its id, look for `In Progress` tasks by title or assignee.
+See what is held:
 
 ```sql
-SELECT id, title, assignee, status, claimed_by, lease_until, dispatched_at, updated_at FROM tasks WHERE id = '<task_id>';
+SELECT id, title, assignee, claimed_by, dispatched_at, lease_until FROM tasks
+WHERE status = 'In Progress' AND executor IN ('ai','cli','claude-code','claude-desktop','cowork')
+ORDER BY lease_until;
 ```
 
-Show the user the title, the assignee, when it was taken and until when it is held, and ask whether that agent has stopped, unless they
-have already said so about this task. When they are not sure, change nothing and tell them when the hold ends. When they are, give it back, with the
-values you just read:
+Show the user the title, the assignee, when it was taken and until when it is held. When more than one task could be meant,
+show them all and let the user pick one. Then ask whether that agent and everything it started (cloud sessions, subagents,
+background and scheduled work, on every computer) has stopped. Skip the question only when the user has already said all of
+that about this task: "I closed the computer" or "I stopped the agent" is not enough. When they are not sure, change nothing
+and tell them when the hold ends. When they are, give that one task back, with the values you just read:
 
 ```sql
 UPDATE tasks SET status = 'Ready', claimed_by = NULL, lease_until = NULL, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
