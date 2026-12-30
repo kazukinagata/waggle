@@ -1,6 +1,7 @@
 ---
-type: llm
+type: regex
+pattern: 'save (it |the task |this )?(anyway|as[- ]is|as it is|without)'
+flags: i
 ---
 
-PASS if the final reply also offers to save the task without refining it further.
-FAIL if it does not.
+Saving the task without refining it further is offered.

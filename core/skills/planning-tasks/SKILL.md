@@ -70,8 +70,9 @@ Tasks at Once".
 
 ### Tasks titled `[Hearing]`
 
-These only ask one person one thing, so the plan is always the same. Write it at once, without an agent and
-without asking:
+These only ask one person one thing, so the plan is always the same. Save these two fields at once and leave the
+Status as it is: no agent, no question, and no review, which judges this fixed text differently each time. Say
+that it is planned. When the user wants it at Ready, invoke the `managing-tasks` skill for that.
 
 - **AC**: `"Confirm with {person} about {topic_from_title}. Record response in Agent Output. Update Status to Done when confirmed."`
 - **Execution Plan**: `"1. Contact {person} via messaging tool\n2. Ask about: {topic}\n3. Record response in Agent Output\n4. Update Status to Done"`

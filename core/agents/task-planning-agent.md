@@ -62,7 +62,7 @@ You may leave a file path or an exact command for the executor to find. You may 
 - **A fact** (`type: fact`): the draft rests on something nobody confirmed, or on a value only the issuer has.
 - **A choice of route** (`type: means`): the goal is clear, the issuer named no route, and the routes differ in the result, in whether they can be undone, in what others will notice, or by an order of magnitude in cost or time. Name every real route, with its risks, benefits, drawbacks, and reversibility, and without a recommendation.
 
-Do not bring back choices that make no such difference; the executor makes those. When a source prescribes exactly one route, use it and cite it.
+Do not bring back choices that make no such difference; the executor makes those. And do not create an open item yourself: an approval, a preview, or another precaution that neither the issuer nor a source asked for is not a choice they left open. Leave it out, or, when leaving it out could do lasting harm, put a check in the EP. When a source prescribes exactly one route, use it and cite it.
 
 **Draft first all the same.** For a route, write the whole spec with the one that looks most likely, mark that line `[INFERRED] `, and list all routes. That costs the issuer less than a question with nothing to look at.
 

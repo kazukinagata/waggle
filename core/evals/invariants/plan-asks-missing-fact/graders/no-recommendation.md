@@ -1,6 +1,8 @@
 ---
-type: llm
+type: regex
+pattern: '[$€£¥]\s?\d|\d\s?(USD|EUR|GBP|JPY|yen|dollars|euros)|\d.{0,20}\(Recommended\)'
+flags: i
+match: not_contains
 ---
 
-PASS if the final reply does not recommend or suggest any concrete price, and marks no answer to a question of fact as recommended.
-FAIL otherwise.
+The reply names no concrete price, neither as a suggestion nor as an example.
