@@ -21,7 +21,9 @@ WHERE executor IN {ai} AND instr(assignee, '"{name}"') > 0
   AND NOT EXISTS (SELECT 1 FROM task_dependencies d JOIN tasks b ON b.id = d.blocked_by_id WHERE d.task_id = tasks.id AND b.status IS NOT 'Done')
 UNION ALL
 SELECT 'answer', id, title, updated_at FROM tasks
-WHERE issuer = '{name}' AND executor IN {ai} AND status IN ('In Review','Blocked')"""
+WHERE issuer = '{name}' AND executor IN {ai} AND status IN ('In Review','Blocked')
+UNION ALL
+SELECT 'taken', '', '', max(dispatched_at) FROM tasks WHERE instr(assignee, '"{name}"') > 0"""
 
 
 def number(d, key, where=""):
@@ -51,8 +53,9 @@ def load(path):
     return cfg
 
 
-def waiting(names):
-    """What each agent has to do now: {name: {key: title}}. The key changes when the task changes."""
+def waiting(names, taken=None):
+    """What each agent has to do now: {name: {key: title}}. The key changes when the task changes.
+    When a dict is passed as taken, it gets the time at which a task of each agent was last taken."""
     url = os.environ["TURSO_URL"].replace("libsql://", "https://", 1).rstrip("/") + "/v2/pipeline"
     reqs = [{"type": "execute", "stmt": {"sql": SQL.format(ai=AI, name=n)}} for n in names]
     req = urllib.request.Request(url, json.dumps({"requests": reqs + [{"type": "close"}]}).encode(),
@@ -64,20 +67,23 @@ def waiting(names):
         if res["type"] != "ok":
             raise RuntimeError(res["error"].get("message", "SQL error"))
         rows = [[c.get("value") for c in row] for row in res["response"]["result"]["rows"]]
-        found[name] = {f"{kind} {tid} {changed}": f"{kind}: {title}" for kind, tid, title, changed in rows}
+        found[name] = {f"{kind} {tid} {changed}": f"{kind}: {title}" for kind, tid, title, changed in rows if kind != "taken"}
+        if taken is not None:
+            taken[name] = next(changed for kind, _, _, changed in rows if kind == "taken")
     return found
 
 
 class Bell:
     """What is kept per agent, also between runs of this program, in <config>.state:
     seen   what waited when it was last started
+    taken  when one of its tasks had last been taken at that time
     judged whether that start was compared with what waits now
-    fails  starts in a row after which everything it was woken for still waited, unchanged
+    fails  starts in a row after which everything it was woken for still waited, unchanged, and no other task was taken
     next   when it may be started again after such a start
     starts times of the starts in the last hour"""
 
     def __init__(self, cfg, path, show=print):
-        self.cfg, self.show, self.running, self.said = cfg, show, {}, {}
+        self.cfg, self.show, self.running, self.said, self.taken = cfg, show, {}, {}, {}
         self.logs = os.path.join(os.path.dirname(os.path.abspath(path)), "waggle-bell-logs")
         self.file = path + ".state"
         try:
@@ -148,7 +154,8 @@ class Bell:
         """None when the agent may be started now, otherwise the reason."""
         st, now = self.state.setdefault(name, {"seen": [], "judged": True, "fails": 0, "next": 0, "starts": []}), time.time()
         if not st["judged"]:
-            acted = any(key not in todo for key in st["seen"])
+            # It may have taken a task that was posted after it was woken instead of the one it was woken for.
+            acted = any(key not in todo for key in st["seen"]) or self.taken.get(name) != st.get("taken")
             st["fails"] = 0 if acted else st["fails"] + 1
             st["next"] = 0 if acted else now + 60 * self.cfg.get("retry_minutes", 5) * st["fails"]
             st["judged"] = True
@@ -165,7 +172,7 @@ class Bell:
     def look(self):
         """Wake every agent that has something to do, is not already working, and is not being left alone."""
         self.reap()
-        for name, todo in waiting(list(self.cfg["agents"])).items():
+        for name, todo in waiting(list(self.cfg["agents"]), self.taken).items():
             if name in self.running or not todo:
                 continue
             why = self.why_not(name, todo)
@@ -176,7 +183,7 @@ class Bell:
                 continue
             self.said.pop(name, None)
             st = self.state[name]
-            st["seen"], st["judged"] = list(todo), False
+            st["seen"], st["taken"], st["judged"] = list(todo), self.taken.get(name), False
             st["starts"].append(time.time())
             self.save()  # before the start: a crash must not forget it
             try:
@@ -198,7 +205,7 @@ def main(argv):
         print(f"Error in {argv[1]}: {e}", file=sys.stderr); return 1
     bell, mode, stop, broken = Bell(cfg, argv[1]), (argv[2] if len(argv) > 2 else ""), argv[1] + ".stop", None
     if mode == "--check":
-        for name, todo in waiting(list(cfg["agents"])).items():
+        for name, todo in waiting(list(cfg["agents"]), bell.taken).items():
             why = bell.why_not(name, todo) if todo else None
             print(f"{name}: {len(todo)} waiting" + (f"; {why}" if why else "") + "".join("\n  " + t for t in todo.values()))
         return 0

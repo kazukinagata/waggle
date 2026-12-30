@@ -37,7 +37,7 @@ class BellTest(unittest.TestCase):
     def setUp(self):
         global DB
         self.tmp = tempfile.TemporaryDirectory(); self.dir = self.tmp.name; DB = os.path.join(self.dir, "b.db")
-        self.sql("CREATE TABLE tasks (id TEXT PRIMARY KEY, title TEXT, status TEXT, executor TEXT DEFAULT 'ai', assignee TEXT DEFAULT '[]', issuer TEXT, lease_until TEXT, updated_at TEXT DEFAULT '1')")
+        self.sql("CREATE TABLE tasks (id TEXT PRIMARY KEY, title TEXT, status TEXT, executor TEXT DEFAULT 'ai', assignee TEXT DEFAULT '[]', issuer TEXT, lease_until TEXT, dispatched_at TEXT, updated_at TEXT DEFAULT '1')")
         self.sql("CREATE TABLE task_dependencies (task_id TEXT, blocked_by_id TEXT)")
         self.lines = []
 
@@ -100,6 +100,12 @@ class BellTest(unittest.TestCase):
         b = self.bell(self.TAKE_ONE.format(db=DB), tries=2); self.rounds(b, 6)
         c = sqlite3.connect(DB); left = c.execute("SELECT count(*) FROM tasks WHERE status<>'Done'").fetchone()[0]; c.close()
         self.assertEqual(left, 0); self.assertEqual(len(b.state["codex"]["starts"]), 5)
+
+    def test_agent_that_did_a_task_posted_after_it_was_woken_did_not_do_nothing(self):
+        self.task("first"); b = self.bell("pass"); b.look()
+        self.task("late", "Done", dispatched_at="2026-01-01T00:00:01Z"); self.finish(b); b.look()
+        self.assertEqual(b.state["codex"]["fails"], 0); self.assertIn("codex", b.running); self.finish(b)
+        b.look(); self.assertEqual(b.state["codex"]["fails"], 1); self.assertEqual(b.running, {})  # nothing taken this time
 
     def test_one_agent_does_not_use_up_the_tries_of_another(self):
         self.task("a", assignee='["x","y"]'); b = self.bell("pass", names=("x", "y"), tries=1); self.rounds(b, 1)
