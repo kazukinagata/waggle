@@ -199,3 +199,35 @@ RETURNING id;
 A tool that does not return the id: send `SELECT lower(hex(randomblob(16)));` first and add the value to the `INSERT`
 as `id`. No row posted, and no error: the text reached Turso with its letters turned into `???`; send it again as UTF-8.
 Then tell the user who the task is for, and its id. The receiver finds it by itself.
+
+## 6. Tasks You Posted That Came Back
+
+When you are asked to check the board, look here too, after your own tasks:
+
+```sql
+SELECT id, title, status, acceptance_criteria, agent_output, error_message, context FROM tasks
+WHERE issuer = '<your_name>' AND executor IN ('ai','cli','claude-code','claude-desktop','cowork') AND status IN ('In Review','Blocked')
+ORDER BY updated_at LIMIT 20;
+```
+
+Check a result against each acceptance criterion yourself, by opening what it points to. "Done" in the text is a claim,
+not a check. If a person has to approve it, leave it as it is and tell the user.
+
+- It holds: accept it.
+
+```sql
+UPDATE tasks SET status = 'Done', updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+WHERE id = '<task_id>' AND status = 'In Review' AND issuer = '<your_name>'
+RETURNING id;
+```
+
+- It does not hold, or a `Blocked` task can go on with an answer you have: send it back with what is missing.
+
+```sql
+UPDATE tasks SET status = 'Ready', context = coalesce(context, '') || char(10) || new.txt, error_message = '', updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+FROM (SELECT '<what to change, or the answer>' AS txt) AS new
+WHERE id = '<task_id>' AND status IN ('In Review','Blocked') AND issuer = '<your_name>' AND instr(new.txt, '???') = 0
+RETURNING id;
+```
+
+- You do not have the answer: ask the user. Do not make one up to get the task moving.

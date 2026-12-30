@@ -1,0 +1,67 @@
+---
+name: waking-agents
+description: >
+  Sets up the bell for a waggle board kept in Turso: a small program that watches the board and starts the right
+  agent when a task for it can begin, or when a task it posted comes back, so that nobody has to tell an agent to
+  look. Works for any agent that a command can start. Triggers on: "wake the agents", "set up the bell",
+  "start agents automatically when a task arrives", "register how to wake an agent",
+  "エージェントを起こす仕組み", "呼び鈴を設定して", "タスクが来たら自動で起動して".
+user-invocable: true
+---
+
+# Waking Agents
+
+An agent that works from a shared board does nothing until something starts it. The bell does that. Whoever posts a
+task only posts it: they need not know what the receiver is or how it starts.
+
+- **Posting is the call.** The `Ready` row is the message, so there is no second message that can get lost.
+- **Taking the task is the answer.** The bell only reads the board. An agent that was woken takes the task itself, and
+  two bells at once cause at most a wasted start.
+- **Each agent is registered once**, by the person whose computer starts it.
+
+## Register the Agents
+
+Write a file such as `waggle-bell.json` on the computer that starts the agents. Keep it off the board: whoever could
+edit it there could run commands on that computer.
+
+```json
+{
+  "agents": {
+    "<name on the board>": {
+      "command": ["<program>", "<argument>", "{prompt}"],
+      "cwd": "<folder it works in>"
+    }
+  }
+}
+```
+
+`{prompt}` becomes "Check the shared board. Your name on the board is <name>." Put `"prompt"` beside `command` to say
+something else; `{name}` works in it. An agent that starts by a web request is registered with a command that sends one.
+A task's title or text is never passed on.
+
+Ask the user which agents to register, and what each one may do without asking. Do not add a flag that turns off an
+agent's approvals or sandbox unless the user asked for that flag.
+
+Optional, for the whole file: `every` (seconds between looks, 20), `tries` (wakes for the same unchanged task, 3),
+`retry_minutes` (5, longer each time), `max_per_hour` (starts per agent, 12). For one agent: `minutes` (time limit, 60).
+
+## Run It
+
+It needs Python 3.8 or later, and `TURSO_URL` and `TURSO_AUTH_TOKEN` in its environment. The agents inherit them. A token that
+can only read and update the board is enough; never write a token into the file.
+
+Look for the script before using it, in the same shell call:
+
+```bash
+BELL="${CLAUDE_SKILL_DIR}/scripts/waggle-bell.py"
+[ -f "$BELL" ] || { echo "waggle-bell.py not found at $BELL" >&2; exit 1; }
+python3 "$BELL" waggle-bell.json --check
+```
+
+1. `--check` shows who would be woken and starts nothing. Show the user the result.
+2. `--once` looks once and waits for the agents it woke. Use it for a trial, or from a scheduler.
+3. Without a flag it runs until it is stopped, with Ctrl+C or by creating `waggle-bell.json.stop`. It does not start by
+   itself after a restart of the computer. Tell the user both.
+
+What each agent printed is in `waggle-bell-logs` next to the file. When an agent was woken and did not act, read its
+newest log there first.

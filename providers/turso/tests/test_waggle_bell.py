@@ -1,0 +1,109 @@
+#!/usr/bin/env python3
+"""Tests for waggle-bell.py: a real SQLite board behind a local HTTP server, and small programs as agents."""
+import http.server, importlib.util, json, os, pathlib, sqlite3, sys, tempfile, threading, time, unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+spec = importlib.util.spec_from_file_location("bell", os.path.join(HERE, "../skills/waking-agents/scripts/waggle-bell.py"))
+bell = importlib.util.module_from_spec(spec); spec.loader.exec_module(bell)
+DB = None
+
+
+class Pipeline(http.server.BaseHTTPRequestHandler):
+    def log_message(self, *a): pass
+    def do_POST(self):
+        body, out, c = json.loads(self.rfile.read(int(self.headers["Content-Length"]))), [], sqlite3.connect(DB)
+        for q in body["requests"]:
+            if q["type"] != "execute": continue
+            try:
+                rows = [[{"type": "text", "value": v} for v in r] for r in c.execute(q["stmt"]["sql"])]
+                out.append({"type": "ok", "response": {"result": {"rows": rows}}})
+            except sqlite3.Error as e:
+                out.append({"type": "error", "error": {"message": str(e)}})
+        c.close(); data = json.dumps({"results": out}).encode()
+        self.send_response(200); self.send_header("Content-Length", str(len(data))); self.end_headers(); self.wfile.write(data)
+
+
+class BellTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Pipeline)
+        threading.Thread(target=cls.server.serve_forever, daemon=True).start()
+        os.environ["TURSO_URL"] = f"http://127.0.0.1:{cls.server.server_port}"; os.environ["TURSO_AUTH_TOKEN"] = "secret-token"
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.server.shutdown(); cls.server.server_close()
+
+    def setUp(self):
+        global DB
+        self.tmp = tempfile.TemporaryDirectory(); self.dir = self.tmp.name; DB = os.path.join(self.dir, "b.db")
+        self.sql("CREATE TABLE tasks (id TEXT PRIMARY KEY, title TEXT, status TEXT, executor TEXT DEFAULT 'ai', assignee TEXT DEFAULT '[]', issuer TEXT, lease_until TEXT, updated_at TEXT DEFAULT '1')")
+        self.sql("CREATE TABLE task_dependencies (task_id TEXT, blocked_by_id TEXT)")
+        self.lines = []
+
+    def tearDown(self): self.tmp.cleanup()
+
+    def sql(self, q, *a):
+        c = sqlite3.connect(DB); c.execute(q, a); c.commit(); c.close()
+
+    def task(self, tid, status="Ready", to="codex", **kw):
+        kw = {"id": tid, "title": "T " + tid, "status": status, "assignee": json.dumps([to]), **kw}
+        self.sql(f"INSERT INTO tasks ({','.join(kw)}) VALUES ({','.join('?' * len(kw))})", *kw.values())
+
+    def bell(self, code="import sys;print(sys.argv[1])", names=("codex",), **cfg):
+        agents = {n: {"command": [sys.executable, "-c", code, "{prompt}"]} for n in names}
+        return bell.Bell({"agents": agents, **cfg}, os.path.join(self.dir, "c.json"), show=lambda m, **k: self.lines.append(m))
+
+    def finish(self, b):
+        for name, (p, end) in b.running.items(): p.wait(20)
+        b.reap()
+
+    def test_wakes_only_the_receiver_and_never_passes_task_text(self):
+        self.task("a", title="$(evil) title"); b = self.bell(names=("codex", "codex-2")); b.look()
+        self.assertEqual(list(b.running), ["codex"]); self.finish(b)
+        log = "".join(pathlib.Path(b.logs, f).read_text() for f in os.listdir(b.logs))
+        self.assertIn("Your name on the board is codex.", log); self.assertNotIn("evil", log)
+
+    def test_waiting_task_wakes_nobody_until_its_blocker_is_done(self):
+        self.task("a", "In Progress", to="x"); self.task("b"); self.sql("INSERT INTO task_dependencies VALUES ('b','a')")
+        b = self.bell(); b.look(); self.assertEqual(b.running, {})
+        self.sql("UPDATE tasks SET status='Done' WHERE id='a'"); b.look(); self.assertIn("codex", b.running); self.finish(b)
+
+    def test_issuer_is_woken_when_its_task_comes_back(self):
+        self.task("a", "In Review", to="codex", issuer="claude"); self.task("b", "Blocked", to="codex", issuer="claude")
+        self.assertEqual(len(bell.waiting(["claude"])["claude"]), 2)
+
+    def test_human_task_and_live_lease_wake_nobody_expired_lease_does(self):
+        self.task("h", executor="human"); self.task("l", "In Progress", lease_until="2999-01-01T00:00:00Z")
+        self.assertEqual(bell.waiting(["codex"])["codex"], {})
+        self.task("e", "In Progress", lease_until="2000-01-01T00:00:00Z"); self.assertEqual(len(bell.waiting(["codex"])["codex"]), 1)
+
+    def test_one_run_at_a_time(self):
+        self.task("a"); b = self.bell("import time;time.sleep(1.5)"); b.look(); first = b.running["codex"][0]
+        self.task("b"); b.look(); self.assertIs(b.running["codex"][0], first); self.finish(b)
+
+    def test_unanswered_task_is_retried_later_then_left_until_it_changes(self):
+        self.task("a"); b = self.bell("pass", tries=2, retry_minutes=5); b.look(); self.finish(b); b.look()
+        self.assertEqual(b.running, {})  # too soon
+        b.again = {k: 0 for k in b.again}; b.look(); self.assertIn("codex", b.running); self.finish(b)
+        b.again = {k: 0 for k in b.again}; b.look(); b.look(); self.assertEqual(b.running, {})
+        self.assertEqual(sum("not again until it changes" in l for l in self.lines), 1)
+        self.sql("UPDATE tasks SET updated_at='2'"); b.look(); self.assertIn("codex", b.running); self.finish(b)
+
+    def test_time_limit_and_hourly_limit(self):
+        self.task("a"); b = self.bell("import time;time.sleep(60)", max_per_hour=1); b.look()
+        p, _ = b.running["codex"]; b.running["codex"] = (p, 0); b.reap(); self.assertEqual(b.running, {})
+        self.task("b"); b.look(); self.assertEqual(b.running, {})
+
+    def test_token_is_hidden_in_messages(self):
+        self.bell().log("x secret-token y"); self.assertNotIn("secret-token", self.lines[0])
+
+    def test_bad_files_are_refused(self):
+        path = os.path.join(self.dir, "x.json")
+        for bad in ({}, {"agents": {}}, {"agents": {"a'b": {"command": [sys.executable]}}}, {"agents": {"a": {"command": "ls"}}}, {"agents": {"a": {"command": ["no-such-program-x"]}}}):
+            with open(path, "w") as f: json.dump(bad, f)
+            with self.assertRaises(ValueError): bell.load(path)
+
+
+if __name__ == "__main__":
+    unittest.main()
