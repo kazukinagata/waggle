@@ -9,6 +9,7 @@ on:
     branches: [main, "lab/**"]
     paths:
       - "providers/turso/**"
+      - ".github/workflows/turso-provider-tests.yml"
 
 jobs:
   init-db-tests:
