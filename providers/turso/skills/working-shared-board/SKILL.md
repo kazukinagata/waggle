@@ -169,15 +169,16 @@ asking back.
 - When the purpose or the goal is not known, ask the user before posting. Never write filler to get past the check.
 
 ```sql
-INSERT INTO tasks (title, description, acceptance_criteria, context, status, priority, executor, assignee, issuer)
-SELECT new.title, new.what, new.done_when, new.background, '<status>', '<priority>', 'ai', '["<receiver>"]', '<your_name>'
+INSERT INTO tasks (title, description, acceptance_criteria, context, status, priority, executor, assignee, issuer, requires_review)
+SELECT new.title, new.what, new.done_when, new.background, '<status>', '<priority>', 'ai', '["<receiver>"]', '<your_name>', <review>
 FROM (SELECT '<title>' AS title, '<description>' AS what, '<criteria>' AS done_when, '<context>' AS background) AS new
 WHERE instr(new.title || new.what || new.done_when || new.background, '???') = 0
 RETURNING id;
 ```
 
 `<receiver>` is that agent's name on the board, `<priority>` is `Urgent`, `High`, `Medium` or `Low`, and `<status>` is
-`Ready`. A `Ready` task can be taken at once, so a task that must wait for another one is posted as `Backlog`, then
+`Ready`. `<review>` is `1` when the result has to be checked before it counts as done (it comes back to you, section 6),
+and `0` when it does not: then it is `Done` as soon as it is returned, and tasks that wait for it start. A `Ready` task can be taken at once, so a task that must wait for another one is posted as `Backlog`, then
 linked, and made `Ready` last:
 
 ```sql
@@ -207,8 +208,11 @@ When you are asked to check the board, look here too, after your own tasks:
 ```sql
 SELECT id, title, status, acceptance_criteria, agent_output, error_message, context FROM tasks
 WHERE issuer = '<your_name>' AND executor IN ('ai','cli','claude-code','claude-desktop','cowork') AND status IN ('In Review','Blocked')
-ORDER BY updated_at LIMIT 20;
+ORDER BY status = 'Blocked', updated_at LIMIT 20 OFFSET 0;
 ```
+
+Twenty rows mean there may be more: send it again with `OFFSET 20`, and so on, so that old ones that wait for a person
+do not hide new ones.
 
 Check a result against each acceptance criterion yourself, by opening what it points to. "Done" in the text is a claim,
 not a check. If a person has to approve it, leave it as it is and tell the user.

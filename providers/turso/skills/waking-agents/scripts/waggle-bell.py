@@ -6,7 +6,7 @@ in a local file, with the command that starts it. Needs Python 3.8+, TURSO_URL a
 
     python waggle-bell.py waggle-bell.json           look every few seconds until stopped
     python waggle-bell.py waggle-bell.json --once    look once, wake who has work, wait for them, and end
-    python waggle-bell.py waggle-bell.json --check   show who would be woken, start nothing
+    python waggle-bell.py waggle-bell.json --check   show what waits for whom and why, start nothing
 
 Stop it with Ctrl+C or by creating the file <config>.stop. An agent that is working is left to finish.
 """
@@ -24,6 +24,12 @@ SELECT 'answer', id, title, updated_at FROM tasks
 WHERE issuer = '{name}' AND executor IN {ai} AND status IN ('In Review','Blocked')"""
 
 
+def number(d, key, where=""):
+    v = d.get(key, 1)
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or not 0 < v < 1e6:
+        raise ValueError(f'{where}"{key}" must be a number above 0, without quotes')
+
+
 def load(path):
     with open(path, encoding="utf-8-sig") as f:
         cfg = json.load(f)
@@ -39,6 +45,9 @@ def load(path):
             raise ValueError(f"{name}: {cmd[0]} was not found")
         if a.get("cwd") and not os.path.isdir(os.path.expanduser(a["cwd"])):
             raise ValueError(f'{name}: the folder in "cwd" does not exist')
+        number(a, "minutes", name + ": ")
+    for key in ("every", "tries", "retry_minutes", "max_per_hour"):
+        number(cfg, key)
     return cfg
 
 
@@ -60,21 +69,33 @@ def waiting(names):
 
 
 class Bell:
+    """What is kept per agent, also between runs of this program, in <config>.state:
+    seen   what waited when it was last started
+    judged whether that start was compared with what waits now
+    fails  starts in a row after which everything it was woken for still waited, unchanged
+    next   when it may be started again after such a start
+    starts times of the starts in the last hour"""
+
     def __init__(self, cfg, path, show=print):
-        self.cfg, self.show = cfg, show
+        self.cfg, self.show, self.running, self.said = cfg, show, {}, {}
         self.logs = os.path.join(os.path.dirname(os.path.abspath(path)), "waggle-bell-logs")
-        self.running, self.tries, self.again, self.starts, self.muted = {}, {}, {}, {}, set()
+        self.file = path + ".state"
+        try:
+            with open(self.file, encoding="utf-8") as f:
+                self.state = json.load(f)
+        except (OSError, ValueError):
+            self.state = {}
+
+    def save(self):
+        with open(self.file + ".new", "w", encoding="utf-8") as f:
+            json.dump(self.state, f)
+        os.replace(self.file + ".new", self.file)
 
     def log(self, msg):
         for secret in (os.environ.get("TURSO_AUTH_TOKEN"), os.environ.get("TURSO_URL")):
             if secret:
                 msg = msg.replace(secret, "<hidden>")
         self.show(time.strftime("%H:%M:%S ") + msg, flush=True)
-
-    def count(self, todo):
-        for key in todo:
-            self.tries[key] = self.tries.get(key, 0) + 1
-            self.again[key] = time.time() + 60 * self.cfg.get("retry_minutes", 5) * self.tries[key]
 
     def start(self, name, todo):
         a = self.cfg["agents"][name]
@@ -89,8 +110,6 @@ class Bell:
                                  stdout=out, stderr=subprocess.STDOUT, start_new_session=os.name != "nt")
         finally:
             out.close()
-        self.count(todo)
-        self.starts.setdefault(name, []).append(time.time())
         self.running[name] = (p, time.time() + 60 * a.get("minutes", 60))
         self.log(f"woke {name} ({len(todo)} waiting; {next(iter(todo.values()))})")
 
@@ -107,25 +126,46 @@ class Bell:
                 self.log(f"{name} ended, exit code {p.returncode}")
                 del self.running[name]
 
+    def why_not(self, name, todo):
+        """None when the agent may be started now, otherwise the reason."""
+        st, now = self.state.setdefault(name, {"seen": [], "judged": True, "fails": 0, "next": 0, "starts": []}), time.time()
+        if not st["judged"]:
+            acted = any(key not in todo for key in st["seen"])
+            st["fails"] = 0 if acted else st["fails"] + 1
+            st["next"] = 0 if acted else now + 60 * self.cfg.get("retry_minutes", 5) * st["fails"]
+            st["judged"] = True
+        st["starts"] = [t for t in st["starts"] if t > now - 3600]
+        if all(key in st["seen"] for key in todo):  # a task it was not woken for yet goes ahead of the waits below
+            if st["fails"] >= self.cfg.get("tries", 3):
+                return f"was started {st['fails']} times and acted on nothing; not again until a task changes or arrives"
+            if now < st["next"]:
+                return "acted on nothing last time; next try at " + time.strftime("%H:%M:%S", time.localtime(st["next"]))
+        if len(st["starts"]) >= self.cfg.get("max_per_hour", 12):
+            return "reached its starts per hour"
+        return None
+
     def look(self):
-        """Wake every agent that has something new to do and is not already working."""
+        """Wake every agent that has something to do, is not already working, and is not being left alone."""
         self.reap()
         for name, todo in waiting(list(self.cfg["agents"])).items():
             if name in self.running or not todo:
                 continue
-            fresh = {k: t for k, t in todo.items() if self.tries.get(k, 0) < self.cfg.get("tries", 3)}
-            given_up = todo.keys() - fresh.keys() - self.muted
-            fresh = {k: t for k, t in fresh.items() if time.time() >= self.again.get(k, 0)}
-            for key in given_up:
-                self.muted.add(key)
-                self.log(f"{name} was woken {self.tries[key]} times and did not act on it, not again until it changes: {todo[key]}")
-            recent = [t for t in self.starts.get(name, []) if t > time.time() - 3600]
-            if fresh and len(recent) < self.cfg.get("max_per_hour", 12):
-                try:
-                    self.start(name, fresh)
-                except OSError as e:
-                    self.count(fresh)
-                    self.log(f"could not start {name}: {e}")
+            why = self.why_not(name, todo)
+            if why:
+                if self.said.get(name) != why:
+                    self.log(f"{name} {why} ({len(todo)} waiting)")
+                self.said[name] = why
+                continue
+            self.said.pop(name, None)
+            st = self.state[name]
+            st["seen"], st["judged"] = list(todo), False
+            st["starts"].append(time.time())
+            self.save()  # before the start: a crash must not forget it
+            try:
+                self.start(name, todo)
+            except OSError as e:
+                self.log(f"could not start {name}: {e}")
+        self.save()
 
 
 def main(argv):
@@ -141,7 +181,8 @@ def main(argv):
     bell, mode, stop, broken = Bell(cfg, argv[1]), (argv[2] if len(argv) > 2 else ""), argv[1] + ".stop", None
     if mode == "--check":
         for name, todo in waiting(list(cfg["agents"])).items():
-            print(f"{name}: {len(todo)} waiting" + "".join("\n  " + t for t in todo.values()))
+            why = bell.why_not(name, todo) if todo else None
+            print(f"{name}: {len(todo)} waiting" + (f"; {why}" if why else "") + "".join("\n  " + t for t in todo.values()))
         return 0
     bell.log(f"watching for {', '.join(cfg['agents'])}")
     try:

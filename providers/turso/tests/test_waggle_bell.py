@@ -82,13 +82,33 @@ class BellTest(unittest.TestCase):
         self.task("a"); b = self.bell("import time;time.sleep(1.5)"); b.look(); first = b.running["codex"][0]
         self.task("b"); b.look(); self.assertIs(b.running["codex"][0], first); self.finish(b)
 
-    def test_unanswered_task_is_retried_later_then_left_until_it_changes(self):
-        self.task("a"); b = self.bell("pass", tries=2, retry_minutes=5); b.look(); self.finish(b); b.look()
-        self.assertEqual(b.running, {})  # too soon
-        b.again = {k: 0 for k in b.again}; b.look(); self.assertIn("codex", b.running); self.finish(b)
-        b.again = {k: 0 for k in b.again}; b.look(); b.look(); self.assertEqual(b.running, {})
-        self.assertEqual(sum("not again until it changes" in l for l in self.lines), 1)
-        self.sql("UPDATE tasks SET updated_at='2'"); b.look(); self.assertIn("codex", b.running); self.finish(b)
+    TAKE_ONE = "import sqlite3;c=sqlite3.connect({db!r});c.execute(\"UPDATE tasks SET status='Done' WHERE id=(SELECT min(id) FROM tasks WHERE status='Ready')\");c.commit()"
+
+    def rounds(self, b, n):
+        for _ in range(n): b.look(); self.finish(b)
+
+    def test_unanswered_task_is_retried_later_then_left_until_something_changes(self):
+        self.task("a"); b = self.bell("pass", tries=2, retry_minutes=5); self.rounds(b, 2)
+        self.assertEqual(len(b.state["codex"]["starts"]), 1)  # too soon
+        b.state["codex"]["next"] = 0; self.rounds(b, 1); self.assertEqual(len(b.state["codex"]["starts"]), 2)
+        b.look(); b.state["codex"]["next"] = 0; self.rounds(b, 3); self.assertEqual(len(b.state["codex"]["starts"]), 2)
+        self.assertEqual(sum("not again until" in l for l in self.lines), 1)
+        self.sql("UPDATE tasks SET updated_at='2'"); self.rounds(b, 1); self.assertEqual(len(b.state["codex"]["starts"]), 3)
+
+    def test_worker_that_takes_one_task_per_start_empties_a_long_queue(self):
+        for i in range(5): self.task(f"t{i}")
+        b = self.bell(self.TAKE_ONE.format(db=DB), tries=2); self.rounds(b, 6)
+        c = sqlite3.connect(DB); left = c.execute("SELECT count(*) FROM tasks WHERE status<>'Done'").fetchone()[0]; c.close()
+        self.assertEqual(left, 0); self.assertEqual(len(b.state["codex"]["starts"]), 5)
+
+    def test_one_agent_does_not_use_up_the_tries_of_another(self):
+        self.task("a", assignee='["x","y"]'); b = self.bell("pass", names=("x", "y"), tries=1); self.rounds(b, 1)
+        self.assertEqual([len(b.state[n]["starts"]) for n in ("x", "y")], [1, 1])
+
+    def test_limits_hold_across_runs(self):
+        self.task("a")
+        for _ in range(3): self.rounds(self.bell("pass", tries=1), 1)
+        self.assertEqual(len(self.bell().state["codex"]["starts"]), 1)
 
     def test_time_limit_and_hourly_limit(self):
         self.task("a"); b = self.bell("import time;time.sleep(60)", max_per_hour=1); b.look()
@@ -100,7 +120,8 @@ class BellTest(unittest.TestCase):
 
     def test_bad_files_are_refused(self):
         path = os.path.join(self.dir, "x.json")
-        for bad in ({}, {"agents": {}}, {"agents": {"a'b": {"command": [sys.executable]}}}, {"agents": {"a": {"command": "ls"}}}, {"agents": {"a": {"command": ["no-such-program-x"]}}}):
+        for bad in ({}, {"agents": {}}, {"agents": {"a'b": {"command": [sys.executable]}}}, {"agents": {"a": {"command": "ls"}}}, {"agents": {"a": {"command": ["no-such-program-x"]}}},
+                    {"agents": {"a": {"command": [sys.executable], "minutes": "60"}}}, {"agents": {"a": {"command": [sys.executable]}}, "every": 0}):
             with open(path, "w") as f: json.dump(bad, f)
             with self.assertRaises(ValueError): bell.load(path)
 

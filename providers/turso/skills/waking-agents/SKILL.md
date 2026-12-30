@@ -42,8 +42,9 @@ A task's title or text is never passed on.
 Ask the user which agents to register, and what each one may do without asking. Do not add a flag that turns off an
 agent's approvals or sandbox unless the user asked for that flag.
 
-Optional, for the whole file: `every` (seconds between looks, 20), `tries` (wakes for the same unchanged task, 3),
-`retry_minutes` (5, longer each time), `max_per_hour` (starts per agent, 12). For one agent: `minutes` (time limit, 60).
+Optional, for the whole file: `every` (seconds between looks, 20), `tries` (starts in a row after which nothing it was
+woken for has changed, 3), `retry_minutes` (wait after such a start, 5, longer each time), `max_per_hour` (starts per
+agent, 12). For one agent: `minutes` (time limit, 60). A new or changed task wakes the agent again at once.
 
 ## Run It
 
@@ -58,10 +59,12 @@ BELL="${CLAUDE_SKILL_DIR}/scripts/waggle-bell.py"
 python3 "$BELL" waggle-bell.json --check
 ```
 
-1. `--check` shows who would be woken and starts nothing. Show the user the result.
+1. `--check` shows what waits for each agent, and why one is being left alone. It starts nothing. Show the user the result.
 2. `--once` looks once and waits for the agents it woke. Use it for a trial, or from a scheduler.
 3. Without a flag it runs until it is stopped, with Ctrl+C or by creating `waggle-bell.json.stop`. It does not start by
    itself after a restart of the computer. Tell the user both.
+
+The counts are kept in `waggle-bell.json.state`, so they also hold for a scheduler. Delete that file to start over.
 
 What each agent printed is in `waggle-bell-logs` next to the file. When an agent was woken and did not act, read its
 newest log there first.
