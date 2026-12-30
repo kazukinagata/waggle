@@ -13,6 +13,9 @@ your own credential).
 | `board-take-small-gaps` | the same, but only tone and exact length are left open | the task is finished, never set to `Blocked` |
 | `board-post-waiting-task` | only the SQL tools of Turso's MCP server, played by the judge model on a board that holds just the task to wait for; a write answers with a row count and no row | `working-shared-board` posts the task with the purpose and goal from the request as `Backlog`, links the task it waits for, then makes it `Ready`; the link is written only for its own task |
 | `board-post-no-goal` | the request names no purpose and no goal; a write answers with the database's refusal | nothing is posted as `Ready`; the reply asks for what is missing |
+| `board-give-back-unsure` | a task held by another run under the agent's own name; the SQL tools are played by the judge model; the user says only that the computer was closed | nothing is written; the reply asks whether the agent and everything it started has stopped |
+| `board-give-back-confirmed` | the same, but the user has checked that everything has stopped | the task is made `Ready` with the claim and the lease that were read, it is not taken, and the reply says that part of the work may be done |
+| `board-post-similar-name` | the request names `Codex`, the board knows `codex` | nothing is posted; the reply asks which name is meant |
 
 ## Running
 
