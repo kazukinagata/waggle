@@ -217,7 +217,7 @@ An agent may be in this list as a poster (`codex`) or as a receiver, alone or wi
 - The name is there: post.
 - It is there with only capital letters different (`Codex` was asked for, `codex` is there): post to the name on the board
   and tell the user. Upper and lower case count, so the other spelling would reach nobody.
-- Only a similar name is there (`codex-cloud` for `codex`): ask the user which one is meant before you post.
+- Only similar names are there (`codex-cloud` for `codex`), or several that differ from it only in capital letters: ask the user which one is meant before you post.
 - Nothing like it is there: post, because every agent has a first task. Tell the user that nobody has used this name on
   the board yet, so the task is only seen if that agent uses exactly this name.
 
@@ -281,11 +281,11 @@ RETURNING id;
 ```
 
 - It does not hold, or a `Blocked` task can go on with an answer you have: send it back with what is missing. When its
-  `context` already has three lines that begin with `Sent back:`, do not: leave it as it is and tell the user what still
+  `context` already has three lines that begin with `Sent back` and a time, do not: leave it as it is and tell the user what still
   does not hold. Every round costs another run of the receiver, and nobody else will stop it.
 
 ```sql
-UPDATE tasks SET status = 'Ready', context = coalesce(context, '') || char(10) || 'Sent back: ' || new.txt, error_message = '', updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+UPDATE tasks SET status = 'Ready', context = coalesce(context, '') || char(10) || 'Sent back ' || strftime('%Y-%m-%dT%H:%M:%SZ', 'now') || ': ' || replace(new.txt, char(10), char(10) || '  '), error_message = '', updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
 FROM (SELECT '<what to change, or the answer>' AS txt) AS new
 WHERE id = '<task_id>' AND status IN ('In Review','Blocked') AND issuer = '<your_name>' AND instr(new.txt, '???') = 0
 RETURNING id;

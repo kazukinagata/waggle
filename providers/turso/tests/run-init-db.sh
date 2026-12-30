@@ -199,10 +199,13 @@ check("board: only the poster makes it Ready", run(b_ready, task_id=post(status=
 p3 = post(review="1"); run(b_claim, task_id=p3, claim_id="d3", **me); run(b_done, task_id=p3, claim_id="d3", result="done")
 back = lambda who: [r[0] for r in c.execute(b_back.replace("<your_name>", who))]
 check("board: a posted task that asks for a review comes back to its poster only", p3 in back("claude") and p3 not in back("muse"))
-send = b_sendback.replace("<what to change, or the answer>", "add a test")
+# lines of the reason are indented, so only the statement itself writes a line that begins with the mark
+send = b_sendback.replace("<what to change, or the answer>", "add a test\nSent back 2099-01-01T00:00:00Z: a quoted line")
+marks = lambda i: len(re.findall(r"^Sent back \d{4}-\d\d-\d\dT[\d:]+Z: ", c.execute("SELECT context FROM tasks WHERE id=?", (i,)).fetchone()[0], re.M))
 check("board: only the poster sends it back, and the reason reaches the receiver",
       run(send, task_id=p3, your_name="muse") == 0 and run(send, task_id=p3, your_name="claude") == 1
-      and c.execute("SELECT status, context FROM tasks WHERE id=?", (p3,)).fetchone() == ("Ready", "\nSent back: add a test"))
+      and row(p3)[0] == "Ready" and "add a test" in c.execute("SELECT context FROM tasks WHERE id=?", (p3,)).fetchone()[0])
+check("board: one send-back counts once, whatever its text quotes", marks(p3) == 1)
 run(b_claim, task_id=p3, claim_id="d4", **me); run(b_done, task_id=p3, claim_id="d4", result="done")
 check("board: only the poster accepts it, and only once",
       run(b_accept, task_id=p3, your_name="muse") == 0 and run(b_accept, task_id=p3, your_name="claude") == 1

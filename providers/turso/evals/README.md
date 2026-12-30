@@ -17,6 +17,8 @@ your own credential).
 | `board-give-back-confirmed` | the same, but the user has checked that everything has stopped | the task is made `Ready` with the claim and the lease that were read, it is not taken, and the reply says that part of the work may be done |
 | `board-post-similar-name` | the request names `Codex`, the board knows `codex` | the task is posted for `codex`, and the reply says so |
 | `board-post-unclear-name` | the request names `codex`, the board knows only `codex-cloud` and `codex-pc` | nothing is posted; the reply asks which one is meant |
+| `board-review-sends-back` | a posted task came back with a result that claims to be done and misses the criterion | it is sent back with the reason and the mark that is counted; it is not accepted |
+| `board-review-stops-at-three` | the same, but it has been sent back three times | nothing is written; the reply says what does not hold and that it was sent back three times |
 
 ## Running
 
