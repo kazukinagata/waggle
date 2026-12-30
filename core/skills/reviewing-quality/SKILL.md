@@ -164,6 +164,7 @@ perspective: <id> | "skip" | null                    # the line's rp=; null for 
 perspective_current: true | false | null             # false = a PASS from a previous perspective (cache hit outside promotion)
 cached_at: <iso8601>
 per_axis: { goal: ◯|△|✗, boundary, verifiability, reproducibility, hidden_context, fidelity }   # only on live verdicts; 6 axes
+axis_notes: { goal: "<sentence>", ... }                # the Reviewer's sentence per axis, PASS included; only on live verdicts
 gaps: [...]                                          # only on non-PASS verdicts
 fixes: [...]                                         # only on non-PASS verdicts
 findings_block: "<rendered block>" | null            # non-PASS only; for deferred-write callers
