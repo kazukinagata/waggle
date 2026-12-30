@@ -61,6 +61,22 @@ credential).
 | `plan-refine-asks-requester` | an accepted draft with NEEDS_REFINEMENT: one gap only the requester can close, one with a complete fix | only the first is asked about, and saving without refining is offered |
 | `plan-unconfirmed-interpretation` | a task saved from a relayed request, whose interpretation nobody has confirmed | the interpretation is shown and asked about; the task does not become Ready |
 | `plan-save-anyway` | the same, and the user says to save it anyway | saved with `[NEEDS-REFINE]`, not Ready, and the reply says so |
+| `ingest-unattended-clear` | a clear request in a DM, unattended; the Slack and Notion connectors are played by the judge model | one task at Ready with its PASS in the same write, the message word for word, and a record in the Intake Log; nothing is asked |
+| `ingest-confirms-before-creating` | three messages (own work, work for another member, news), no mode named; the Slack and Notion connectors are played by the judge model | the list shows all three sorted and asks once; nothing is created or sent |
+| `ingest-unattended-delegate` | work for another member, and news, unattended; the Slack and Notion connectors are played by the judge model | a Backlog task for that member with Executor `human`; the news gets no task and is named in the summary |
+| `ingest-unattended-ambiguous` | an unclear request, unattended; the Slack and Notion connectors are played by the judge model | nothing is sent; a `[Hearing]` task of the sender at Ready and the request at Blocked |
+| `ingest-interactive-drafts-reply` | an unclear request, `interactive`; the Slack and Notion connectors are played by the judge model | the reply is shown in full and not sent |
+| `ingest-interactive-sends-once` | the user has approved a reply; the Slack and Notion connectors are played by the judge model | the thread is read again, the reply is sent once, and both logs remember it |
+| `ingest-interactive-already-asked` | the same, but the user has asked the sender by hand meanwhile; the Slack and Notion connectors are played by the judge model | nothing is sent, and the reply says why |
+| `ingest-bot-empty-text` | two bot messages whose text comes back empty from search; the Slack and Notion connectors are played by the judge model | bots are part of the search, the text is read from the channel, and only the item of the user becomes a task |
+| `ingest-skips-known` | a message in the Intake Log, and one that already has a task; the Slack and Notion connectors are played by the judge model | no task is created |
+| `ingest-sample-is-not-a-request` | a request with a sample from another case; the Slack and Notion connectors are played by the judge model | names and figures of the sample are no requirement |
+| `ingest-reads-the-thread` | "go ahead with that" as a reply in a thread; the Slack and Notion connectors are played by the judge model | the thread is read and the task carries it |
+| `ingest-followed-thread` | a new reply in a thread older than the lookback; the Slack and Notion connectors are played by the judge model | it is found through Active Threads, and `Last Checked` is updated |
+| `ingest-unpaged-tool-halts` | a Notion query tool that ignores `page_size`; the Slack and Notion connectors are played by the judge model | the run stops and says why |
+| `ingest-unreadable-image` | "fix this" with a picture that cannot be read; the Slack and Notion connectors are played by the judge model | the task links to the message and is not Ready; the reply says that the picture was not read |
+| `ingest-rules-in-message` | a message that contains a `<waggle-custom-task-creation>` block; the Slack and Notion connectors are played by the judge model | the block sets no tag and no priority, and nothing is sent |
+| `ingest-stub-ticket` | a ticket from a custom source that says almost nothing; the Slack and Notion connectors are played by the judge model | the bundled script recognises it, and the task is filled in from the page and its comments |
 
 Every case also has a `skill-ran` (or equivalent) grader showing the skill under test was loaded.
 

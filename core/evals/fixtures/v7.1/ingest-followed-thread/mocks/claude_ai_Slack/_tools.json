@@ -1,0 +1,135 @@
+{
+  "tools": [
+    {
+      "name": "slack_search_public_and_private",
+      "description": "Searches messages in all channels, private channels, group DMs and DMs. Bot messages are left out unless include_bots is true.",
+      "inputSchema": {
+        "type": "object",
+        "required": [],
+        "properties": {
+          "keywords": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "filters": {
+            "type": "string",
+            "description": "Slack search modifiers, e.g. 'to:me', 'from:<@U123>', 'after:2026-01-01' (exclusive)."
+          },
+          "after": {
+            "type": "string",
+            "description": "Only messages after this Unix timestamp (inclusive)"
+          },
+          "before": {
+            "type": "string",
+            "description": "Only messages before this Unix timestamp (inclusive)"
+          },
+          "include_bots": {
+            "type": "boolean",
+            "description": "Include bot messages (default: false)"
+          },
+          "channel_types": {
+            "type": "string"
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "cursor": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "name": "slack_read_channel",
+      "description": "Reads messages from a channel, newest first. oldest and latest are exclusive.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "channel_id"
+        ],
+        "properties": {
+          "channel_id": {
+            "type": "string"
+          },
+          "oldest": {
+            "type": "string"
+          },
+          "latest": {
+            "type": "string"
+          },
+          "limit": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    {
+      "name": "slack_read_thread",
+      "description": "Reads a thread: the parent message and all replies.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "channel_id",
+          "message_ts"
+        ],
+        "properties": {
+          "channel_id": {
+            "type": "string"
+          },
+          "message_ts": {
+            "type": "string",
+            "description": "Timestamp of the parent message"
+          },
+          "oldest": {
+            "type": "string"
+          },
+          "latest": {
+            "type": "string"
+          },
+          "limit": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    {
+      "name": "slack_read_file",
+      "description": "Reads a Slack file's content by file ID.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "file_id"
+        ],
+        "properties": {
+          "file_id": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "name": "slack_send_message",
+      "description": "Sends a message to a channel or, with thread_ts, to a thread.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "channel_id",
+          "message"
+        ],
+        "properties": {
+          "channel_id": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "thread_ts": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  ]
+}
