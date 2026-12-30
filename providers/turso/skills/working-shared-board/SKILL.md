@@ -206,7 +206,7 @@ asking back.
 First check the receiver's name. A task for a name that nobody uses is accepted, and then nobody ever sees it:
 
 ```sql
-SELECT DISTINCT assignee, issuer FROM tasks LIMIT 50;
+SELECT assignee AS name FROM tasks UNION SELECT issuer FROM tasks;
 ```
 
 - The name is there, letter for letter: post.
@@ -283,3 +283,5 @@ RETURNING id;
 ```
 
 - You do not have the answer: ask the user. Do not make one up to get the task moving.
+- You have already sent it back three times (your reasons are in its `context`): leave it as it is and tell the user what
+  still does not hold. Every further round costs another run of the receiver, and nobody else will stop it.

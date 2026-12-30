@@ -204,7 +204,11 @@ run(b_claim, task_id=p3, claim_id="d4", **me); run(b_done, task_id=p3, claim_id=
 check("board: only the poster accepts it, and only once",
       run(b_accept, task_id=p3, your_name="muse") == 0 and run(b_accept, task_id=p3, your_name="claude") == 1
       and run(b_accept, task_id=p3, your_name="claude") == 0 and row(p3)[0] == "Done")
-check("board: the name check lists receivers and posters", ('["codex"]', "claude") in c.execute(b_names).fetchall())
+q = sqlite3.connect(":memory:"); q.execute("CREATE TABLE tasks (assignee TEXT, issuer TEXT)")
+q.executemany("INSERT INTO tasks VALUES (?,?)", [(f'["a{i}"]', f"p{j}") for i in range(9) for j in range(9)] + [('["zed"]', "p1"), (None, None)])
+check("board: the name check finds a receiver on a board with many pairs of names",
+      {'["zed"]', "p1", '["a8"]'} <= {r[0] for r in q.execute(b_names)})
+q.close()
 # giving back a task whose agent stopped: what was seen must still hold
 p4 = post(); run(b_claim, task_id=p4, claim_id="d5", **me)
 seen = {r[0]: r for r in c.execute(b_held)}.get(p4)
