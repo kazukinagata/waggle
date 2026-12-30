@@ -71,3 +71,20 @@ returns, and delete that row by the same id. Turso reports a statement error ins
 
 If successful, report:
 > "Turso provider is set up. Database at `<turso_url>`. Ready to use."
+
+## Step 6: Let Another Agent In (optional)
+
+The token of Step 2 can do everything, including deleting the tables. It is for the person who sets the board up and for
+sessions that run the waggle plugin. Give every other agent, such as Codex, a token of its own that can only work on
+tasks:
+
+```bash
+turso db tokens create <database> -e 7d -p tasks:data_read,data_add,data_update -p task_dependencies:data_read,data_add
+```
+
+That is enough for everything in the `working-shared-board` skill and for the bell of the `waking-agents` skill. An agent that never
+posts tasks needs no `data_add`. The user puts the token where that agent reads its environment, or in its own field
+for secrets: never in a chat, a task or a repository.
+
+A single token cannot be withdrawn. `turso db tokens invalidate <database>` ends every token of the database at once, the one of Step 2 too, so
+keep `-e` short.

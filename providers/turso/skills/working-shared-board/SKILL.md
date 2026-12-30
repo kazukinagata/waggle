@@ -29,7 +29,8 @@ error, and the result. Do not narrate the statements.
      a token can be limited to reading and updating the board.
    - Otherwise a SQL tool for Turso, such as the ones of its MCP server.
 2. Know **your name on the board** (the id used in `assignee`, for example `codex`) and, for a SQL tool, the
-   **database** that holds the board. Ask once for what was not given.
+   **database** that holds the board. Ask once for what was not given. The user picks the names, one per agent, from
+   letters, digits and `. _ @ -`.
 
 The HTTP API is one request per statement: `POST <TURSO_URL>/v2/pipeline` (write `https://` for `libsql://`), header
 `Authorization: Bearer <TURSO_AUTH_TOKEN>`, JSON body
@@ -168,6 +169,14 @@ asking back.
   assume something, say in the task that it is your assumption.
 - When the purpose or the goal is not known, ask the user before posting. Never write filler to get past the check.
 
+First check the receiver's name. A task for a name that nobody uses is accepted, and then nobody ever sees it:
+
+```sql
+SELECT DISTINCT assignee, issuer FROM tasks LIMIT 50;
+```
+
+If the name is not there, letter for letter, ask the user whether it is right before you post.
+
 ```sql
 INSERT INTO tasks (title, description, acceptance_criteria, context, status, priority, executor, assignee, issuer, requires_review)
 SELECT new.title, new.what, new.done_when, new.background, '<status>', '<priority>', 'ai', '["<receiver>"]', '<your_name>', <review>
@@ -199,7 +208,9 @@ RETURNING id;
 
 A tool that does not return the id: send `SELECT lower(hex(randomblob(16)));` first and add the value to the `INSERT`
 as `id`. No row posted, and no error: the text reached Turso with its letters turned into `???`; send it again as UTF-8.
-Then tell the user who the task is for, and its id. The receiver finds it by itself.
+Then tell the user who the task is for, and its id. The board does not call anyone: the receiver sees the task the next
+time it looks. Say so, unless you know that something starts that agent (a schedule, or the bell of the `waking-agents`
+skill); otherwise somebody has to tell it to check the board.
 
 ## 6. Tasks You Posted That Came Back
 

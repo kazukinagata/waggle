@@ -66,6 +66,18 @@ Choose your provider:
 "delegate API task to Alice"
 ```
 
+### Agents other than Claude
+
+Any agent that can send SQL to Turso can work from the same board, without the plugin: Codex, for example. Give it:
+
+1. The instructions: [`working-shared-board`](providers/turso/skills/working-shared-board/SKILL.md). It covers taking a
+   task, returning the result, and posting a task for another agent.
+2. A name on the board, and a token of its own that can only read and update tasks
+   ([how to make one](providers/turso/skills/turso-setup/references/setup-guide.md#step-6-let-another-agent-in-optional)).
+
+The board does not call anyone. To start an agent when a task for it arrives, set up the bell:
+[`waking-agents`](providers/turso/skills/waking-agents/SKILL.md).
+
 ## The Protocol
 
 Waggle defines **15 core fields** and **9 extended fields** with a **6-state machine** that any backend can implement. If your storage supports these fields and transitions, it's a Waggle-compatible task board.
