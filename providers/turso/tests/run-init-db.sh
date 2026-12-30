@@ -211,6 +211,10 @@ check("board: what was read before the send-back can neither accept nor send bac
       run(b_accept, task_id=p3, your_name="claude", **old) == 0 and run(send, task_id=p3, your_name="claude", **old) == 0 and row(p3)[0] == "In Review")
 check("board: only the poster accepts it, and only once",
       seen(p3, b_accept.replace("<your_name>", "muse")) == 0 and seen(p3, b_accept) == 1 and seen(p3, b_accept) == 0 and row(p3)[0] == "Done")
+for name, sql, end in (("accepted", b_accept, "Done"), ("sent back", send, "Ready")):
+    i = post(review="1"); c.execute("UPDATE tasks SET status = 'In Review', updated_at = NULL WHERE id=?", (i,))
+    check(f"board: a result without an updated_at can be {name}",
+          run(sql.replace("'<updated_at you read>'", "NULL"), task_id=i, your_name="claude") == 1 and row(i)[0] == end)
 q = sqlite3.connect(":memory:"); q.execute("CREATE TABLE tasks (assignee TEXT, issuer TEXT)")
 q.executemany("INSERT INTO tasks VALUES (?,?)", [(f'["a{i}"]', f"p{j}") for i in range(9) for j in range(9)] + [('["zed"]', "p1"), (None, None)])
 check("board: the name check finds a receiver on a board with many pairs of names",

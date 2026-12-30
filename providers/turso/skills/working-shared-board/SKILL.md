@@ -273,11 +273,13 @@ do not hide new ones.
 Check a result against each acceptance criterion yourself, by opening what it points to. "Done" in the text is a claim,
 not a check. If a person has to approve it, leave it as it is and tell the user.
 
+For an `updated_at` that was null, write `NULL` without the quotes.
+
 - It holds: accept it.
 
 ```sql
 UPDATE tasks SET status = 'Done', updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
-WHERE id = '<task_id>' AND status = 'In Review' AND issuer = '<your_name>' AND updated_at = '<updated_at you read>'
+WHERE id = '<task_id>' AND status = 'In Review' AND issuer = '<your_name>' AND updated_at IS '<updated_at you read>'
 RETURNING id;
 ```
 
@@ -287,7 +289,7 @@ RETURNING id;
 ```sql
 UPDATE tasks SET status = 'Ready', context = coalesce(context, '') || char(10) || new.txt, error_message = '', updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
 FROM (SELECT '<what to change, or the answer>' AS txt) AS new
-WHERE id = '<task_id>' AND status IN ('In Review','Blocked') AND issuer = '<your_name>' AND updated_at = '<updated_at you read>' AND instr(new.txt, '???') = 0
+WHERE id = '<task_id>' AND status IN ('In Review','Blocked') AND issuer = '<your_name>' AND updated_at IS '<updated_at you read>' AND instr(new.txt, '???') = 0
 RETURNING id;
 ```
 
