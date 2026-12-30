@@ -1,123 +1,78 @@
-# Clarification Heuristics (LLM-driven)
+# Asking Back on Slack
 
-This reference is read by the LLM during Step 2.3 of the ingesting-messages skill. It explains how to decide whether an ambiguous Category A message can be resolved by sending a short clarification reply to the sender in the same Slack thread, and how to compose that reply.
+A short question in the thread, where the sender is already talking, often settles an unclear request within
+minutes. It is also a message to another person in the user's name. So it is sent only when it helps, only once,
+and only as the user approved it.
 
-The heuristics here are deliberately LLM-driven (not regex-driven). Earlier drafts proposed regex-based detection with verb lists, negation tokens, and pattern matches — but they fall apart on real-world messages:
+## When a reply is possible
 
-- "This is **not** urgent" matches `urgent` under a naïve regex yet means the opposite
-- "Fix the thing" has a verb but a vague target — a regex cannot tell that the target is vague
-- "商品ページの見た目を綺麗にして" has action (綺麗にする) and target (商品ページ) yet leaves completion undefined — this is exactly the semantic judgment the LLM is good at
+All of these must hold. Otherwise the message takes the `[Hearing]` path in `task-creation-templates.md`.
 
-Use the LLM's native multilingual understanding directly. The three dimensions below are a mental checklist, not a regex schema.
+1. The run is in `interactive` mode (see "Mode" in `SKILL.md`).
+2. The messaging tool is Slack and has `slack_send_message`. Teams and Discord are not supported yet.
+3. The message can be replied to: it has a `channel_id` and a `ts`. The thread root is its `thread_ts`, or its own
+   `ts` when it has none.
+4. The sender is a person. Bots (`bot_id`, `subtype: bot_message`, a name like `...-bot` or `Notifications`) do
+   not read replies.
+5. Nothing was asked in this thread in the last 24 hours: look at `Clarification Sent At` of its Active Threads
+   record. If something was, leave the message alone: no second question and no task, since the user already
+   waits for the answer.
 
-## The three dimensions
+## What to ask
 
-For each Category A message, reason about whether each dimension is sufficiently clear.
+Three things have to be clear before work can start:
 
-### 1. Action (what to do)
+| | Clear | Not clear |
+|---|---|---|
+| **Action** | "fix", "write", 「修正する」 | "take a look", "deal with this", 「対応して」 |
+| **Target** | a file, a URL, a named page or shop | "the thing", "that issue", 「例のページ」 |
+| **Done** | "loads in under 2 seconds", "same as the mockup" | "nicely", "should work", 「いい感じに」 |
 
-**Clear** — the message contains a specific action verb that tells you what kind of work is requested:
-- fix, update, review, deploy, document, create, delete, refactor, investigate
-- 修正する、更新する、レビューする、デプロイする、ドキュメント化する、作成する、削除する、調査する
+Judge the meaning in context, not the words: "Fix the thing" has a verb and still says nothing.
 
-**Ambiguous** — generic verbs that signal intent but not the action type:
-- "take a look", "handle it", "deal with this", "check on this"
-- 「見てほしい」「対応して」「確認して」(in isolation — these may be clear with enough context)
+- Nothing is missing: it was not unclear after all. Sort it as own work.
+- One or two are missing: draft that many questions.
+- All three are missing: offer the reply and the `[Hearing]` task side by side, and say that a conversation is
+  often better here than a list of questions.
 
-**Examples**:
-- "Please fix the login bug" → clear (action = fix)
-- "Can you look at this?" → ambiguous (look how? diagnose? review? rewrite?)
-- "これ対応してもらえる？" → ambiguous (対応 is too vague without context)
+Write in the language the sender wrote in. If that cannot be told (only a code block), use `defaultLanguage` of the
+Config page, otherwise English. Keep it short and natural for the thread, without waggle terms: thank them, say
+that you need this before you start, and ask.
 
-### 2. Target (what to act on)
+The user sees the drafted text in full in the list of step 5, and chooses for each message: send it, create a
+hearing task instead, or skip it for now.
 
-**Clear** — the message names a concrete target the LLM can identify:
-- A file path, repo name, URL, issue number, PR number, well-known entity
-- "Update `src/auth/login.ts`"
-- "Acme Bootsの商品ページ" (a named store + concrete page)
+## Sending
 
-**Ambiguous** — references the LLM cannot resolve:
-- "the thing", "that issue", "our site" without surrounding context
-- "昨日話してたやつ" / "例のページ"
+For each reply the user approved:
 
-**Examples**:
-- "Update `src/auth/login.ts`" → clear (specific file)
-- "Fix the thing we talked about yesterday" → ambiguous (what thing?)
-- "商品ページの表示がおかしい" → partially clear (商品ページ but which store?)
+1. **Take the lock**, so that two runs do not ask the same question. The lock lives in the waggle data directory
+   (see the `provider-contract` skill, § Waggle Data Directory):
 
-### 3. Completion condition (what "done" looks like)
+   ```bash
+   _PF=/mnt/project-files; if [ -d "$_PF" ] && [ -w "$_PF" ]; then WAGGLE_HOME="$_PF/.waggle"; else WAGGLE_HOME="$HOME/.waggle"; fi
+   L="$WAGGLE_HOME/locks/clarification-<channel_id>-<thread_root_ts>.lock"; mkdir -p "${L%/*}"
+   if ( set -C; date -u +%FT%TZ > "$L" ) 2>/dev/null; then echo acquired
+   elif [ -n "$(find "$L" -mmin +1 2>/dev/null)" ]; then rm -f "$L"; ( set -C; date -u +%FT%TZ > "$L" ) 2>/dev/null && echo acquired || echo held
+   else echo held; fi
+   ```
 
-**Clear** — the message describes an observable outcome:
-- Numeric threshold ("under 2s", "returns 200", "3 items per row")
-- State verb ("the page displays", "the test passes", "the API returns")
-- Explicit matches ("matches the design mockup", "same as the other store")
-
-**Ambiguous** — vague success criteria:
-- "it should work", "looks good", "is fixed", "nicely"
-- 「ちゃんと動くように」「いい感じに」
-
-**Examples**:
-- "the page should load in under 2 seconds" → clear (numeric threshold)
-- "make it better" → ambiguous (better by what measure?)
-- "ちゃんと動くように" → ambiguous (ちゃんと is vague)
-
-## Decision rule
-
-Count how many dimensions are ambiguous, then:
-
-| Ambiguous dimensions | Recommended action |
-|---|---|
-| 0 (all three clear) | Reclassify this message as Category B — it is not actually ambiguous |
-| 1 | Send 1 clarification question targeting the ambiguous dimension |
-| 2 | Send 2 clarification questions (targeting both ambiguous dimensions) |
-| 3 | Present user choice: send 3 clarification questions, OR create a `[Hearing]` task pair, OR skip. Three dimensions of ambiguity usually means the sender needs a live conversation, not a checklist — a hearing task is often the right call. |
-
-## Question templates
-
-The LLM composes the final reply in the sender's language (detected via the LLM's native language understanding — no char-class regex). Start from these templates and adapt them to the specific context of the message so the reply does not feel robotic.
-
-**Action unclear**:
-- en: "What specific action should I take on this?"
-- ja: "具体的には何をすればよいでしょうか？"
-
-**Target unclear**:
-- en: "Which file / page / component should I modify?"
-- ja: "どのファイル・ページ・コンポーネントを対象にすればよいでしょうか？"
-
-**Completion unclear**:
-- en: "What does 'done' look like — what's the expected outcome?"
-- ja: "完了の条件は何でしょうか？期待する結果を教えてください。"
-
-## Composing the full reply
-
-Wrap the questions in a short, friendly framing. Keep it short — the goal is to make it easy for the sender to answer. Do NOT paste the full waggle jargon.
-
-Template (English):
-
-```
-👋 Thanks for the message! Before I pick this up, could you clarify:
-- {question 1}
-- {question 2}
-```
-
-Template (Japanese):
-
-```
-👋 ありがとうございます！作業に取り掛かる前に、以下を教えてください：
-- {question 1}
-- {question 2}
-```
-
-If only one question is needed, drop the list format and write it inline.
-
-## What to do when clarification is not viable
-
-Fall through to the existing `[Hearing]` task creation (defined in `task-creation-templates.md`) when any of the following is true:
-
-- The current run's effective mode, as resolved in Step 2.3 of `SKILL.md`, is not interactive
-- The messaging MCP is not Slack (Teams/Discord clarification is not implemented yet)
-- The sender is a bot or system account
-- A clarification was already sent to this thread within the last 24 hours (idempotency)
-- The Slack send itself fails (network, permission, rate limit)
-
-Step 2.3e in `SKILL.md` defines the full fallback chain.
+   `held`: another run is at it. Leave the message to that run. Release the lock (`rm -f` the same path, computed
+   again) on every way out of the steps below. It only guards runs that share this directory; the 24-hour check
+   covers the rest, so check `Clarification Sent At` again now.
+2. **Read the thread again**, right before sending: the user may have taken a while to answer.
+   - The read fails, or does not reach the replies after the message: do not send, and write no Intake Log
+     record, so the next run tries again.
+   - The user has already asked the sender for the same thing after that message, by hand or through another run:
+     do not send. Record it as in step 4 and tell the user.
+   - Any other later reply does not stop the sending.
+3. **Send once**, with the approved text, into the thread (`thread_ts` = thread root).
+4. **It was sent:** write the Intake Log record with `Tool Name` = `slack (clarification-sent)`, and create or
+   update the Active Threads record with Status `active`, `Last Checked` and `Clarification Sent At` = now. The
+   next run then picks up the answer.
+5. **It is not clear whether it was sent** (a timeout, no message ID): never send again. Read the thread once. If
+   the reply is there, go on with step 4. If not, tell the user which thread to look at, and create no hearing
+   task in this run.
+6. **It was clearly not sent** (no permission, channel not found, rate limit): create the `[Hearing]` pair instead
+   and say so in the summary. If that fails too, create nothing half-done, write no Intake Log record, and name the
+   failure in the summary: the message comes up again in the next run.
