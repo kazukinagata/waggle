@@ -107,6 +107,11 @@ class BellTest(unittest.TestCase):
         self.assertEqual(b.state["codex"]["fails"], 0); self.assertIn("codex", b.running); self.finish(b)
         b.look(); self.assertEqual(b.state["codex"]["fails"], 1); self.assertEqual(b.running, {})  # nothing taken this time
 
+    def test_work_of_another_assignee_does_not_count_for_an_idle_agent(self):
+        self.task("a"); b = self.bell("pass", tries=1); self.rounds(b, 1)
+        self.task("shared", "Done", assignee='["codex","peer"]', dispatched_at="2026-01-01T00:00:01Z")
+        self.rounds(b, 2); self.assertEqual(len(b.state["codex"]["starts"]), 1)
+
     def test_one_agent_does_not_use_up_the_tries_of_another(self):
         self.task("a", assignee='["x","y"]'); b = self.bell("pass", names=("x", "y"), tries=1); self.rounds(b, 1)
         self.assertEqual([len(b.state[n]["starts"]) for n in ("x", "y")], [1, 1])

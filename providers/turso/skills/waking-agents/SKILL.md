@@ -43,7 +43,7 @@ Ask the user which agents to register, and what each one may do without asking. 
 agent's approvals or sandbox unless the user asked for that flag.
 
 Optional, for the whole file: `every` (seconds between looks, 20), `tries` (starts in a row after which nothing it was
-woken for has changed and no other task was taken, 3), `retry_minutes` (wait after such a start, 5, longer each time), `max_per_hour` (starts per
+woken for has changed and no other task for that agent alone was taken, 3), `retry_minutes` (wait after such a start, 5, longer each time), `max_per_hour` (starts per
 agent, 12). For one agent: `minutes` (time limit, 60). A new or changed task wakes the agent again at once.
 
 ## Run It

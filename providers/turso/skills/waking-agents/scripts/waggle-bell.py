@@ -23,7 +23,7 @@ UNION ALL
 SELECT 'answer', id, title, updated_at FROM tasks
 WHERE issuer = '{name}' AND executor IN {ai} AND status IN ('In Review','Blocked')
 UNION ALL
-SELECT 'taken', '', '', max(dispatched_at) FROM tasks WHERE instr(assignee, '"{name}"') > 0"""
+SELECT 'taken', '', '', max(dispatched_at) FROM tasks WHERE replace(assignee, ' ', '') = '["{name}"]'"""
 
 
 def number(d, key, where=""):
@@ -55,7 +55,8 @@ def load(path):
 
 def waiting(names, taken=None):
     """What each agent has to do now: {name: {key: title}}. The key changes when the task changes.
-    When a dict is passed as taken, it gets the time at which a task of each agent was last taken."""
+    When a dict is passed as taken, it gets the time at which a task for that agent alone was last taken: who took a task
+    with several assignees is not on the board, and one agent's work must not count for another."""
     url = os.environ["TURSO_URL"].replace("libsql://", "https://", 1).rstrip("/") + "/v2/pipeline"
     reqs = [{"type": "execute", "stmt": {"sql": SQL.format(ai=AI, name=n)}} for n in names]
     req = urllib.request.Request(url, json.dumps({"requests": reqs + [{"type": "close"}]}).encode(),
@@ -76,9 +77,9 @@ def waiting(names, taken=None):
 class Bell:
     """What is kept per agent, also between runs of this program, in <config>.state:
     seen   what waited when it was last started
-    taken  when one of its tasks had last been taken at that time
+    taken  when a task for it alone had last been taken at that time
     judged whether that start was compared with what waits now
-    fails  starts in a row after which everything it was woken for still waited, unchanged, and no other task was taken
+    fails  starts in a row after which everything it was woken for still waited, unchanged, and no other task for it alone was taken
     next   when it may be started again after such a start
     starts times of the starts in the last hour"""
 
