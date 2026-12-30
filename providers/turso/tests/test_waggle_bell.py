@@ -95,6 +95,14 @@ class BellTest(unittest.TestCase):
         self.assertEqual(sum("not again until" in l for l in self.lines), 1)
         self.sql("UPDATE tasks SET updated_at='2'"); self.rounds(b, 1); self.assertEqual(len(b.state["codex"]["starts"]), 3)
 
+    def test_new_task_gets_all_its_tries_although_an_old_one_used_them_up(self):
+        self.task("old"); b = self.bell("pass", tries=2)
+        for _ in range(3): self.rounds(b, 1); b.state["codex"]["next"] = 0
+        self.assertEqual(len(b.state["codex"]["starts"]), 2)
+        self.task("new")
+        for _ in range(4): self.rounds(b, 1); b.state["codex"]["next"] = 0
+        self.assertEqual(len(b.state["codex"]["starts"]), 4)
+
     def test_worker_that_takes_one_task_per_start_empties_a_long_queue(self):
         for i in range(5): self.task(f"t{i}")
         b = self.bell(self.TAKE_ONE.format(db=DB), tries=2); self.rounds(b, 6)
