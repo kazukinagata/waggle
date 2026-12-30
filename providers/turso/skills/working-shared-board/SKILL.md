@@ -177,7 +177,10 @@ First check the receiver's name. A task for a name that nobody uses is accepted,
 SELECT DISTINCT assignee, issuer FROM tasks LIMIT 50;
 ```
 
-If the name is not there, letter for letter, ask the user whether it is right before you post.
+- The name is there, letter for letter: post.
+- Only a similar name is there (`Codex` for `codex`): ask the user which one is meant before you post.
+- Nothing like it is there: post, because every agent has a first task. Tell the user that nobody has used this name on
+  the board yet, so the task is only seen if that agent uses exactly this name.
 
 ```sql
 INSERT INTO tasks (title, description, acceptance_criteria, context, status, priority, executor, assignee, issuer, requires_review)
