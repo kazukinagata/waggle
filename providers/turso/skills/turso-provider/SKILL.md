@@ -240,7 +240,7 @@ Bash call — resolver and invocation together:
 ```bash
 SCRIPT=scripts/query-tasks.sh; SKILL_DIR="${CLAUDE_SKILL_DIR}"
 [ -f "$SKILL_DIR/$SCRIPT" ] || { echo "waggle: $SCRIPT not found in the skill directory. Operation not performed." >&2; exit 1; }
-bash "$SKILL_DIR/$SCRIPT" '<where_clause>' '<order_clause>'
+bash "$SKILL_DIR/$SCRIPT" "<where_clause>" "<order_clause>"
 ```
 
 Note: Turso `query-tasks.sh` does NOT take a db_path argument (connection info comes
@@ -257,10 +257,13 @@ resolver lines never change; only the arguments do.
 | All tasks (no filter) | *(omit both arguments)* |
 | Ready tasks | `t.status = 'Ready'` |
 | Ready agent tasks (Executor `ai`, or a value stored before waggle 6.0.0 and read as `ai`) | `t.status = 'Ready' AND t.executor IN ('ai','cli','claude-code','claude-desktop','cowork')` |
-| Assigned to current user | `t.assignee LIKE '%<user_id>%'` |
-| Owned by user via Assignee OR Issuer fallback (v2.8.1+) | `(t.assignee LIKE '%<user_id>%' OR (t.issuer = '<user_id>' AND (t.assignee IS NULL OR t.assignee = '' OR t.assignee = '[]')))` |
+| Assigned to current user | `instr(t.assignee, char(34) || '<user_id>' || char(34)) > 0` |
+| Owned by user via Assignee OR Issuer fallback (v2.8.1+) | `(instr(t.assignee, char(34) || '<user_id>' || char(34)) > 0 OR (t.issuer = '<user_id>' AND (t.assignee IS NULL OR t.assignee = '' OR t.assignee = '[]')))` |
 | Agent tasks whose lease has passed (reclaimable) | `t.status = 'In Progress' AND t.executor IN ('ai','cli','claude-code','claude-desktop','cowork') AND datetime(t.lease_until) < datetime('now')` |
-| In Progress tasks (for concurrency check) | `t.status = 'In Progress' AND t.assignee LIKE '%<user_id>%'` |
+| In Progress tasks (for concurrency check) | `t.status = 'In Progress' AND instr(t.assignee, char(34) || '<user_id>' || char(34)) > 0` |
+
+`char(34)` is the double quote around each name in `assignee`: with it, `anna` does not also match `anna-k`. The clauses
+hold no `"`, so they go between double quotes as they are.
 
 Note that `t.issuer` is a single-value `TEXT` column (not a JSON array), so it uses `=`
 for exact match against `<user_id>`. This is the Turso equivalent of the Notion filter

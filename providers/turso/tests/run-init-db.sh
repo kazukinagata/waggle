@@ -31,7 +31,7 @@ def run(sql):
     try:
         cur = db.execute(sql)
         rows = [[{"type": "text", "value": str(v)} for v in r] for r in cur.fetchall()]
-        return {"type": "ok", "response": {"type": "execute", "result": {"cols": [], "rows": rows}}}
+        return {"type": "ok", "response": {"type": "execute", "result": {"cols": [{"name": d[0]} for d in cur.description or []], "rows": rows}}}
     except Exception as e:
         return {"type": "error", "error": {"message": str(e)}}
 saved = []
@@ -406,6 +406,28 @@ done
 python3 -c "import sqlite3,sys;c=sqlite3.connect(sys.argv[1]);c.execute('CREATE TABLE tasks (id TEXT PRIMARY KEY, title TEXT, status TEXT, priority TEXT, executor TEXT, sprint_id TEXT)');c.commit()" "$WORK/gatecol.db"
 init "$WORK/gatecol.db" && no "no description column -> init fails" "exit 0" \
   || takes "$WORK/gatecol.db" "INSERT INTO tasks(id,title,status) VALUES('x','x','Backlog')" "no description column -> init fails, table still writable"
+
+# --- query-tasks.sh with the filters of SKILL.md -----------------------------------------
+# A name that is part of another name is somebody else, and "_" in a name stands for itself only.
+cp "$HERE/../skills/turso-provider/scripts/query-tasks.sh" "$WORK/query-tasks.sh"
+q="$WORK/query.db"; init "$q"
+sq "$q" "INSERT INTO tasks(id,title,description,acceptance_criteria,status,executor,assignee,issuer) VALUES
+ ('mine','t','why','done when','Ready','ai','[\"a_b\"]','x'), ('both','t','why','done when','In Progress','ai','[\"z\",\"a_b\"]','x'),
+ ('longer','t','why','done when','Ready','ai','[\"a_b-cloud\"]','x'), ('wild','t','why','done when','In Progress','ai','[\"a-b\"]','x'),
+ ('posted','t','why','done when','Ready','ai','[]','a_b'), ('theirs','t','why','done when','Ready','ai','[]','a_b-cloud')" >/dev/null
+filter(){ python3 - "$HERE/../skills/turso-provider/SKILL.md" "$1" <<'PYF'
+import sys
+row = [l for l in open(sys.argv[1], encoding="utf-8") if l.startswith(f"| {sys.argv[2]}")]
+print(row[0].split("|", 2)[2].strip(" |\n").strip("`").replace("<user_id>", "a_b"))
+PYF
+}
+finds(){ local got; got=$(FAKE_DB="$q" bash "$WORK/query-tasks.sh" "$(filter "$1")" 2>&1 | jq -r '[.results[].id]|sort|join(" ")' 2>&1)
+  [ "$got" = "$2" ] && ok "filter: $1" || no "filter: $1" "got: $got, expected: $2"; }
+finds "Assigned to current user" "both mine"
+finds "Owned by user" "both mine posted"
+finds "In Progress tasks" "both"
+FAKE_DB="$q" bash "$WORK/query-tasks.sh" "t.status = Ready" >/dev/null 2>"$WORK/errq" && no "a refused query -> fails and says why" "exit 0" \
+  || { grep -q "no such column: Ready" "$WORK/errq" && ok "a refused query -> fails and says why" || no "a refused query -> fails and says why" "$(cat "$WORK/errq")"; }
 
 echo "---"
 echo "passed: $PASS  failed: $FAIL"
