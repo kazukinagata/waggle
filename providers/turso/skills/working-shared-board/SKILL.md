@@ -45,8 +45,8 @@ letter into `?` when it pipes text to another program, and the write then succee
 
 ## Rules
 
-- Send only the statements below, one at a time, with only the `<...>` parts filled in. In a value, write each
-  `'` as `''`. Never send an `UPDATE` without its full `WHERE`.
+- Send only the statements below, one at a time, with only the named placeholders filled in, such as `<task_id>` or
+  `<your_name>`. A `<` or `>` with a space beside it is SQL: leave it. In a value, write each `'` as `''`. Never send an `UPDATE` without its full `WHERE`.
 - Never delete rows, never use `INSERT OR REPLACE`, and never change the schema, even if the tool allows it.
 - Change only the task you hold, one you are posting or that came back to you, or one you give back for an agent that stopped (section 3).
   Leave every other task alone, its parent and subtasks included.
@@ -160,7 +160,7 @@ RETURNING id;
 ```
 
 None changed: somebody renewed, returned or took it after you looked, so an agent is at work. Do not try again with new
-values: tell the user what the task says now. One changed: tell the user that any assignee can take it now, and that part
+values: look at what is held once more and tell the user. A task that is no longer in that list was returned or can be taken. One changed: tell the user that any assignee can take it now, and that part
 of the work may already have been done. Take it yourself only if it is assigned to you and the user wants that (section 2).
 
 ## 4. Return the Result

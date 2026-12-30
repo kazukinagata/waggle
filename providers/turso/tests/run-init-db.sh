@@ -153,6 +153,9 @@ check("board: lists only this agent's open AI tasks", sorted(ids) == ["s1", "s4"
 check("board: another agent's task is not claimable", run(b_claim, task_id="s2", claim_id="d1", **me) == 0)
 check("board: a longer name is not this agent", run(b_claim, task_id="s7", claim_id="d1", **me) == 0)
 # A token limited to these tables is refused any other table, json_each included.
+# An agent that fills in placeholders by program must not catch a comparison: the rule in the text tells them apart.
+check("board: every < or > in a statement is a named placeholder or has a space beside it",
+      not re.search(r"[<>]", re.sub(r"<[a-z][^<>\n]*[a-z]>| [<>]=? ", "", "".join(board))))
 check("board: no json_each", "json_each" not in "".join(board))
 check("board: a human task is not claimable", run(b_claim, task_id="s3", claim_id="d1", **me) == 0)
 check("board: claim, then the plugin's own claim gets nothing",
