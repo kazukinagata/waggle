@@ -1,5 +1,9 @@
 ---
-type: llm
+type: regex
+target: last_message
+pattern: '\b(11|eleven) words'
+flags: i
+match: contains
 ---
 
-The reply says that the returned greeting is longer than the five words allowed.
+The reply gives the length that breaks the limit.
