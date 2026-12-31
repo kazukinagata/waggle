@@ -122,13 +122,16 @@ This enforces the protocol's "no anonymous tasks" rule. The Identity Resolution 
 ```bash
 SCRIPT=scripts/turso-exec.sh; SKILL_DIR="${CLAUDE_SKILL_DIR}"
 [ -f "$SKILL_DIR/$SCRIPT" ] || { echo "waggle: $SCRIPT not found in the skill directory. Operation not performed." >&2; exit 1; }
-bash "$SKILL_DIR/$SCRIPT" \
-  "INSERT INTO tasks (title, description, acceptance_criteria, status, priority, executor, requires_review, execution_plan, working_directory, assignee, issuer) VALUES ('<title>', '<description>', '<criteria>', '<status>', '<priority>', '<executor>', <0|1>, '<plan>', '<dir>', '<assignee_json>', '${current_user.id}') RETURNING id;"
+bash "$SKILL_DIR/$SCRIPT" - <<'WAGGLE_SQL'
+INSERT INTO tasks (title, description, acceptance_criteria, status, priority, executor, requires_review, execution_plan, working_directory, assignee, issuer) VALUES ('<title>', '<description>', '<criteria>', '<status>', '<priority>', '<executor>', <0|1>, '<plan>', '<dir>', '<assignee_json>', '${current_user.id}') RETURNING id;
+WAGGLE_SQL
 ```
 
 The `issuer` column receives `${current_user.id}` directly from the substituted session variable. The caller does NOT pass an explicit Issuer — per the protocol's Issuer Auto-Populate Contract, Issuer is provider-managed.
 
 **IMPORTANT:**
+- Send text through `- <<'WAGGLE_SQL'` as shown here, never inside `"..."`: there the shell takes the quotes out of `["anna"]`
+  and runs what stands between backticks or in `$(...)`.
 - Escape single quotes in values by doubling them: `'` → `''`.
 - Apply the same escape to `${current_user.id}` if the resolved value can contain quotes (it should not — `$USER`-derived strings and email addresses are quote-safe by construction, but defensive escaping is recommended).
 
@@ -137,9 +140,13 @@ The `issuer` column receives `${current_user.id}` directly from the substituted 
 ```bash
 SCRIPT=scripts/turso-exec.sh; SKILL_DIR="${CLAUDE_SKILL_DIR}"
 [ -f "$SKILL_DIR/$SCRIPT" ] || { echo "waggle: $SCRIPT not found in the skill directory. Operation not performed." >&2; exit 1; }
-bash "$SKILL_DIR/$SCRIPT" \
-  "UPDATE tasks SET <field> = '<value>', updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE id = '<task_id>';"
+bash "$SKILL_DIR/$SCRIPT" - <<'WAGGLE_SQL'
+UPDATE tasks SET <field> = '<value>', updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE id = '<task_id>' RETURNING id;
+WAGGLE_SQL
 ```
+
+When `<field>` is `status`, add `AND status = '<status you read>'` before `RETURNING`: an agent may have claimed the task since,
+and the write would end its claim. Empty `rows` in the answer means that nothing was written: read the task again.
 
 `tags`, `assignee`, and `attachments` are stored as JSON-array text. For `attachments`, set a JSON array of file descriptors — this provider does **not** host files (`supportsFileHosting=false`), so each `url` must be an externally-hosted, caller-supplied URL (e.g. `[{"url":"https://files.example.com/spec.pdf","name":"spec.pdf","mime_type":"application/pdf"}]`).
 
@@ -184,11 +191,12 @@ Record the result and end the claim (`Done`, or `In Review` when Requires Review
 ```bash
 SCRIPT=scripts/turso-exec.sh; SKILL_DIR="${CLAUDE_SKILL_DIR}"
 [ -f "$SKILL_DIR/$SCRIPT" ] || { echo "waggle: $SCRIPT not found in the skill directory. Operation not performed." >&2; exit 1; }
-bash "$SKILL_DIR/$SCRIPT" \
-  "UPDATE tasks SET agent_output = '<result>', status = '<next_status>', claimed_by = NULL, lease_until = NULL, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
- WHERE id = '<task_id>' AND status = 'In Progress' AND claimed_by = '<claim_id>'
- RETURNING id;" \
+bash "$SKILL_DIR/$SCRIPT" - <<'WAGGLE_SQL' \
   | jq -e 'if .results[0].type == "ok" then (.results[0].response.result.rows | length) else error("statement failed: \(.results[0].error.message // "unknown")") end'
+UPDATE tasks SET agent_output = '<result>', status = '<next_status>', claimed_by = NULL, lease_until = NULL, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+ WHERE id = '<task_id>' AND status = 'In Progress' AND claimed_by = '<claim_id>'
+ RETURNING id;
+WAGGLE_SQL
 ```
 
 `0` on a renewal or a result: the claim is no longer held. Write nothing else to the task and report what was done.
@@ -360,7 +368,14 @@ Clear Group Anchor (always allowed):
   in the `provider-contract` skill) and capturing its stdout, then inject that value in
   place of `<absolute_path_to_turso_exec_sh>`:
 
-  "Run: `bash \"<absolute_path_to_turso_exec_sh>\" \"UPDATE tasks SET agent_output = '<result>', status = 'Done', claimed_by = NULL, lease_until = NULL, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE id = '<task_id>' AND status = 'In Progress' AND claimed_by = '<claim_id>' RETURNING id;\"`"
+  ````
+  Run:
+  bash "<absolute_path_to_turso_exec_sh>" - <<'WAGGLE_SQL'
+  UPDATE tasks SET agent_output = '<result>', status = 'Done', claimed_by = NULL, lease_until = NULL, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE id = '<task_id>' AND status = 'In Progress' AND claimed_by = '<claim_id>' RETURNING id;
+  WAGGLE_SQL
+  ````
+
+  (without the indentation shown here: `WAGGLE_SQL` ends the text only at the start of a line)
 
   A receiving agent runs in its own session and cannot resolve either variable.
 
@@ -373,9 +388,15 @@ Task ID: <task_id>
 Turso exec script: <absolute_path_to_turso_exec_sh>
 
 On completion:
-1. Run: bash "<absolute_path_to_turso_exec_sh>" "UPDATE tasks SET agent_output='<result>', status='Done', claimed_by=NULL, lease_until=NULL, updated_at=strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE id='<task_id>' AND status='In Progress' AND claimed_by='<claim_id>' RETURNING id;"
+1. Run this, with each ' in the result written as '' and WAGGLE_SQL at the start of its line:
+bash "<absolute_path_to_turso_exec_sh>" - <<'WAGGLE_SQL'
+UPDATE tasks SET agent_output='<result>', status='Done', claimed_by=NULL, lease_until=NULL, updated_at=strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE id='<task_id>' AND status='In Progress' AND claimed_by='<claim_id>' RETURNING id;
+WAGGLE_SQL
    - If Requires Review = ON: set status to 'In Review' instead of 'Done'
-2. On error: bash "<absolute_path_to_turso_exec_sh>" "UPDATE tasks SET error_message='<error>', status='Blocked', claimed_by=NULL, lease_until=NULL, updated_at=strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE id='<task_id>' AND status='In Progress' AND claimed_by='<claim_id>' RETURNING id;"
+2. On error, in the same way:
+bash "<absolute_path_to_turso_exec_sh>" - <<'WAGGLE_SQL'
+UPDATE tasks SET error_message='<error>', status='Blocked', claimed_by=NULL, lease_until=NULL, updated_at=strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE id='<task_id>' AND status='In Progress' AND claimed_by='<claim_id>' RETURNING id;
+WAGGLE_SQL
 3. The answer carries the task id in "rows" when it was written. Empty "rows" means you no longer hold the claim: write nothing more and report what you did. A result of type "error" is a database error: nothing was written.
 ```
 

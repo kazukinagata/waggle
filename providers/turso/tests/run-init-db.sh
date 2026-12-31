@@ -101,7 +101,7 @@ import re, sqlite3, sys
 from datetime import datetime, timedelta, timezone
 doc = open(sys.argv[1]).read()
 section = doc.split("### Claiming a Task")[1].split("### Get Task")[0]
-claim, renew, finish = re.findall(r'"(UPDATE tasks.*?RETURNING id;)"', section, re.S)
+claim, renew, finish = re.findall(r"^ *\"?(UPDATE tasks.*?RETURNING id;)", section, re.S | re.M)
 passed = failed = 0
 def check(name, cond):
     global passed, failed
@@ -428,6 +428,53 @@ finds "Owned by user" "both mine posted"
 finds "In Progress tasks" "both"
 FAKE_DB="$q" bash "$WORK/query-tasks.sh" "t.status = Ready" >/dev/null 2>"$WORK/errq" && no "a refused query -> fails and says why" "exit 0" \
   || { grep -q "no such column: Ready" "$WORK/errq" && ok "a refused query -> fails and says why" || no "a refused query -> fails and says why" "$(cat "$WORK/errq")"; }
+
+# --- The shell commands of SKILL.md, run as they are written, with text that a shell likes to change ---
+cat > "$WORK/bin/curl" <<'PYQ'
+#!/usr/bin/env python3
+import json, os, sqlite3, sys
+db = sqlite3.connect(os.environ["FAKE_DB"], isolation_level=None)
+for r in json.load(sys.stdin)["requests"][:1]:
+    try: res = {"type": "ok", "response": {"result": {"cols": [], "rows": [[{"type": "text", "value": v} for v in x] for x in db.execute(r["stmt"]["sql"])]}}}
+    except sqlite3.Error as e: res = {"type": "error", "error": {"message": str(e)}}
+print(json.dumps({"results": [res]})); print(200)
+PYQ
+python3 - "$HERE/../skills/turso-provider" "$WORK" <<'PYS'
+import json, os, re, sqlite3, subprocess, sys
+skill, work = sys.argv[1:]; doc = open(f"{skill}/SKILL.md", encoding="utf-8").read(); db = f"{work}/fresh.db"
+text = "it's `echo ran` $(echo ran) \"quoted\" $HOME \\n 日本語\nsecond line"
+esc = lambda v: v.replace("'", "''")
+env = {**os.environ, "PATH": f"{work}/bin:{os.environ['PATH']}", "FAKE_DB": db, "TURSO_URL": "https://x", "TURSO_AUTH_TOKEN": "t"}
+failed = 0
+def check(name, cond, why=""):
+    global failed
+    print(("PASS: " if cond else f"FAIL: ({why}) ") + name); failed += not cond
+def sh(code, **kw):
+    for k, v in {"title": "t", "status": "In Progress", "priority": "Low", "executor": "ai", "0|1": "0", "plan": "", "dir": "", **kw}.items(): code = code.replace(f"<{k}>", v)
+    code = code.replace("${CLAUDE_SKILL_DIR}", skill).replace("<absolute_path_to_turso_exec_sh>", f"{skill}/scripts/turso-exec.sh")
+    return subprocess.run(["bash", "-c", code], env=env, capture_output=True, text=True)
+def block(head): return re.search(r"```bash\n(.*?)```", doc.split(head)[1], re.S).group(1)
+def one(sql, *a): return (sqlite3.connect(db).execute(sql, a).fetchone() or [None])[0]
+r = sh(block("### Create Task"), description=esc(text), criteria=esc(text), assignee_json='["anna"]').stdout
+tid = json.loads(r)["results"][0]["response"]["result"]["rows"][0][0]["value"] if '"value"' in r else ""
+check("create: the text and the names arrive as they were given",
+      (one("SELECT description FROM tasks WHERE id=?", tid), one("SELECT assignee FROM tasks WHERE id=?", tid)) == (text, '["anna"]'), r)
+hold = lambda: sqlite3.connect(db, isolation_level=None).execute("UPDATE tasks SET status='In Progress', claimed_by='c', agent_output='', error_message='' WHERE id=?", (tid,))
+hold(); r = sh(block("### Update Task"), field="context", value=esc(text), task_id=tid)
+check("update: the text arrives as it was given", one("SELECT context FROM tasks WHERE id=?", tid) == text, r.stdout)
+r = sh(block("Record the result and end"), result=esc(text), next_status="Done", task_id=tid, claim_id="c")
+check("result: the text arrives as it was given, and 1 is printed", r.stdout.strip() == "1" and one("SELECT agent_output FROM tasks WHERE id=?", tid) == text, r.stdout + r.stderr)
+cmds = re.findall(r"^bash .*?^WAGGLE_SQL$", doc.split("## On Completion Template")[1].split("## Task Field Mapping")[0], re.S | re.M)
+check("completion template: two commands", len(cmds) == 2, len(cmds))
+for cmd, col in zip(cmds, ("agent_output", "error_message")):
+    hold(); r = sh(cmd, result=esc(text), error=esc(text), task_id=tid, claim_id="c")
+    check(f"completion template: {col} arrives as it was given", one(f"SELECT {col} FROM tasks WHERE id=?", tid) == text, r.stdout + r.stderr)
+hold(); sql = f"UPDATE tasks SET agent_output = '{'x' * 300000}' WHERE id = '{tid}';"
+r = subprocess.run(["bash", f"{skill}/scripts/turso-exec.sh", "-"], input=sql, env=env, capture_output=True, text=True)
+check("a very long result is written", one("SELECT length(agent_output) FROM tasks WHERE id=?", tid) == 300000, r.stderr[-200:])
+sys.exit(1 if failed else 0)
+PYS
+[ $? -eq 0 ] && ok "shell commands of SKILL.md" || no "shell commands of SKILL.md" "see above"
 
 echo "---"
 echo "passed: $PASS  failed: $FAIL"

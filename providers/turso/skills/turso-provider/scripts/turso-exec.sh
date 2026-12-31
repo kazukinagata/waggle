@@ -2,6 +2,7 @@
 # Execute SQL statement(s) against a Turso database via HTTP pipeline API.
 #
 # Usage: turso-exec.sh <sql_statement> [sql_statement2] ...
+#        turso-exec.sh -    one statement from standard input, for text of any size and with any character
 #
 # Environment:
 #   TURSO_URL        (required) — Turso database URL (https://db-name-org.turso.io; the libsql://
@@ -42,30 +43,19 @@ if ! command -v jq &>/dev/null; then
   exit 1
 fi
 
-# Build requests array
-REQUESTS="[]"
-for sql in "$@"; do
-  REQUESTS=$(echo "$REQUESTS" | jq --arg s "$sql" '. + [{"type": "execute", "stmt": {"sql": $s}}]')
-done
-
-# Add close request, unless the caller keeps the stream open for a later call
-# (TURSO_KEEP_OPEN=1; the response's "baton" names the stream).
-if [ "${TURSO_KEEP_OPEN:-}" != "1" ]; then
-  REQUESTS=$(echo "$REQUESTS" | jq '. + [{"type": "close"}]')
-fi
-
-# TURSO_BATON continues a stream left open by an earlier call: an open transaction
+# TURSO_KEEP_OPEN=1 leaves out the close request, so the stream stays open for a later call (the response's "baton"
+# names it). TURSO_BATON continues a stream left open by an earlier call: an open transaction
 # there is still open. A stream that is not continued times out and rolls it back.
-if [ -n "${TURSO_BATON:-}" ]; then
-  BODY=$(jq -n --argjson r "$REQUESTS" --arg b "$TURSO_BATON" '{"baton": $b, "requests": $r}')
-else
-  BODY=$(jq -n --argjson r "$REQUESTS" '{"requests": $r}')
-fi
+# Texts go through pipes: as arguments of a program they could be too long for the system.
+BODY=$(for sql in "$@"; do
+  if [ "$sql" = "-" ]; then cat; else printf '%s' "$sql"; fi | jq -Rs '{type: "execute", stmt: {sql: .}}'
+done | jq -s --arg open "${TURSO_KEEP_OPEN:-}" --arg baton "${TURSO_BATON:-}" \
+  '{requests: (. + if $open == "1" then [] else [{type: "close"}] end)} + if $baton == "" then {} else {baton: $baton} end')
 
 response=$(curl -s -w "\n%{http_code}" -X POST "${TURSO_URL}/v2/pipeline" \
   -H "Authorization: Bearer ${TURSO_AUTH_TOKEN}" \
   -H "Content-Type: application/json" \
-  -d "$BODY") || { rc=$?; echo "Error: could not reach ${TURSO_URL} (curl exit ${rc})" >&2; exit 1; }
+  --data-binary @- <<<"$BODY") || { rc=$?; echo "Error: could not reach ${TURSO_URL} (curl exit ${rc})" >&2; exit 1; }
 
 http_code=$(echo "$response" | tail -1)
 response_body=$(echo "$response" | sed '$d')
