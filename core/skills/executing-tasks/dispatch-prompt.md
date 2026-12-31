@@ -24,7 +24,8 @@ Complete the task autonomously.
 
 ## Earlier Result
 <Agent Output> (omit if empty)
-This task was done before and sent back. What has to change is in Context. Build on this result; do not start over.
+An earlier agent left this, and the task is open again: the result was sent back (what has to change is in Context), or the
+agent stopped partway. Check what of it holds, and build on that.
 
 ## Environment
 - Repository: <Repository> (omit if empty)
