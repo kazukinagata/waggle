@@ -226,6 +226,20 @@ class BellTest(unittest.TestCase):
         self.assertEqual(bell.waiting(["codex"])["codex"], {}); self.assertEqual(give_back("a", "c1", lease), 1)
         self.assertEqual(list(bell.waiting(["codex"])["codex"].values()), ["take: T a"]); self.assertEqual(give_back("a", "c1", lease), 0)
 
+    def test_waits_between_looks_also_when_every_is_below_one(self):
+        path = os.path.join(self.dir, "c.json"); pathlib.Path(path).write_text(json.dumps({"every": 0.5, "agents": {"codex": {"command": [sys.executable]}}}))
+        looks = []; look, sleep = bell.Bell.look, bell.time.sleep
+        def count(_):
+            looks.append(1)
+            if len(looks) > 3: raise SystemExit("never waited")
+        def stop(_): raise KeyboardInterrupt
+        bell.Bell.look, bell.time.sleep = count, stop
+        try:
+            with contextlib.redirect_stdout(io.StringIO()): bell.main(["x", path])
+        finally:
+            bell.Bell.look, bell.time.sleep = look, sleep
+        self.assertEqual(len(looks), 1)
+
     def test_token_is_hidden_in_messages(self):
         self.bell().log("x secret-token y"); self.assertNotIn("secret-token", self.lines[0])
 

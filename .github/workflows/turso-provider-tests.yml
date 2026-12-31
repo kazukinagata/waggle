@@ -6,7 +6,7 @@ on:
       - "providers/turso/**"
       - ".github/workflows/turso-provider-tests.yml"
   push:
-    branches: [main, "lab/**"]
+    branches: [main]
     paths:
       - "providers/turso/**"
       - ".github/workflows/turso-provider-tests.yml"
