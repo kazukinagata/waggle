@@ -255,8 +255,7 @@ RETURNING id;
 A tool that does not return the id: send `SELECT lower(hex(randomblob(16)));` first and add the value to the `INSERT`
 as `id`. No row posted, and no error: the text reached Turso with its letters turned into `???`; send it again as UTF-8.
 Then tell the user who the task is for, and its id. The board does not call anyone: the receiver sees the task the next
-time it looks. Say so, unless you know that something starts that agent (a schedule, or the bell of the `waking-agents`
-skill); otherwise somebody has to tell it to check the board.
+time it looks. Say so, unless you know that something starts that agent (a schedule); otherwise somebody has to tell it to check the board.
 
 ## 6. Tasks You Posted That Came Back
 

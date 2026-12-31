@@ -9,7 +9,6 @@ on:
     branches: [main]
     paths:
       - "providers/turso/**"
-      - ".github/workflows/turso-provider-tests.yml"
 
 jobs:
   init-db-tests:
@@ -20,18 +19,3 @@ jobs:
         run: jq --version && python3 --version
       - name: Run Group Anchor migration tests (fake Turso pipeline)
         run: bash providers/turso/tests/run-init-db.sh
-
-  bell-tests:
-    strategy:
-      fail-fast: false
-      matrix:
-        # Python 3.8, the oldest one the bell supports, is not offered for newer Ubuntu images.
-        os: [ubuntu-24.04, windows-latest]
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.8"
-      - name: Run the bell's tests (local board, dummy agents)
-        run: python providers/turso/tests/test_waggle_bell.py

@@ -4,14 +4,11 @@ All notable changes to the Waggle project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## waggle-turso 4.4.0 — a bell that wakes agents, and what happens to a task after it was taken
+## waggle-turso 4.4.0 — what happens to a task after it was taken
 
 - **`waggle-turso` 4.3.0 → 4.4.0** (MINOR — additive; `waggle` and `waggle-notion` are unchanged):
-  - **New skill `waking-agents`** with a small program, the bell. It looks at the board and starts the agent that has
-    something to do: a task it can take, or a task it posted that came back. Each agent is registered once with the
-    command that starts it. Limits on tries, starts per hour and time are built in, and `--check` shows what waits, what
-    is held and until when, without starting anything. Needs Python 3.8+. The skill also covers agents in a vendor's
-    cloud, which look by themselves on a schedule.
+  - **An agent can look by itself**: the setup guide has the text for a scheduled task in the agent's own app, with the
+    limits it needs, and how to make a token that can only work on tasks.
   - **`working-shared-board`** covers more than taking a task:
     - checking a task you posted that came back: accept it, or send it back with what is missing. Both hold only for the
       result that was read;
