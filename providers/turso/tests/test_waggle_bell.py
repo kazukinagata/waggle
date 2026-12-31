@@ -95,6 +95,28 @@ class BellTest(unittest.TestCase):
         self.assertEqual(sum("not again until" in l for l in self.lines), 1)
         self.sql("UPDATE tasks SET updated_at='2'"); self.rounds(b, 1); self.assertEqual(len(b.state["codex"]["starts"]), 3)
 
+    def test_new_task_gets_all_its_tries_although_an_old_one_used_them_up(self):
+        self.task("old"); b = self.bell("pass", tries=2)
+        for _ in range(3): self.rounds(b, 1); b.state["codex"]["next"] = 0
+        self.assertEqual(len(b.state["codex"]["starts"]), 2)
+        self.task("new")
+        for _ in range(4): self.rounds(b, 1); b.state["codex"]["next"] = 0
+        self.assertEqual(len(b.state["codex"]["starts"]), 4)
+
+    def test_task_that_came_and_went_during_the_hourly_wait_gives_no_new_tries(self):
+        self.task("old"); b = self.bell("pass", tries=1, max_per_hour=1); self.rounds(b, 2)
+        self.task("new"); self.rounds(b, 1); self.sql("DELETE FROM tasks WHERE id='new'"); self.rounds(b, 1)
+        b.state["codex"]["starts"] = []; b.state["codex"]["next"] = 0; self.rounds(b, 1)
+        self.assertEqual(b.state["codex"]["starts"], [])
+
+    def test_start_that_failed_uses_up_no_tries_and_stays_within_the_hourly_limit(self):
+        self.task("a"); b = self.bell("pass", tries=1, max_per_hour=3); logs = b.logs
+        b.logs = os.path.join(self.dir, "c.json.state", "x")  # below a file: no log can be opened
+        pathlib.Path(self.dir, "c.json.state").touch(); self.rounds(b, 2); self.assertEqual(b.state["codex"]["fails"], 0)
+        self.assertEqual(sum("could not start" in l for l in self.lines), 2)
+        b.logs = logs; b.look(); self.assertIn("codex", b.running); self.finish(b)
+        self.assertEqual(len(b.state["codex"]["starts"]), 3)
+
     def test_worker_that_takes_one_task_per_start_empties_a_long_queue(self):
         for i in range(5): self.task(f"t{i}")
         b = self.bell(self.TAKE_ONE.format(db=DB), tries=2); self.rounds(b, 6)
