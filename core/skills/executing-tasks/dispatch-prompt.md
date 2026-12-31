@@ -22,6 +22,10 @@ Complete the task autonomously.
 ## Execution Plan
 <Execution Plan> (omit if empty)
 
+## Earlier Result
+<Agent Output> (omit if empty)
+This task was done before and sent back. What has to change is in Context. Build on this result; do not start over.
+
 ## Environment
 - Repository: <Repository> (omit if empty)
 - Working Directory: <Working Directory>

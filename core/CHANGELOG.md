@@ -4,6 +4,18 @@ All notable changes to the Waggle project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 7.4.0 — a task that comes back does not get stuck
+
+- **`waggle` 7.3.1 → 7.4.0** (MINOR — additive; no change to the schema or the verdict format; works with every provider):
+  - **A result that was sent back is picked up again.** An agent task with changes requested goes to `Ready`, with what has
+    to change in `Context`. It used to go to `In Progress` without a claim, where no agent ever takes it. The next agent
+    also gets the earlier result.
+  - **Whoever asked sees what came back.** "My tasks" also lists tasks the user issued to others that are `In Review` or
+    `Blocked`.
+  - **A task whose agent has stopped can be given back** before its lease passes, after asking whether everything it started
+    has stopped too.
+  - The protocol now lists `Blocked` → `Ready`, which the daily routine has always used.
+
 ## 7.3.1 — handing over, setup and troubleshooting say what has to hold
 
 The remaining step-by-step skills now give the goal, the limits and how to check, and leave the way to the agent.

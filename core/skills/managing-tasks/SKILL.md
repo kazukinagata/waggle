@@ -133,6 +133,38 @@ cascade) also empties its `Claimed By` and `Lease Until` when the task has them,
 that reopens a parent (the `waggle-protocol` skill, § Execution Claim and Lease): such a write ends any
 claim, and a task reopened without a claim has none.
 
+## Results That Came Back
+
+A task in `In Review` waits for the person who asked for it. When the user wants to look at one, show the result next to each
+acceptance criterion, open what it points to where this session can, and say what holds and what does not. "Done" in the
+result is a claim, not a check. Accepting it or sending it back is the user's decision.
+
+- **Accepted** → `Done`.
+- **Changes requested** → write down what has to change, so that whoever takes the task next can act on it without this
+  conversation: append it to `Context` in the user's words, and keep what is there, `Agent Output` included. Then:
+  - Executor is an agent → `Ready`. Agents pick up `Ready` tasks only; in `In Progress` without a claim the task would wait
+    for nobody. The new text is part of what the verdict covers, so the old PASS no longer fits: get a new one the way
+    Backlog → Ready does (`references/schema-and-transitions.md`, Quality Gate), and write text, status and verdict in one
+    update. If the review does not pass, do not make it `Ready`: show the gaps and ask.
+  - Executor is `human` → `In Progress`, as before.
+
+When the user did not say what is missing, ask; do not send a task back without a reason.
+
+## A Task Whose Agent Has Stopped
+
+An agent that stopped without a result (a closed computer, an ended session) leaves its task `In Progress` until `Lease Until`
+has passed. Waiting for that is always safe. When the user wants it back earlier, show the title, when it was taken and
+until when it is held, and ask whether that agent and everything it started (cloud sessions, subagents, scheduled work, on
+every computer) has stopped. Skip the question only when the user has already said all of that: "I closed the computer" is
+not enough, because an agent in the cloud goes on without it, and two agents would do the same work.
+
+- All stopped → read the task again, and if it is still held by the same claim, set it to `Ready` with its verdict carried
+  forward and `Claimed By` and `Lease Until` emptied. Say that part of the work may already have been done.
+- Not sure → change nothing and say when the hold ends.
+- Held by another claim, or no longer `In Progress` → change nothing; an agent has been at work since.
+
+A task with no `Lease Until` never becomes free by itself. The same question decides whether it goes back to `Ready`.
+
 ## Auto-Acknowledge on Task Interaction
 
 When the user updates a specific task (status change, field edit, etc.) and the task's `Assignee` includes `current_user.id`: if `Acknowledged At` exists in the schema and is null, set it to the current ISO 8601 timestamp as part of the update. Silent operation — no user prompt.
@@ -156,6 +188,11 @@ Group by Status, in this order, and give what matters for each:
 - **Blocked** — the titles of the blocking tasks
 - **In Review**
 - **Backlog** — titles only
+
+Then show what came back to the user: tasks whose `Issuer` is `current_user.id`, whose Assignee is somebody else, and whose
+status is `In Review` or `Blocked`. The user asked for these and nobody else is waiting for them. Give the title, the assignee
+and, for a blocked one, what the Error Message asks. These are not the user's own tasks, so do not write `Acknowledged At`
+on them. Leave the part out when there are none.
 
 Close with the next actions that fit: `/executing-tasks` to run tasks, `/managing-tasks` to change them,
 `/delegating-tasks` to hand them over.
