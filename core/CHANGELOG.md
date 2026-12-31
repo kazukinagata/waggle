@@ -8,8 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 - **`waggle` 7.3.1 → 7.4.0** (MINOR — additive; no change to the schema or the verdict format; works with every provider):
   - **A result that was sent back is picked up again.** An agent task with changes requested goes to `Ready`, with what has
-    to change in `Context`. It used to go to `In Progress` without a claim, where no agent ever takes it. The next agent
-    also gets the earlier result.
+    to change below the result in `Agent Output`, so the task needs no new quality review. It used to go to `In Progress` without a claim, where no agent ever takes it. The next agent
+    gets both.
   - **Whoever asked sees what came back.** "My tasks" also lists tasks the user issued to others that are `In Review` or
     `Blocked`.
   - **A task whose agent has stopped can be given back** before its lease passes, after asking whether everything it started

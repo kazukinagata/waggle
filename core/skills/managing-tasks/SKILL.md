@@ -140,13 +140,20 @@ acceptance criterion, open what it points to where this session can, and say wha
 result is a claim, not a check. Accepting it or sending it back is the user's decision.
 
 - **Accepted** → `Done`.
-- **Changes requested** → write down what has to change, so that whoever takes the task next can act on it without this
-  conversation: append it to `Context` in the user's words, and keep what is there, `Agent Output` included. Then:
-  - Executor is an agent → `Ready`. Agents pick up `Ready` tasks only; in `In Progress` without a claim the task would wait
-    for nobody. The new text is part of what the verdict covers, so the old PASS no longer fits: get a new one the way
-    Backlog → Ready does (`references/schema-and-transitions.md`, Quality Gate), and write text, status and verdict in one
-    update. If the review does not pass, do not make it `Ready`: show the gaps and ask.
-  - Executor is `human` → `In Progress`, as before.
+- **Changes requested** → keep the result and add what has to change below it in `Agent Output`, in the user's words and so that
+  whoever takes the task next can act on it without this conversation:
+
+  ```
+  --- Changes requested {YYYY-MM-DD} ---
+  {what does not hold, and what is needed}
+  ```
+
+  Then set the status, with the verdict carried forward, in the same update: `Ready` when the Executor is an agent, because
+  agents pick up `Ready` tasks only and one in `In Progress` without a claim would wait for nobody; `In Progress` when it is
+  `human`. `Agent Output` is not part of what the verdict covers, so the PASS still fits and no new review is needed.
+
+  A request that goes beyond the acceptance criteria changes the task itself: put it into the criteria or `Context`, tell the
+  user so, and get a new PASS the way Backlog → Ready does before the task becomes `Ready`.
 
 When the user did not say what is missing, ask; do not send a task back without a reason.
 

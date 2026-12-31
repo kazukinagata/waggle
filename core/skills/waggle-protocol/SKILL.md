@@ -147,7 +147,7 @@ Any → Cancelled
 | In Progress | Done | Requires Review = false. Agent Output is recorded |
 | In Progress | Blocked | Error occurred, dependency unresolved, or the task cannot be done as written (see Before the Work Starts). Error Message is recorded |
 | In Review | Done | Review approved |
-| In Review | Ready | Changes requested, Executor is an agent. What is missing is in Context; the Backlog → Ready conditions hold |
+| In Review | Ready | Changes requested, Executor is an agent. What has to change stands below the result in Agent Output; the Quality Verdict still matches the spec |
 | In Review | In Progress | Changes requested, Executor is `human` |
 | Blocked | Ready | The blocker is resolved or the question is answered. The answer is in the task; the Backlog → Ready conditions hold |
 | In Progress | Ready | The agent that held the claim has stopped without a result (see Giving back) |
