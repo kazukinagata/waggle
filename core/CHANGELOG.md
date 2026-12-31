@@ -17,11 +17,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
       result that was read;
     - giving back a task whose agent has stopped, after asking whether everything it started has stopped too;
     - the receiver's name is compared with the names on the board before a task is posted, because a name written
-      another way reaches nobody. When only capitals differ, the name on the board is used and the user is told.
+      another way reaches nobody. When one name differs only in capitals, that name is used and the user is told;
+      with several, or with a name that is merely similar, the user is asked first.
   - **Fixes in `turso-provider`**:
     - the assignee filters matched parts of names, so `codex` also got the tasks of `codex-cloud`;
     - the documented commands carried text inside a double-quoted shell argument, where the shell changes quotes,
-      backticks and `$(...)`. Text now goes through standard input (`turso-exec.sh -`), at any length;
+      backticks and `$(...)`. Titles, descriptions, results and other free text now go through
+      standard input (`turso-exec.sh -`), which also lifts the shell's limit on the length of an argument;
     - a status edit holds only while status and claim are the ones that were read;
     - `query-tasks.sh` says why the database refused a query;
     - `init-db.sh` no longer reports success when an old executor check on `[executor]` still refuses `ai`.

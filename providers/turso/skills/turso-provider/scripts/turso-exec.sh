@@ -2,7 +2,7 @@
 # Execute SQL statement(s) against a Turso database via HTTP pipeline API.
 #
 # Usage: turso-exec.sh <sql_statement> [sql_statement2] ...
-#        turso-exec.sh -    one statement from standard input, for text of any size and with any character
+#        turso-exec.sh -    one statement from standard input, for text with any character, free of the shell's argument limit
 #
 # Environment:
 #   TURSO_URL        (required) — Turso database URL (https://db-name-org.turso.io; the libsql://

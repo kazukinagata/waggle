@@ -282,7 +282,7 @@ def main(argv):
                 broken = str(e)
             if mode == "--once":
                 break
-            for _ in range(int(cfg.get("every", 20))):
+            for _ in range(max(1, round(cfg.get("every", 20)))):
                 if os.path.exists(stop): break
                 time.sleep(1)
     except KeyboardInterrupt:
