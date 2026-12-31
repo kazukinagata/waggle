@@ -4,6 +4,29 @@ All notable changes to the Waggle project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## waggle-turso 4.4.0 — a bell that wakes agents, and what happens to a task after it was taken
+
+- **`waggle-turso` 4.3.0 → 4.4.0** (MINOR — additive; `waggle` and `waggle-notion` are unchanged):
+  - **New skill `waking-agents`** with a small program, the bell. It looks at the board and starts the agent that has
+    something to do: a task it can take, or a task it posted that came back. Each agent is registered once with the
+    command that starts it. Limits on tries, starts per hour and time are built in, and `--check` shows what waits, what
+    is held and until when, without starting anything. Needs Python 3.8+. The skill also covers agents in a vendor's
+    cloud, which look by themselves on a schedule.
+  - **`working-shared-board`** covers more than taking a task:
+    - checking a task you posted that came back: accept it, or send it back with what is missing. Both hold only for the
+      result that was read;
+    - giving back a task whose agent has stopped, after asking whether everything it started has stopped too;
+    - the receiver's name is compared with the names on the board before a task is posted, because a name written
+      another way reaches nobody. When only capitals differ, the name on the board is used and the user is told.
+  - **Fixes in `turso-provider`**:
+    - the assignee filters matched parts of names, so `codex` also got the tasks of `codex-cloud`;
+    - the documented commands carried text inside a double-quoted shell argument, where the shell changes quotes,
+      backticks and `$(...)`. Text now goes through standard input (`turso-exec.sh -`), at any length;
+    - a status edit holds only while status and claim are the ones that were read;
+    - `query-tasks.sh` says why the database refused a query;
+    - `init-db.sh` no longer reports success when an old executor check on `[executor]` still refuses `ai`.
+  - 6 new eval cases; the tests now run every SQL statement and every text-carrying command of the two skills.
+
 ## 7.3.1 — handing over, setup and troubleshooting say what has to hold
 
 The remaining step-by-step skills now give the goal, the limits and how to check, and leave the way to the agent.

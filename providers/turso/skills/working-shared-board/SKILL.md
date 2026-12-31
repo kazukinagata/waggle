@@ -40,7 +40,8 @@ The HTTP API is one request per statement: `POST <TURSO_URL>/v2/pipeline` (write
 number of changed rows is in `response.result.affected_row_count`. Read the token from the environment inside the
 command; never print it, write it to a file, or put it in a task.
 
-Keep the statement inside the program that sends it, or in a UTF-8 file it reads. PowerShell turns every non-ASCII
+Keep the statement inside the program that sends it, or in a UTF-8 file it reads. A file you write for this goes in
+a new folder of its own (`mktemp -d`): with a fixed name in `/tmp`, two agents on one computer overwrite each other's. PowerShell turns every non-ASCII
 letter into `?` when it pipes text to another program, and the write then succeeds with an unreadable result.
 
 ## Rules

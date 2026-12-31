@@ -363,22 +363,9 @@ Clear Group Anchor (always allowed):
 ## Task Record Reference
 
 - **Task ID**: the hex string ID from the `id` column
-- **Update instruction**: an instruction handed to *another* agent, so it must carry a
-  literal absolute path — not `${CLAUDE_SKILL_DIR}`, and not `$SKILL_DIR`. Obtain it by
-  running the **printing** variant of the resolver for `scripts/turso-exec.sh` (defined
-  in the `provider-contract` skill) and capturing its stdout, then inject that value in
-  place of `<absolute_path_to_turso_exec_sh>`:
-
-  ````
-  Run:
-  bash "<absolute_path_to_turso_exec_sh>" - <<'WAGGLE_SQL'
-  UPDATE tasks SET agent_output = '<result>', status = 'Done', claimed_by = NULL, lease_until = NULL, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE id = '<task_id>' AND status = 'In Progress' AND claimed_by = '<claim_id>' RETURNING id;
-  WAGGLE_SQL
-  ````
-
-  (without the indentation shown here: `WAGGLE_SQL` ends the text only at the start of a line)
-
-  A receiving agent runs in its own session and cannot resolve either variable.
+- **Update instruction**: an instruction handed to *another* agent. Use steps 1 to 3 of the On Completion Template
+  below, with its rules for the text and with a literal absolute path in place of `<absolute_path_to_turso_exec_sh>`: a
+  receiving agent runs in its own session and cannot resolve `${CLAUDE_SKILL_DIR}` or `$SKILL_DIR`.
 
 ## On Completion Template
 
