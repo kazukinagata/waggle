@@ -298,6 +298,10 @@ init "$WORK/e1.db" && [ "$(sq "$WORK/e1.db" "SELECT sql FROM sqlite_master WHERE
   && ok "re-run -> schema unchanged" || no "re-run -> schema unchanged" "changed or failed"
 [ "$(ls "$WORK" | grep -c baton)" = 0 ] && ok "no stream left open" || no "no stream left open" "$(ls "$WORK" | grep baton)"
 
+# An old check on [executor] in square brackets is found too: init must not report success while ai is refused.
+python3 -c "import sqlite3,sys;c=sqlite3.connect(sys.argv[1]);c.execute(\"CREATE TABLE tasks (id TEXT PRIMARY KEY, title TEXT, description TEXT, acceptance_criteria TEXT, status TEXT, priority TEXT, sprint_id TEXT, parent_task_id TEXT, [executor] TEXT CHECK ([executor] IN ('claude-desktop','cli','cowork','human')))\");c.commit()" "$WORK/brk.db"
+if init "$WORK/brk.db" && ! accepts "$WORK/brk.db" ai; then no "old check in square brackets -> no false success" "exit 0, ai refused"; else ok "old check in square brackets -> no false success"; fi
+
 # A failure at any step of the rebuild rolls the whole transaction back.
 n=0
 for step in "^BEGIN$" "^CREATE TABLE waggle_tasks_rebuild" "^INSERT INTO waggle_tasks_rebuild" "^CREATE TABLE waggle_deps_rebuild" "^DROP TABLE tasks$" "RENAME TO tasks$" "^INSERT OR IGNORE INTO task_dependencies" "^DROP TABLE waggle_deps_rebuild" "^COMMIT$"; do

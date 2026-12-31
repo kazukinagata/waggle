@@ -131,7 +131,8 @@ The `issuer` column receives `${current_user.id}` directly from the substituted 
 
 **IMPORTANT:**
 - Send text through `- <<'WAGGLE_SQL'` as shown here, never inside `"..."`: there the shell takes the quotes out of `["anna"]`
-  and runs what stands between backticks or in `$(...)`.
+  and runs what stands between backticks or in `$(...)`. When a line of the text is just `WAGGLE_SQL`, take another word in both
+  places: the text would end there, and the shell would run the rest.
 - Escape single quotes in values by doubling them: `'` → `''`.
 - Apply the same escape to `${current_user.id}` if the resolved value can contain quotes (it should not — `$USER`-derived strings and email addresses are quote-safe by construction, but defensive escaping is recommended).
 
@@ -145,8 +146,8 @@ UPDATE tasks SET <field> = '<value>', updated_at = strftime('%Y-%m-%dT%H:%M:%SZ'
 WAGGLE_SQL
 ```
 
-When `<field>` is `status`, add `AND status = '<status you read>'` before `RETURNING`: an agent may have claimed the task since,
-and the write would end its claim. Empty `rows` in the answer means that nothing was written: read the task again.
+When `<field>` is `status`, add `AND status = '<status you read>' AND claimed_by IS '<claimed_by you read>'` (`NULL` without
+quotes when it was null) before `RETURNING`: an agent may have claimed the task since, and the write would end its claim. Empty `rows` in the answer means that nothing was written: read the task again.
 
 `tags`, `assignee`, and `attachments` are stored as JSON-array text. For `attachments`, set a JSON array of file descriptors — this provider does **not** host files (`supportsFileHosting=false`), so each `url` must be an externally-hosted, caller-supplied URL (e.g. `[{"url":"https://files.example.com/spec.pdf","name":"spec.pdf","mime_type":"application/pdf"}]`).
 
@@ -388,7 +389,7 @@ Task ID: <task_id>
 Turso exec script: <absolute_path_to_turso_exec_sh>
 
 On completion:
-1. Run this, with each ' in the result written as '' and WAGGLE_SQL at the start of its line:
+1. Run this, with each ' in the result written as '' and WAGGLE_SQL at the start of its line (another word in both places when a line of the result is just WAGGLE_SQL):
 bash "<absolute_path_to_turso_exec_sh>" - <<'WAGGLE_SQL'
 UPDATE tasks SET agent_output='<result>', status='Done', claimed_by=NULL, lease_until=NULL, updated_at=strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE id='<task_id>' AND status='In Progress' AND claimed_by='<claim_id>' RETURNING id;
 WAGGLE_SQL
