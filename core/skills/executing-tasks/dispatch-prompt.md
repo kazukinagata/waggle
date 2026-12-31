@@ -22,6 +22,11 @@ Complete the task autonomously.
 ## Execution Plan
 <Execution Plan> (omit if empty)
 
+## Earlier Result
+<Agent Output> (omit if empty)
+An earlier agent left this, and the task is open again: the result was sent back (what has to change stands
+below it), or the agent stopped partway. Check what of it holds, and build on that.
+
 ## Environment
 - Repository: <Repository> (omit if empty)
 - Working Directory: <Working Directory>
