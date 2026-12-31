@@ -228,6 +228,7 @@ class Bell:
                 continue
             self.said.pop(name, None)
             st = self.state[name]
+            before = dict(st)
             if any(key not in st["seen"] for key in todo):  # it is started for something new, which gets all its tries
                 st["fails"] = st["next"] = 0
             st["seen"], st["taken"], st["judged"] = list(todo), self.taken.get(name), False
@@ -236,6 +237,7 @@ class Bell:
             try:
                 self.start(name, todo)
             except OSError as e:
+                self.state[name] = {**before, "starts": st["starts"]}  # nobody was woken; the hourly limit still counts it
                 self.log(f"could not start {name}: {e}")
         self.save()
 

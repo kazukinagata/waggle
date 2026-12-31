@@ -109,6 +109,14 @@ class BellTest(unittest.TestCase):
         b.state["codex"]["starts"] = []; b.state["codex"]["next"] = 0; self.rounds(b, 1)
         self.assertEqual(b.state["codex"]["starts"], [])
 
+    def test_start_that_failed_uses_up_no_tries_and_stays_within_the_hourly_limit(self):
+        self.task("a"); b = self.bell("pass", tries=1, max_per_hour=3); logs = b.logs
+        b.logs = os.path.join(self.dir, "c.json.state", "x")  # below a file: no log can be opened
+        pathlib.Path(self.dir, "c.json.state").touch(); self.rounds(b, 2); self.assertEqual(b.state["codex"]["fails"], 0)
+        self.assertEqual(sum("could not start" in l for l in self.lines), 2)
+        b.logs = logs; b.look(); self.assertIn("codex", b.running); self.finish(b)
+        self.assertEqual(len(b.state["codex"]["starts"]), 3)
+
     def test_worker_that_takes_one_task_per_start_empties_a_long_queue(self):
         for i in range(5): self.task(f"t{i}")
         b = self.bell(self.TAKE_ONE.format(db=DB), tries=2); self.rounds(b, 6)
