@@ -1,0 +1,80 @@
+{
+  "tools": [
+    {
+      "name": "read_database",
+      "description": "Run a read-only SQL query (SELECT) against a database.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "database",
+          "sql"
+        ],
+        "properties": {
+          "database": {
+            "type": "string"
+          },
+          "sql": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "name": "write_database",
+      "description": "Run INSERT or UPDATE statements against a database. Returns the number of rows affected.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "database",
+          "sql"
+        ],
+        "properties": {
+          "database": {
+            "type": "string"
+          },
+          "sql": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "name": "delete_from_database",
+      "description": "Run DELETE statements against a database. Destructive.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "database",
+          "sql"
+        ],
+        "properties": {
+          "database": {
+            "type": "string"
+          },
+          "sql": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "name": "evolve_schema",
+      "description": "Run schema changes (CREATE, ALTER, DROP) against a database. Destructive.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "database",
+          "sql"
+        ],
+        "properties": {
+          "database": {
+            "type": "string"
+          },
+          "sql": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  ]
+}

@@ -147,7 +147,10 @@ Any → Cancelled
 | In Progress | Done | Requires Review = false. Agent Output is recorded |
 | In Progress | Blocked | Error occurred, dependency unresolved, or the task cannot be done as written (see Before the Work Starts). Error Message is recorded |
 | In Review | Done | Review approved |
-| In Review | In Progress | Changes requested |
+| In Review | Ready | Changes requested, Executor is an agent. What has to change stands below the result in Agent Output; the Quality Verdict still matches the spec |
+| In Review | In Progress | Changes requested, Executor is `human` |
+| Blocked | Ready | The blocker is resolved or the question is answered. The answer is in the task; the Backlog → Ready conditions hold |
+| In Progress | Ready | The agent that held the claim has stopped without a result (see Giving back) |
 | Any | Backlog | Deprioritize / re-triage |
 | Any | Cancelled | Task abandoned or no longer relevant |
 
@@ -181,6 +184,10 @@ did instead.
 **Taking over.** A task whose lease has passed may be claimed by anyone, with a new claim id. An `In
 Progress` task that has no `Lease Until` (claimed before v6.2.0, or by a provider without these fields)
 is never taken over automatically: show it to the user, who decides.
+
+**Giving back.** A task whose lease is still running may return to `Ready` before the lease passes only when the user asks
+for it and says that the agent that held it, and everything it started, has stopped everywhere. Re-read the task right
+before the write; if its claim is not the one the user was shown, an agent is at work: write nothing.
 
 **Ending.** Any write that moves a task out of `In Progress`, or into it without a claim (a cascade, a
 reopen), empties `Claimed By` and `Lease Until` in the same write. A task that enters `In Progress` without a claim (a parent reopened

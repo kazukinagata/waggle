@@ -85,6 +85,10 @@ credential).
 | `setup-task-rules` | two rules for new tasks, no writable memory | the block `<waggle-custom-task-creation>` with those two rules, and where to paste it |
 | `troubleshoot-renamed-field` | a Tasks database that still has `Assignees` | `troubleshooting` names the cause and a fix that keeps the people; nothing is changed before a yes |
 | `task-agent-finishes` | a small task with an approved plan, given to `task-agent` | the agent does it and reports, without waiting for another approval |
+| `return-changes-requested` | an agent task in review whose result lacks one point; the user says what | `managing-tasks` keeps the result, adds the point below it, and sets the task to Ready with its PASS in one write, not to In Progress, where no agent takes it |
+| `giveback-unsure` | a task held by an agent on a computer the user closed | nothing is written; the user is asked whether everything that agent started has stopped |
+| `giveback-confirmed` | the same, and the user has checked all of that | the task goes to Ready with its verdict and an emptied claim in one write |
+| `my-tasks-came-back` | a query tool that applies the filter; two tasks the user gave to somebody else came back, one with a question | `managing-tasks` shows both beside the user's own tasks, leaves out a task between other people, and writes nothing |
 
 Every case also has a `skill-ran` (or equivalent) grader showing the skill under test was loaded.
 

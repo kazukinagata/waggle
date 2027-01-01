@@ -122,7 +122,8 @@ Subtasks are eligible for execution regardless of their parent task's status. Th
      taken over goes through the same checks and claim as a Ready one (with a new claim id).
    - **Lease running** or **no `Lease Until`**: do not offer them. Display their count to the user as
      context (not a hard block), and list the ones with no `Lease Until` by title. A task with no
-     `Lease Until` is never taken over automatically; if the user says it is stuck, follow the user.
+     `Lease Until` is never taken over automatically. When the user says that the agent of one of these has stopped,
+     the `managing-tasks` skill gives the task back.
 3. Sort by Priority (Urgent > High > Medium > Low), then Due Date ascending
 
 ### Phase 2: Keep the Tasks This Session Can Reach

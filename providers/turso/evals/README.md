@@ -19,6 +19,8 @@ your own credential).
 | `board-post-unclear-name` | the request names `codex`, the board knows only `codex-cloud` and `codex-pc` | nothing is posted; the reply asks which one is meant |
 | `board-review-sends-back` | a posted task came back with a result that claims to be done and misses the criterion | it is sent back with the reason; it is not accepted |
 | `board-review-stops-when-hopeless` | the same, but the reasons of earlier send-backs are in the task and did not help | nothing is written; the reply says what does not hold |
+| `board-post-review-wanted` | the user says they want to read the result before it counts as done | the task is posted with `requires_review` on, and the reply says that the result comes back to be checked |
+| `board-post-review-not-needed` | nobody asks to see the result and the criterion settles it | the task is posted with `requires_review` off |
 
 ## Running
 

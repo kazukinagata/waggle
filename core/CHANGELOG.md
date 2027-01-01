@@ -10,6 +10,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   - **An agent can look by itself**: the setup guide has the text for a scheduled task in the agent's own app, with the
     limits it needs, and how to make a token that can only work on tasks.
   - **`working-shared-board`** covers more than taking a task:
+    - a task is posted with a choice: checked by whoever asked before it counts as done, or done as soon as it is returned.
+      The text for posting left this out, so every task was `Done` before anybody had looked;
     - checking a task you posted that came back: accept it, or send it back with what is missing. Both hold only for the
       result that was read;
     - giving back a task whose agent has stopped, after asking whether everything it started has stopped too;
@@ -24,7 +26,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
     - a status edit holds only while status and claim are the ones that were read;
     - `query-tasks.sh` says why the database refused a query;
     - `init-db.sh` no longer reports success when an old executor check on `[executor]` still refuses `ai`.
-  - 6 new eval cases; the tests now run every SQL statement and every text-carrying command of the two skills.
+  - 8 new eval cases; the tests now run every SQL statement and every text-carrying command of the two skills.
+
+## 7.4.0 — a task that comes back does not get stuck
+
+- **`waggle` 7.3.1 → 7.4.0** (MINOR — additive; no change to the schema or the verdict format; works with every provider):
+  - **A result that was sent back is picked up again.** An agent task with changes requested goes to `Ready`, with what has
+    to change below the result in `Agent Output`, so the task needs no new quality review. It used to go to `In Progress` without a claim, where no agent ever takes it. The next agent
+    gets both.
+  - **Whoever asked sees what came back.** "My tasks" also lists tasks the user issued to others that are `In Review` or
+    `Blocked`.
+  - **A task whose agent has stopped can be given back** before its lease passes, after asking whether everything it started
+    has stopped too.
+  - The protocol now lists `Blocked` → `Ready`, which the daily routine has always used.
 
 ## 7.3.1 — handing over, setup and troubleshooting say what has to hold
 
