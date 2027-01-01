@@ -85,6 +85,8 @@ One update, with these fields and no others:
 - `Assignee`: the recipient, alone
 - the resets of `assigning-to-others`, except for fields this board does not have. Another exception: when the recipient is the current user, set `Acknowledged At`
   to now instead of emptying it
+- `Requires Review`: on, only when the user issued the task and says that they want to see the result before it counts
+  as done. Otherwise leave it out of the update, so that it stays as it is
 - `Context`: what is there now, plus one line in the managed block below (create the block when there is none; its
   format is owned by the `reviewing-quality` skill)
 
