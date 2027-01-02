@@ -11,7 +11,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
     limits it needs, and how to make a token that can only work on tasks.
   - **`working-shared-board`** covers more than taking a task:
     - a task is posted with a choice: checked by whoever asked before it counts as done, or done as soon as it is returned.
-      The text for posting left this out, so every task was `Done` before anybody had looked;
+      The statement for posting left this out, and a task posted with it as written was `Done` before anybody had looked;
     - checking a task you posted that came back: accept it, or send it back with what is missing. Both hold only for the
       result that was read;
     - giving back a task whose agent has stopped, after asking whether everything it started has stopped too;
