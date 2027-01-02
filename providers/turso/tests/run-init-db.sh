@@ -31,7 +31,7 @@ def run(sql):
     try:
         cur = db.execute(sql)
         rows = [[{"type": "text", "value": str(v)} for v in r] for r in cur.fetchall()]
-        return {"type": "ok", "response": {"type": "execute", "result": {"cols": [], "rows": rows}}}
+        return {"type": "ok", "response": {"type": "execute", "result": {"cols": [{"name": d[0]} for d in cur.description or []], "rows": rows}}}
     except Exception as e:
         return {"type": "error", "error": {"message": str(e)}}
 saved = []
@@ -101,7 +101,7 @@ import re, sqlite3, sys
 from datetime import datetime, timedelta, timezone
 doc = open(sys.argv[1]).read()
 section = doc.split("### Claiming a Task")[1].split("### Get Task")[0]
-claim, renew, finish = re.findall(r'"(UPDATE tasks.*?RETURNING id;)"', section, re.S)
+claim, renew, finish = re.findall(r"^ *\"?(UPDATE tasks.*?RETURNING id;)", section, re.S | re.M)
 passed = failed = 0
 def check(name, cond):
     global passed, failed
@@ -131,7 +131,8 @@ check("result ends the claim", run(finish, task_id="r", claim_id="c1", result="o
 check("blocker Done -> claimable", run(claim, task_id="b", claim_id="c5") == 1)
 # working-shared-board: the same board, reached by an agent that has only a SQL tool
 board = re.findall(r"```sql\n(.*?)```", open(sys.argv[3]).read(), re.S)
-b_list, b_claim, b_read, b_inputs, b_renew, b_done, b_blocked, b_post, b_wait, b_ready = board
+(b_list, b_claim, b_read, b_inputs, b_renew, b_held, b_giveback, b_done, b_blocked,
+ b_names, b_post, b_wait, b_ready, b_back, b_accept, b_sendback) = board
 c.executemany("INSERT INTO tasks(id,title,status,executor,assignee,requires_review,lease_until,description,acceptance_criteria) VALUES(?,?,?,?,?,?,?,'why','done when')", [
     ("s1","s1","Ready","ai",'["codex","claude"]',1,None), ("s2","s2","Ready","ai",'["claude"]',0,None),
     ("s3","s3","Ready","human",'["codex"]',0,None), ("s4","s4","In Progress","ai",'["codex"]',0,ago),
@@ -152,6 +153,9 @@ check("board: lists only this agent's open AI tasks", sorted(ids) == ["s1", "s4"
 check("board: another agent's task is not claimable", run(b_claim, task_id="s2", claim_id="d1", **me) == 0)
 check("board: a longer name is not this agent", run(b_claim, task_id="s7", claim_id="d1", **me) == 0)
 # A token limited to these tables is refused any other table, json_each included.
+# An agent that fills in placeholders by program must not catch a comparison: the rule in the text tells them apart.
+check("board: every < or > in a statement is a named placeholder or has a space beside it",
+      not re.search(r"[<>]", re.sub(r"<[a-z][^<>\n]*[a-z]>| [<>]=? ", "", "".join(board))))
 check("board: no json_each", "json_each" not in "".join(board))
 check("board: a human task is not claimable", run(b_claim, task_id="s3", claim_id="d1", **me) == 0)
 check("board: claim, then the plugin's own claim gets nothing",
@@ -172,7 +176,7 @@ check("board: lapsed lease taken over, then Blocked",
 def post(**kw):
     sql = b_post
     for k, v in {"title": "t", "description": "why", "criteria": "done when", "context": "", "status": "Ready",
-                 "priority": "Medium", "receiver": "codex", "your_name": "claude", **kw}.items(): sql = sql.replace(f"<{k}>", v)
+                 "priority": "Medium", "review": "0", "receiver": "codex", "your_name": "claude", **kw}.items(): sql = sql.replace(f"<{k}>", v)
     r = c.execute(sql).fetchone()
     return r and r[0]
 p1 = post()
@@ -191,6 +195,43 @@ check("board: only the poster links it, and only to a task that exists",
 check("board: a waiting task is made Ready, and not claimable yet",
       run(b_ready, task_id=p2, your_name="claude") == 1 and run(b_claim, task_id=p2, claim_id="d1", **me) == 0)
 check("board: only the poster makes it Ready", run(b_ready, task_id=post(status="Backlog"), your_name="muse") == 0)
+# what came back to the poster: only the poster accepts it or sends it back
+p3 = post(review="1"); run(b_claim, task_id=p3, claim_id="d3", **me); run(b_done, task_id=p3, claim_id="d3", result="done")
+back = lambda who: [r[0] for r in c.execute(b_back.replace("<your_name>", who))]
+check("board: a posted task that asks for a review comes back to its poster only", p3 in back("claude") and p3 not in back("muse"))
+seen = lambda i, sql: run(sql, task_id=i, your_name="claude", **{"updated_at you read": c.execute("SELECT updated_at FROM tasks WHERE id=?", (i,)).fetchone()[0]})
+c.execute("UPDATE tasks SET updated_at = '2026-01-01T00:00:00Z' WHERE id=?", (p3,))
+old = {"updated_at you read": "2026-01-01T00:00:00Z"}
+send = b_sendback.replace("<what to change, or the answer>", "add a test")
+check("board: only the poster sends it back, and the reason reaches the receiver",
+      run(send, task_id=p3, your_name="muse", **old) == 0 and run(send, task_id=p3, your_name="claude", **old) == 1
+      and c.execute("SELECT status, context FROM tasks WHERE id=?", (p3,)).fetchone() == ("Ready", "\nadd a test"))
+run(b_claim, task_id=p3, claim_id="d4", **me); run(b_done, task_id=p3, claim_id="d4", result="done")
+check("board: what was read before the send-back can neither accept nor send back the new result",
+      run(b_accept, task_id=p3, your_name="claude", **old) == 0 and run(send, task_id=p3, your_name="claude", **old) == 0 and row(p3)[0] == "In Review")
+check("board: only the poster accepts it, and only once",
+      seen(p3, b_accept.replace("<your_name>", "muse")) == 0 and seen(p3, b_accept) == 1 and seen(p3, b_accept) == 0 and row(p3)[0] == "Done")
+for name, sql, end in (("accepted", b_accept, "Done"), ("sent back", send, "Ready")):
+    i = post(review="1"); c.execute("UPDATE tasks SET status = 'In Review', updated_at = NULL WHERE id=?", (i,))
+    check(f"board: a result without an updated_at can be {name}",
+          run(sql.replace("'<updated_at you read>'", "NULL"), task_id=i, your_name="claude") == 1 and row(i)[0] == end)
+q = sqlite3.connect(":memory:"); q.execute("CREATE TABLE tasks (assignee TEXT, issuer TEXT)")
+q.executemany("INSERT INTO tasks VALUES (?,?)", [(f'["a{i}"]', f"p{j}") for i in range(9) for j in range(9)] + [('["zed"]', "p1"), (None, None)])
+check("board: the name check finds a receiver on a board with many pairs of names",
+      {'["zed"]', "p1", '["a8"]'} <= {r[0] for r in q.execute(b_names)})
+q.close()
+# giving back a task whose agent stopped: what was seen must still hold
+p4 = post(); run(b_claim, task_id=p4, claim_id="d5", **me)
+seen = {r[0]: r for r in c.execute(b_held)}.get(p4)
+give = lambda claim_id, lease: run(b_giveback.replace("<claimed_by you read>", claim_id).replace("<lease_until you read>", lease), task_id=p4)
+check("board: a held task is listed with its claim and lease", seen is not None and (seen[3], seen[5]) == row(p4)[1:3])
+check("board: another claim or another lease gives nothing back", give("zz", seen[5]) == 0 and give("d5", ago) == 0)
+c.execute("INSERT INTO tasks(id,title,status,executor,assignee,claimed_by,description,acceptance_criteria) VALUES('nl','nl','In Progress','ai','[\"codex\"]','d7','why','done when')")
+check("board: a held task without a lease can be given back",
+      run(b_giveback.replace("<claimed_by you read>", "d7").replace("'<lease_until you read>'", "NULL"), task_id="nl") == 1 and row("nl")[0] == "Ready")
+check("board: given back, it can be taken, and the old holder's result is refused",
+      give("d5", seen[5]) == 1 and run(b_claim, task_id=p4, claim_id="d6", **me) == 1
+      and run(b_done, task_id=p4, claim_id="d5", result="late") == 0 and row(p4)[1] == "d6")
 norm = lambda s: " ".join(s.split())
 where = lambda s: norm(s).split("WHERE ", 1)[1].rstrip(";")
 own = " AND executor IN ('ai','cli','claude-code','claude-desktop','cowork') AND instr(assignee, '\"<your_name>\"') > 0"
@@ -256,6 +297,10 @@ sql1="$(sq "$WORK/e1.db" "SELECT sql FROM sqlite_master WHERE name='tasks'")"
 init "$WORK/e1.db" && [ "$(sq "$WORK/e1.db" "SELECT sql FROM sqlite_master WHERE name='tasks'")" = "$sql1" ] \
   && ok "re-run -> schema unchanged" || no "re-run -> schema unchanged" "changed or failed"
 [ "$(ls "$WORK" | grep -c baton)" = 0 ] && ok "no stream left open" || no "no stream left open" "$(ls "$WORK" | grep baton)"
+
+# An old check on [executor] in square brackets is found too: init must not report success while ai is refused.
+python3 -c "import sqlite3,sys;c=sqlite3.connect(sys.argv[1]);c.execute(\"CREATE TABLE tasks (id TEXT PRIMARY KEY, title TEXT, description TEXT, acceptance_criteria TEXT, status TEXT, priority TEXT, sprint_id TEXT, parent_task_id TEXT, [executor] TEXT CHECK ([executor] IN ('claude-desktop','cli','cowork','human')))\");c.commit()" "$WORK/brk.db"
+if init "$WORK/brk.db" && ! accepts "$WORK/brk.db" ai; then no "old check in square brackets -> no false success" "exit 0, ai refused"; else ok "old check in square brackets -> no false success"; fi
 
 # A failure at any step of the rebuild rolls the whole transaction back.
 n=0
@@ -365,6 +410,75 @@ done
 python3 -c "import sqlite3,sys;c=sqlite3.connect(sys.argv[1]);c.execute('CREATE TABLE tasks (id TEXT PRIMARY KEY, title TEXT, status TEXT, priority TEXT, executor TEXT, sprint_id TEXT)');c.commit()" "$WORK/gatecol.db"
 init "$WORK/gatecol.db" && no "no description column -> init fails" "exit 0" \
   || takes "$WORK/gatecol.db" "INSERT INTO tasks(id,title,status) VALUES('x','x','Backlog')" "no description column -> init fails, table still writable"
+
+# --- query-tasks.sh with the filters of SKILL.md -----------------------------------------
+# A name that is part of another name is somebody else, and "_" in a name stands for itself only.
+cp "$HERE/../skills/turso-provider/scripts/query-tasks.sh" "$WORK/query-tasks.sh"
+q="$WORK/query.db"; init "$q"
+sq "$q" "INSERT INTO tasks(id,title,description,acceptance_criteria,status,executor,assignee,issuer) VALUES
+ ('mine','t','why','done when','Ready','ai','[\"a_b\"]','x'), ('both','t','why','done when','In Progress','ai','[\"z\",\"a_b\"]','x'),
+ ('longer','t','why','done when','Ready','ai','[\"a_b-cloud\"]','x'), ('wild','t','why','done when','In Progress','ai','[\"a-b\"]','x'),
+ ('posted','t','why','done when','Ready','ai','[]','a_b'), ('theirs','t','why','done when','Ready','ai','[]','a_b-cloud')" >/dev/null
+filter(){ python3 - "$HERE/../skills/turso-provider/SKILL.md" "$1" <<'PYF'
+import sys
+row = [l for l in open(sys.argv[1], encoding="utf-8") if l.startswith(f"| {sys.argv[2]}")]
+print(row[0].split("|", 2)[2].strip(" |\n").strip("`").replace("<user_id>", "a_b"))
+PYF
+}
+finds(){ local got; got=$(FAKE_DB="$q" bash "$WORK/query-tasks.sh" "$(filter "$1")" 2>&1 | jq -r '[.results[].id]|sort|join(" ")' 2>&1)
+  [ "$got" = "$2" ] && ok "filter: $1" || no "filter: $1" "got: $got, expected: $2"; }
+finds "Assigned to current user" "both mine"
+finds "Owned by user" "both mine posted"
+finds "In Progress tasks" "both"
+FAKE_DB="$q" bash "$WORK/query-tasks.sh" "t.status = Ready" >/dev/null 2>"$WORK/errq" && no "a refused query -> fails and says why" "exit 0" \
+  || { grep -q "no such column: Ready" "$WORK/errq" && ok "a refused query -> fails and says why" || no "a refused query -> fails and says why" "$(cat "$WORK/errq")"; }
+
+# --- The shell commands of SKILL.md, run as they are written, with text that a shell likes to change ---
+cat > "$WORK/bin/curl" <<'PYQ'
+#!/usr/bin/env python3
+import json, os, sqlite3, sys
+db = sqlite3.connect(os.environ["FAKE_DB"], isolation_level=None)
+for r in json.load(sys.stdin)["requests"][:1]:
+    try: res = {"type": "ok", "response": {"result": {"cols": [], "rows": [[{"type": "text", "value": v} for v in x] for x in db.execute(r["stmt"]["sql"])]}}}
+    except sqlite3.Error as e: res = {"type": "error", "error": {"message": str(e)}}
+print(json.dumps({"results": [res]})); print(200)
+PYQ
+python3 - "$HERE/../skills/turso-provider" "$WORK" <<'PYS'
+import json, os, re, sqlite3, subprocess, sys
+skill, work = sys.argv[1:]; doc = open(f"{skill}/SKILL.md", encoding="utf-8").read(); db = f"{work}/fresh.db"
+text = "it's `echo ran` $(echo ran) \"quoted\" $HOME \\n 日本語\nsecond line"
+esc = lambda v: v.replace("'", "''")
+env = {**os.environ, "PATH": f"{work}/bin:{os.environ['PATH']}", "FAKE_DB": db, "TURSO_URL": "https://x", "TURSO_AUTH_TOKEN": "t"}
+failed = 0
+def check(name, cond, why=""):
+    global failed
+    print(("PASS: " if cond else f"FAIL: ({why}) ") + name); failed += not cond
+def sh(code, **kw):
+    for k, v in {"title": "t", "status": "In Progress", "priority": "Low", "executor": "ai", "0|1": "0", "plan": "", "dir": "", **kw}.items(): code = code.replace(f"<{k}>", v)
+    code = code.replace("${CLAUDE_SKILL_DIR}", skill).replace("<absolute_path_to_turso_exec_sh>", f"{skill}/scripts/turso-exec.sh")
+    return subprocess.run(["bash", "-c", code], env=env, capture_output=True, text=True)
+def block(head): return re.search(r"```bash\n(.*?)```", doc.split(head)[1], re.S).group(1)
+def one(sql, *a): return (sqlite3.connect(db).execute(sql, a).fetchone() or [None])[0]
+r = sh(block("### Create Task"), description=esc(text), criteria=esc(text), assignee_json='["anna"]').stdout
+tid = json.loads(r)["results"][0]["response"]["result"]["rows"][0][0]["value"] if '"value"' in r else ""
+check("create: the text and the names arrive as they were given",
+      (one("SELECT description FROM tasks WHERE id=?", tid), one("SELECT assignee FROM tasks WHERE id=?", tid)) == (text, '["anna"]'), r)
+hold = lambda: sqlite3.connect(db, isolation_level=None).execute("UPDATE tasks SET status='In Progress', claimed_by='c', agent_output='', error_message='' WHERE id=?", (tid,))
+hold(); r = sh(block("### Update Task"), field="context", value=esc(text), task_id=tid)
+check("update: the text arrives as it was given", one("SELECT context FROM tasks WHERE id=?", tid) == text, r.stdout)
+r = sh(block("Record the result and end"), result=esc(text), next_status="Done", task_id=tid, claim_id="c")
+check("result: the text arrives as it was given, and 1 is printed", r.stdout.strip() == "1" and one("SELECT agent_output FROM tasks WHERE id=?", tid) == text, r.stdout + r.stderr)
+cmds = re.findall(r"^bash .*?^WAGGLE_SQL$", doc.split("## On Completion Template")[1].split("## Task Field Mapping")[0], re.S | re.M)
+check("completion template: two commands", len(cmds) == 2, len(cmds))
+for cmd, col in zip(cmds, ("agent_output", "error_message")):
+    hold(); r = sh(cmd, result=esc(text), error=esc(text), task_id=tid, claim_id="c")
+    check(f"completion template: {col} arrives as it was given", one(f"SELECT {col} FROM tasks WHERE id=?", tid) == text, r.stdout + r.stderr)
+hold(); sql = f"UPDATE tasks SET agent_output = '{'x' * 300000}' WHERE id = '{tid}';"
+r = subprocess.run(["bash", f"{skill}/scripts/turso-exec.sh", "-"], input=sql, env=env, capture_output=True, text=True)
+check("a very long result is written", one("SELECT length(agent_output) FROM tasks WHERE id=?", tid) == 300000, r.stderr[-200:])
+sys.exit(1 if failed else 0)
+PYS
+[ $? -eq 0 ] && ok "shell commands of SKILL.md" || no "shell commands of SKILL.md" "see above"
 
 echo "---"
 echo "passed: $PASS  failed: $FAIL"

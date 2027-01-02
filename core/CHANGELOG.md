@@ -4,6 +4,30 @@ All notable changes to the Waggle project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## waggle-turso 4.4.0 — what happens to a task after it was taken
+
+- **`waggle-turso` 4.3.0 → 4.4.0** (MINOR — additive; `waggle` and `waggle-notion` are unchanged):
+  - **An agent can look by itself**: the setup guide has the text for a scheduled task in the agent's own app, with the
+    limits it needs, and how to make a token that can only work on tasks.
+  - **`working-shared-board`** covers more than taking a task:
+    - a task is posted with a choice: checked by whoever asked before it counts as done, or done as soon as it is returned.
+      The statement for posting left this out, and a task posted with it as written was `Done` before anybody had looked;
+    - checking a task you posted that came back: accept it, or send it back with what is missing. Both hold only for the
+      result that was read;
+    - giving back a task whose agent has stopped, after asking whether everything it started has stopped too;
+    - the receiver's name is compared with the names on the board before a task is posted, because a name written
+      another way reaches nobody. When one name differs only in capitals, that name is used and the user is told;
+      with several, or with a name that is merely similar, the user is asked first.
+  - **Fixes in `turso-provider`**:
+    - the assignee filters matched parts of names, so `codex` also got the tasks of `codex-cloud`;
+    - the documented commands carried text inside a double-quoted shell argument, where the shell changes quotes,
+      backticks and `$(...)`. Titles, descriptions, results and other free text now go through
+      standard input (`turso-exec.sh -`), which also lifts the shell's limit on the length of an argument;
+    - a status edit holds only while status and claim are the ones that were read;
+    - `query-tasks.sh` says why the database refused a query;
+    - `init-db.sh` no longer reports success when an old executor check on `[executor]` still refuses `ai`.
+  - 8 new eval cases; the tests now run every SQL statement and every text-carrying command of the two skills.
+
 ## 7.4.0 — a task that comes back does not get stuck
 
 - **`waggle` 7.3.1 → 7.4.0** (MINOR — additive; no change to the schema or the verdict format; works with every provider):

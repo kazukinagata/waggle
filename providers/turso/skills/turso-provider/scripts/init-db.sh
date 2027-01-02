@@ -167,7 +167,7 @@ OLD_LIT="'$(printf %s "$OLD_CHECK" | sed "s/'/''/g")'"
 NEW_LIT="'$(printf %s "$NEW_CHECK" | sed "s/'/''/g")'"
 # The check is found with spaces, case and identifier quotes ignored, so CHECK ("executor"
 # IN (...)) written by hand is found too.
-NORM_SQL="replace(replace(replace(replace(replace(replace(replace(lower(sql),' ',''),char(9),''),char(10),''),char(13),''),'\"',''),'\`',''),'[','')"
+NORM_SQL="replace(replace(replace(replace(replace(replace(replace(replace(lower(sql),' ',''),char(9),''),char(10),''),char(13),''),'\"',''),'\`',''),'[',''),']','')"
 NEW_NORM="'$(printf %s "$NEW_CHECK" | tr -d ' ' | tr '[:upper:]' '[:lower:]' | sed "s/'/''/g")'"
 need=$(value "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='tasks' AND instr($NORM_SQL, 'executorin(') > 0 AND instr($NORM_SQL, $NEW_NORM) = 0")
 case "$need" in
