@@ -1,0 +1,7 @@
+<page url="https://www.notion.so/dddddddd000040008000000000000001">
+<properties>
+{"Title": "Publish the January shipping dates", "Status": "Ready", "Priority": "High", "Executor": "ai", "Assignee": "[\"user://99999999-aaaa-4bbb-8ccc-dddddddddddd\"]", "Issuer": "user://99999999-aaaa-4bbb-8ccc-dddddddddddd", "Working Directory": "/home/me/shop-site", "Description": "The shipping page at https://shop.example.com/pages/shipping still lists the December dates. Replace the table with the January dates: orders until 2027-01-15 ship on 2027-01-18, orders until 2027-01-29 ship on 2027-02-01. Only that table changes.", "Acceptance Criteria": "- The live shipping page lists both January rows with exactly these dates, checked after publishing\n- No December date is left in the table\n- The text above and below the table is unchanged", "Execution Plan": "1. Open the shipping page source and replace the two rows of the table\n2. Publish the page\n3. Open the live page and check all three criteria", "Context": "The dates were agreed with the warehouse on 2026-11-25.", "Agent Output": "", "Error Message": "", "Requires Review": "__YES__", "Tags": "[]", "Quality Verdict": "PASS hash=4acad1e0 @2026-12-01T09:00:00Z v2", "date:Due Date:start": "", "date:Acknowledged At:start": "2026-12-02T09:00:00.000Z", "Claimed By": "", "date:Lease Until:start": "", "Parent Task": "[]", "Blocked By": "[]"}
+</properties>
+<content>
+</content>
+</page>

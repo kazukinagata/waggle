@@ -25,12 +25,13 @@ communication. Only errors, warnings, and prompts required to proceed may surfac
 | `Branch` | blank | The recipient's git environment is unknown |
 | `Session Reference` | blank | The recipient's agent will record this |
 | `Dispatched At` | blank | The recipient's agent will record this |
-| `Requires Review` | unchecked | The recipient decides |
 | `Acknowledged At` | blank | The new assignee has not seen the task yet |
 
 ## Rules
 
 - **Issuer is preserved** — it tracks who originated the task, not the current assignee. Under v2.8.1+ this is enforced at the provider boundary: Notion's `created_by` column type is read-only, and the Turso provider does not include `issuer` in their Update Task templates. Skills do not need to take any action to "preserve" Issuer; just refrain from passing it in update payloads. See the `waggle-protocol` skill, § Issuer Auto-Populate Contract.
+- **Requires Review stays as it is.** It says that whoever asked for the task wants to see the result before it counts as
+  done. That person is the Issuer, and a handover does not change who asked. The recipient does not decide it for them.
 - **Assignee is set to exactly 1 person** — the recipient. NEVER set multiple people in Assignee, even if the user says "assign to team X" or "assign to everyone". If the user requests a team or group assignment, ask which specific member to assign, or suggest splitting the task into per-member subtasks.
 - These resets apply regardless of the task's current state. Even if the task previously had an AI executor, assigning to another person resets to `human`.
 

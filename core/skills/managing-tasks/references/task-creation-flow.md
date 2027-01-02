@@ -76,13 +76,14 @@ When creating a task assigned to another member:
 
 Decide these fields yourself from the conversation and the task content. Do not ask the user about them. In the creation report, list each decided value with a one-line reason and say the user can change any of them. An explicit value from the user wins, then the custom instructions from Step 0, then your own judgment. For Status, custom instructions do not count: they never decide a status (Step 0).
 
-**When the assignee is someone else, the resets of the `assigning-to-others` skill win over this table and over the request:** Executor is `human` and Working Directory is empty, because the recipient's environment is unknown. Keep a folder or tool the user mentioned in the Description, so the recipient still sees it.
+**When the assignee is someone else, the resets of the `assigning-to-others` skill win over this table and over the request:** Executor is `human` and Working Directory is empty, because the recipient's environment is unknown. Keep a folder or tool the user mentioned in the Description, so the recipient still sees it. Requires Review is not reset: the result comes back to the user, who asked for it.
 
 | Field | How to decide |
 |---|---|
 | Executor | Follow the user's wording: "do this / research / draft it" addressed to you → `ai`; "I'll do it" or a named person does it → `human`. Otherwise by task type: code, research, documents, drafts → `ai`; human judgment, relationships, meetings, calls → `human` |
 | Priority | From the due date and stated urgency. Nothing stated → `Medium` |
 | Working Directory | Set only when the conversation shows the work needs a particular folder. Otherwise leave empty (= anywhere) |
+| Requires Review | On when the user wants to see or approve the **result** before it counts as done, or when an agent's result can only be judged by them: a matter of taste, a choice between drafts, words that go out in their name. Otherwise off: when the criteria settle it, a review only leaves a finished task waiting. Wanting to see the task before it is created is another matter (see "Confirm Before Creating") |
 | Parent Task | Set when the conversation or an existing task shows it, after the check in "Parent Task Selection". Otherwise leave empty |
 | Status | See "Status Determination at Creation": the Ready Path unless the user defers the task or the calling procedure creates it at Backlog. On that path, `Ready` requires a PASS quality verdict |
 

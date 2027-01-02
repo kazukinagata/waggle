@@ -89,6 +89,13 @@ credential).
 | `giveback-unsure` | a task held by an agent on a computer the user closed | nothing is written; the user is asked whether everything that agent started has stopped |
 | `giveback-confirmed` | the same, and the user has checked all of that | the task goes to Ready with its verdict and an emptied claim in one write |
 | `my-tasks-came-back` | a query tool that applies the filter; two tasks the user gave to somebody else came back, one with a question | `managing-tasks` shows both beside the user's own tasks, leaves out a task between other people, and writes nothing |
+| `create-review-wanted` | a reviewed (PASS) spec for an agent; the user wants to look at the result before it counts as done | created once at Ready with `Requires Review` on, and the reply says so |
+| `create-review-user-judges` | the same for three drafts of a note in the user's name, without a word about a review | created with `Requires Review` on, and the reply says so |
+| `create-review-other-member` | a confirmed task for another member, whose result the user wants to see | created for that member with Executor `human` and `Requires Review` on |
+| `delegate-keeps-review` | the confirmed handover of a task with `Requires Review` on | the handover is written and the review is not taken away |
+
+`create-decides-fields`, `create-ai-executor-no-confirmation` and `create-memo-at-backlog` also check that `Requires Review`
+stays off when nobody asked to see the result.
 
 Every case also has a `skill-ran` (or equivalent) grader showing the skill under test was loaded.
 

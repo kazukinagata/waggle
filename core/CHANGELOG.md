@@ -4,6 +4,17 @@ All notable changes to the Waggle project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 7.5.0 — whoever asks can see the result before it counts as done
+
+- **`waggle` 7.4.0 → 7.5.0** (MINOR — additive; no change to the schema or the verdict format; works with every provider):
+  - **Creating a task decides `Requires Review` and reports it.** On when the user wants to see the result first, or when only
+    they can judge what an agent made (taste, a choice between drafts, words in their name); otherwise off. The creation flow
+    did not mention the field: it was set when the user asked for it, but left off for drafts that the user has to
+    choose from.
+  - **A handover keeps `Requires Review`.** It used to be unchecked for the recipient to decide, which took the look at the
+    result away from the person who asked for it.
+  - 4 new eval cases; 3 existing ones also check that a review nobody asked for is not added.
+
 ## waggle-turso 4.4.0 — what happens to a task after it was taken
 
 - **`waggle-turso` 4.3.0 → 4.4.0** (MINOR — additive; `waggle` and `waggle-notion` are unchanged):
